@@ -28,6 +28,7 @@ rag = ["fastmcp>=2.0.0"]
 [project.scripts]
 repoforge = "repoforge.cli:app"
 repoforge-rag-mcp = "repoforge.rag.server:main"
+repoforge-lab = "repoforge.research_lab:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
