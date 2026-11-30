@@ -4,6 +4,7 @@ This module records evidence; it does not execute project code or certify claims
 """
 from __future__ import annotations
 import argparse
+from contextlib import closing
 import hashlib
 import json
 import sqlite3
@@ -45,7 +46,7 @@ def append_event(db_path: str | Path, event_type: str, experiment_id: str, paylo
         raise ValueError(f"Unsupported event type: {event_type}")
     if not experiment_id.strip():
         raise ValueError("experiment_id must not be empty")
-    with _connect(db_path) as conn:
+    with closing(_connect(db_path)) as conn, conn:
         previous = conn.execute("SELECT event_hash FROM events ORDER BY seq DESC LIMIT 1").fetchone()
         prev_hash = previous["event_hash"] if previous else GENESIS
         body = {
@@ -65,7 +66,7 @@ def append_event(db_path: str | Path, event_type: str, experiment_id: str, paylo
         return {**body, "prev_hash": prev_hash, "event_hash": digest}
 
 def read_events(db_path: str | Path, experiment_id: str | None = None) -> list[dict[str, Any]]:
-    with _connect(db_path) as conn:
+    with closing(_connect(db_path)) as conn:
         if experiment_id:
             rows = conn.execute("SELECT * FROM events WHERE experiment_id=? ORDER BY seq", (experiment_id,)).fetchall()
         else:
