@@ -4,12 +4,12 @@ This module records evidence; it does not execute project code or certify claims
 """
 from __future__ import annotations
 import argparse
-from contextlib import closing
 import hashlib
 import json
 import sqlite3
 import sys
 import uuid
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
