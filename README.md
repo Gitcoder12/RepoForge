@@ -666,3 +666,8 @@ Publish reproducible before/after metrics, exact tools and versions, test outcom
 ## Demos
 
 Run the isolated approved-write example from a disposable Git repository: [docs/DEMOS.md](docs/DEMOS.md). The current example demonstrates the local ActionRunner boundary, not the planned autonomous cross-repository hook/chain workflow.
+
+
+## Engineering lab records
+
+RepoForge is maintained as an evidence-driven engineering lab. Record target repository commits, exact commands, approvals, diffs, validation results, failures and measured improvements. Start with [docs/RESEARCH_LAB.md](docs/RESEARCH_LAB.md), then use the [module catalog](docs/MODULE_CATALOG.md), [failure register](docs/FAILURE_REGISTER.md), [breakthrough log](docs/BREAKTHROUGH_LOG.md), and [experiment record template](docs/EXPERIMENT_RECORD_TEMPLATE.md).
