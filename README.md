@@ -1,9 +1,15 @@
-# RepoForge
+# RepoForge Omega
+
+**Project identity:** RepoForge Omega — Autonomous AI Repository Engineering Platform.
+
+**Versioning rule:** 0.x numbers are software/package development versions. V1–V6 are product roadmap generations, not published package releases. They must never be used interchangeably.
 
 
 ## Current Status / Current Version
 
-**Development — no verified release tag recorded**
+**RepoForge Omega v0.6.0 — active development prototype; no verified release tag recorded.**
+
+The package metadata currently declares 0.6.0. This is a development version, not product generation V6 and not a stable v1.0.0 release.
 
 **Implemented according to current documentation:** repository scanning and analysis; quality/difficulty scoring; planning/orchestration and action execution pipeline; validation, Git checkpointing and reporting; TestForge test-command discovery; Blacksmith bounded create-only repair workflow; Megazords repository comparison; RepoDictionary structural indexing for a broad set of languages through built-in and custom adapters.
 
@@ -522,23 +528,35 @@ Reports contain:
 
 ---
 
-# Version History
+# RepoForge Omega — versioning and product roadmap
 
-| Version | Focus                                         |
-| ------- | --------------------------------------------- |
-| V1      | Basic AI repository automation                |
-| V2      | Repository intelligence and analysis          |
-| V3      | Autonomous AI repository engineering workflow |
+RepoForge uses two separate numbering systems:
 
----
+1. **Software version (0.x, later v1.0.0)** — identifies the actual installable package/release. The current package metadata is 0.6.0; the repository has no verified release tag recorded in this status snapshot.
+2. **Product generations (V1–V6)** — describe the long-term evolution of the product. They are roadmap stages, not proof that each generation shipped as a release.
 
-# Roadmap
+## Product generations — original V1 to V6 roadmap
 
-| Version | Focus                                           |
-| ------- | ----------------------------------------------- |
-| V4      | Advanced improvement selection and intelligence |
-| V5      | Multi-agent engineering workflows               |
-| V6      | Autonomous software engineering platform        |
+| Generation | Name | What the generation is intended to deliver |
+|---|---|---|
+| **V1** | Basic repository automation | Inspect a repository and automate basic, bounded maintenance tasks. |
+| **V2** | Repository intelligence | Understand repository structure, languages, dependencies, health signals and complexity; produce an analysis. |
+| **V3** | AI repository engineering workflow | Connect analysis, planning, AI assistance, controlled actions, validation and reporting into one workflow. |
+| **V4** | Advanced improvement intelligence | Identify improvement opportunities, prioritize them by impact/risk/effort and support selectable upgrade plans. |
+| **V5** | Multi-agent engineering | Coordinate specialist agents (for example planner, coder, reviewer and tester) with explicit hand-offs and human approval. |
+| **V6** | Autonomous software engineering platform | Deliver an end-to-end, policy-bounded engineering system that can inspect, plan, implement, test, validate, recover and report across repositories, with auditable evidence and human control. |
+
+## Software version history and release path
+
+| Software version | Status | Meaning |
+|---|---|---|
+| 0.6.0 | Current package metadata | Active development prototype. Not a stable release and not the same as product generation V6. |
+| 0.7.0 | Proposed | Stability and repository-resolution improvements, including safer execution and validation boundaries. Not released. |
+| 0.8.0 | Proposed | Shared model registry, explicit provider discovery and evidence-aware model routing. Not released. |
+| 0.9.0 | Proposed | Integrated end-to-end demonstration with measured results, approval gates and documented limitations. Not released. |
+| 1.0.0 | Long-term target | First stable RepoForge Omega release after security, test, rollback, installation and demonstration criteria are met. Not released. |
+
+> A roadmap generation is complete only when its scope is implemented and verified. A software version is released only when the corresponding release is tagged and its release checks pass. Planned versions above are targets, not shipped functionality.
 
 ---
 
