@@ -164,9 +164,8 @@ class PolicyEngine:
             *(f"LPT{number}" for number in range(1, 10)),
         }
         for part in path.parts:
-            if (
-                part.endswith((" ", "."))
-                or any(ord(char) < 32 or char in invalid_windows_chars for char in part)
+            if part.endswith((" ", ".")) or any(
+                ord(char) < 32 or char in invalid_windows_chars for char in part
             ):
                 return None
             windows_stem = part.rstrip(" .").split(".", 1)[0].rstrip(" .").upper()
