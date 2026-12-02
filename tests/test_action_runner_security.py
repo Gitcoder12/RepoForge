@@ -103,7 +103,9 @@ def test_modify_requires_existing_file(tmp_path: Path) -> None:
 
 
 
-def test_write_rechecks_symlink_target_after_preflight(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_write_rechecks_symlink_target_after_preflight(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     _git_repo(tmp_path)
     inside = tmp_path / "inside"
     outside = tmp_path.parent / "outside-race"
