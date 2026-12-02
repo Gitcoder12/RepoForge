@@ -78,18 +78,14 @@ def _requirements(path: Path) -> list[tuple[str, str]]:
             try:
                 import tomli as tomllib
             except ImportError as exc:
-                raise ValueError(
-                    "Python 3.10 requires tomli to parse pyproject.toml"
-                ) from exc
+                raise ValueError("Python 3.10 requires tomli to parse pyproject.toml") from exc
 
         data = tomllib.loads(path.read_text(encoding="utf-8"))
         dependencies = data.get("project", {}).get("dependencies", [])
         if not isinstance(dependencies, list) or not all(
             isinstance(item, str) for item in dependencies
         ):
-            raise ValueError(
-                "pyproject.toml project.dependencies must be an array of strings"
-            )
+            raise ValueError("pyproject.toml project.dependencies must be an array of strings")
 
         entries: list[tuple[str, str]] = []
         for requirement in dependencies:
@@ -105,13 +101,9 @@ def _requirements(path: Path) -> list[tuple[str, str]]:
         if not line or line.startswith("#"):
             continue
         if line.startswith("-"):
-            raise ValueError(
-                "Requirements directives/includes require full dependency retention."
-            )
+            raise ValueError("Requirements directives/includes require full dependency retention.")
         if line.startswith((".", "/")) or " @ " in line:
-            raise ValueError(
-                "Editable, local, and direct-URL requirements require full retention."
-            )
+            raise ValueError("Editable, local, and direct-URL requirements require full retention.")
         match = re.match(r"([A-Za-z0-9][A-Za-z0-9_.-]*)", line)
         if not match:
             raise ValueError(f"Unsupported requirement syntax: {line}")
@@ -149,10 +141,7 @@ def _imports(root: Path) -> tuple[set[str], bool]:
             elif isinstance(node, ast.Call):
                 if isinstance(node.func, ast.Name) and node.func.id == "__import__":
                     uncertain = True
-                elif (
-                    isinstance(node.func, ast.Attribute)
-                    and node.func.attr == "import_module"
-                ):
+                elif isinstance(node.func, ast.Attribute) and node.func.attr == "import_module":
                     uncertain = True
 
     return found, uncertain
@@ -167,9 +156,7 @@ def prune_requirements(
     if not root.is_dir():
         raise ValueError("repository must be an existing directory")
 
-    manifest_path = _safe_repository_path(
-        root, manifest, label="manifest", must_exist=True
-    )
+    manifest_path = _safe_repository_path(root, manifest, label="manifest", must_exist=True)
     requirements = _requirements(manifest_path)
     imports, uncertain = _imports(root)
     required_imports = {item.casefold() for item in imports}
@@ -185,8 +172,7 @@ def prune_requirements(
         normalized = _canonical(distribution)
         import_name = mapped_distributions.get(normalized, distribution.casefold())
         known_mapping = (
-            normalized in mapped_distributions
-            or distribution.casefold() in required_imports
+            normalized in mapped_distributions or distribution.casefold() in required_imports
         )
         used = import_name in required_imports
 
@@ -223,9 +209,7 @@ def write_pruned_requirements(
     manifest_path = _safe_repository_path(
         root, manifest, label="manifest", must_exist=True
     )
-    destination = _safe_repository_path(
-        root, output, label="output", must_exist=False
-    )
+    destination = _safe_repository_path(root, output, label="output", must_exist=False)
     if destination == manifest_path:
         raise ValueError("output must not overwrite the source dependency manifest")
 
