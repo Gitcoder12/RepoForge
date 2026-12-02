@@ -3,8 +3,6 @@ from pathlib import Path
 
 import pytest
 
-import pytest
-
 from repoforge.action_runner import ActionRunner
 
 
