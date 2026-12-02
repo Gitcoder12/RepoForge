@@ -3,6 +3,8 @@ from pathlib import Path
 
 import pytest
 
+import pytest
+
 from repoforge.action_runner import ActionRunner
 
 
@@ -98,3 +100,40 @@ def test_modify_requires_existing_file(tmp_path: Path) -> None:
     assert result["completed"] == 0
     assert result["status"] == "blocked"
     assert result["errors"]
+
+
+
+def test_write_rechecks_symlink_target_after_preflight(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _git_repo(tmp_path)
+    inside = tmp_path / "inside"
+    outside = tmp_path.parent / "outside-race"
+    inside.mkdir()
+    outside.mkdir()
+    link = tmp_path / "linked"
+    link.symlink_to(inside, target_is_directory=True)
+    subprocess.run(["git", "add", "linked"], cwd=tmp_path, check=True)
+    subprocess.run(
+        ["git", "commit", "-m", "track internal symlink"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+
+    runner = ActionRunner(tmp_path)
+    original_execute = runner._execute_dict_action
+
+    def swap_symlink_before_write(action, dry_run):
+        link.unlink()
+        link.symlink_to(outside, target_is_directory=True)
+        return original_execute(action, dry_run)
+
+    monkeypatch.setattr(runner, "_execute_dict_action", swap_symlink_before_write)
+    result = runner.run(
+        [{"type": "create", "file": "linked/payload.txt", "content": "unsafe"}],
+        approved_paths={"linked/payload.txt"},
+    )
+
+    assert result["status"] == "rolled_back"
+    assert result["completed"] == 0
+    assert not (outside / "payload.txt").exists()
+    assert not (inside / "payload.txt").exists()
