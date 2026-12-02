@@ -141,7 +141,7 @@ class PolicyEngine:
             return None
         if PurePosixPath(value).is_absolute():
             return None
-        if "\\x00" in value:
+        if "\x00" in value:
             return None
         path = PurePosixPath(value.replace("\\", "/"))
         # A Windows-rooted path such as `\\rooted\\file` is not absolute
