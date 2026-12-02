@@ -687,12 +687,19 @@ def random_check_command(
 @app.command("prune-dependencies")
 def prune_dependencies_command(
     repo_path: Path = typer.Argument(
-        Path("."), exists=True, file_okay=False, readable=True,
+        Path("."),
+        exists=True,
+        file_okay=False,
+        readable=True,
         help="Repository whose Python dependencies should be analyzed.",
     ),
     manifest: str = typer.Option("requirements.txt", "--manifest"),
     output: str = typer.Option("requirements.pruned.txt", "--output"),
-    write: bool = typer.Option(False, "--write", help="Write the candidate manifest; default is report-only."),
+    write: bool = typer.Option(
+        False,
+        "--write",
+        help="Write the candidate manifest; default is report-only.",
+    ),
 ) -> None:
     """Generate a conservative, review-required dependency-pruning candidate."""
     from repoforge.dependency_pruner import prune_requirements, write_pruned_requirements
