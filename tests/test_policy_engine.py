@@ -65,6 +65,17 @@ def test_absolute_and_parent_traversal_paths_are_denied():
         r"C:relative-secret.txt",
         r"\rooted\secret.txt",
         "nul\x00byte.txt",
+        "CON",
+        "con.txt",
+        "NUL.log",
+        "AUX",
+        "COM1",
+        "LPT9.txt",
+        r"folder\NUL\payload.txt",
+        "report.txt:alternate-stream",
+        "trailing-dot.",
+        "trailing-space ",
+        "bad<name>.txt",
     ],
 )
 def test_policy_rejects_posix_and_windows_traversal_forms(filepath):
