@@ -132,7 +132,10 @@ class Validator:
             or not isinstance(test_timeout, (int, float))
             or not 0 < test_timeout <= MAX_TEST_TIMEOUT_SECONDS
         ):
-            raise ValueError(f"test_timeout must be greater than 0 and at most {MAX_TEST_TIMEOUT_SECONDS} seconds")
+            raise ValueError(
+                "test_timeout must be greater than 0 and at most "
+                f"{MAX_TEST_TIMEOUT_SECONDS} seconds"
+            )
 
         logger.info(
             "Validating Python files (targets=%s)",
