@@ -79,9 +79,7 @@ def test_writer_emits_candidate_manifest(tmp_path: Path):
     result = write_pruned_requirements(tmp_path)
 
     assert result["output"] == "requirements.pruned.txt"
-    assert (tmp_path / "requirements.pruned.txt").read_text(
-        encoding="utf-8"
-    ) == "requests>=2\n"
+    assert (tmp_path / "requirements.pruned.txt").read_text(encoding="utf-8") == "requests>=2\n"
 
 
 def test_pruner_reads_pep621_pyproject_runtime_dependencies(tmp_path: Path):
