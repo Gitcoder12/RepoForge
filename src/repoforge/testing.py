@@ -405,8 +405,11 @@ class TestForge:
         """Plan tests, or run detected commands after explicit opt-in."""
         if not isinstance(execute, bool):
             raise ValueError("execute must be a boolean")
-        if (isinstance(timeout, bool) or not isinstance(timeout, int)
-                or not 1 <= timeout <= MAX_EXECUTION_TIMEOUT_SECONDS):
+        if (
+            isinstance(timeout, bool)
+            or not isinstance(timeout, int)
+            or not 1 <= timeout <= MAX_EXECUTION_TIMEOUT_SECONDS
+        ):
             raise ValueError(
                 f"timeout must be an integer between 1 and {MAX_EXECUTION_TIMEOUT_SECONDS} seconds"
             )
