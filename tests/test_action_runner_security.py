@@ -100,7 +100,6 @@ def test_modify_requires_existing_file(tmp_path: Path) -> None:
     assert result["errors"]
 
 
-
 def test_write_rechecks_symlink_target_after_preflight(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
