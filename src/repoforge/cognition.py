@@ -1,6 +1,6 @@
 """Cognitive checkpoints for AI-assisted repository engineering.
 
-This module does not grade a person's intelligence. It turns Blacksmith's
+This module does not grade a person's intelligence. It turns SWING's
 machine-generated report into prompts that help the operator retain ownership
 of the decisions and understand the changes.
 """
@@ -24,8 +24,8 @@ class CognitionRecorder(Protocol):
     ) -> dict[str, Any]: ...
 
 
-def build_blacksmith_checkpoint(report: dict[str, Any]) -> dict[str, Any]:
-    """Build a short explain-back and verification checkpoint from a Blacksmith run."""
+def build_swing_checkpoint(report: dict[str, Any]) -> dict[str, Any]:
+    """Build a short explain-back and verification checkpoint from a SWING run."""
     if not isinstance(report, dict) or not isinstance(report.get("before"), dict):
         raise ValueError("report must contain a Blacksmith before snapshot")
 
@@ -47,7 +47,7 @@ def build_blacksmith_checkpoint(report: dict[str, Any]) -> dict[str, Any]:
     prompts = [
         (
             "Explain, in your own words, what this repository does and which evidence "
-            "Blacksmith used to assess it."
+            "SWING used to assess it."
         ),
         (
             "Which repository-hygiene signals most affected the RepoRank, and what does "
@@ -62,7 +62,7 @@ def build_blacksmith_checkpoint(report: dict[str, Any]) -> dict[str, Any]:
         )
     if changed_paths:
         prompts.append(
-            f"Blacksmith created {', '.join(changed_paths)}. Explain why create-if-absent "
+            f"SWING created {', '.join(changed_paths)}. Explain why create-if-absent "
             "is safer than overwriting an existing project file."
         )
     else:
@@ -74,8 +74,8 @@ def build_blacksmith_checkpoint(report: dict[str, Any]) -> dict[str, Any]:
     return {
         "schema_version": 1,
         "module": "ark-cognition",
-        "workflow": "repoforge.blacksmith",
-        "task": f"Understand the Blacksmith assessment of {before.get('name', 'this repository')}",
+        "workflow": "repoforge.swing",
+        "task": f"Understand the SWING assessment of {before.get('name', 'this repository')}",
         "ai_assisted": True,
         "human_action_required": "Explain the result without copying the generated report.",
         "rank": {
@@ -87,7 +87,7 @@ def build_blacksmith_checkpoint(report: dict[str, Any]) -> dict[str, Any]:
         "verification_steps": [
             "Open the repository files named in the report and inspect the actual contents.",
             "Review the Git diff; confirm no existing file was overwritten or deleted.",
-            "Rerun Blacksmith in dry-run mode and compare the before/after RepoRank.",
+            "Rerun SWING in dry-run mode and compare the before/after RepoRank.",
         ],
         "recall_schedule_days": [1, 3, 7],
         "changed_paths": changed_paths,
@@ -98,7 +98,7 @@ def build_blacksmith_checkpoint(report: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def record_blacksmith_learning(
+def record_swing_learning(
     report: dict[str, Any],
     tracker: CognitionRecorder,
     *,
@@ -107,7 +107,7 @@ def record_blacksmith_learning(
     confidence: int | None = None,
 ) -> dict[str, Any]:
     """Send an operator-reviewed Blacksmith outcome to an ARK CognitionTracker."""
-    checkpoint = build_blacksmith_checkpoint(report)
+    checkpoint = build_swing_checkpoint(report)
     return tracker.record_work(
         checkpoint["task"],
         ai_assisted=True,
@@ -115,3 +115,8 @@ def record_blacksmith_learning(
         explanation=explanation,
         confidence=confidence,
     )
+
+
+# Backwards-compatible aliases for integrations created before SWING was named.
+build_blacksmith_checkpoint = build_swing_checkpoint
+record_blacksmith_learning = record_swing_learning
