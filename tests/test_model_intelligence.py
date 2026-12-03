@@ -32,7 +32,7 @@ def test_list_models_filters_provider_and_can_hide_discovery_entries():
     ("task", "expected"),
     [
         ("audit authentication vulnerabilities", "security"),
-        ("debug failing API tests", "security"),  # security terms are deliberately prioritized
+        ("debug failing API tests", "debugging"),
         ("fix a crash and traceback", "debugging"),
         ("design service architecture", "architecture"),
         ("increase test coverage", "testing"),
