@@ -467,7 +467,4 @@ class Blacksmith:
             "rank_change": after["rank"]["score"] - before["rank"]["score"],
             "upgrade_options": UpgradePlanner().build(after),
         }
-        from repoforge.cognition import build_blacksmith_checkpoint
-
-        result["cognition_checkpoint"] = build_blacksmith_checkpoint(result)
         return result
