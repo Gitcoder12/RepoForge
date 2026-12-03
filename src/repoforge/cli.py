@@ -281,7 +281,33 @@ def generate(
     typer.echo(response)
 
 
-@app.command("blacksmith")
+@app.command("swing")
+def swing_command(
+    repo_path: Path = typer.Argument(
+        Path("."),
+        exists=True,
+        file_okay=False,
+        readable=True,
+        help="Local repository to improve and understand.",
+    ),
+    apply_fixes: bool = typer.Option(
+        False,
+        "--apply",
+        help="Apply safe create-if-absent repairs. The default is a dry run.",
+    ),
+) -> None:
+    """Run SWING: repository assessment, safe repair planning, and cognition checkpoint."""
+    from repoforge.swing import Swing
+
+    try:
+        result = Swing(repo_path).run(apply_fixes=apply_fixes)
+    except ValueError as exc:
+        typer.echo(f"SWING error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+@app.command("blacksmith", hidden=True)
 def blacksmith_command(
     repo_path: Path = typer.Argument(
         Path("."),
@@ -296,13 +322,13 @@ def blacksmith_command(
         help="Apply safe create-if-absent repairs. The default is a dry run.",
     ),
 ) -> None:
-    """Rank a repository and report bounded repairs plus selectable upgrade paths."""
+    """Deprecated compatibility command; use 'swing'."""
     from repoforge.blacksmith import Blacksmith
 
     try:
         result = Blacksmith(repo_path).run(apply_fixes=apply_fixes)
     except ValueError as exc:
-        typer.echo(f"Blacksmith error: {exc}", err=True)
+        typer.echo(f"SWING error: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
 
