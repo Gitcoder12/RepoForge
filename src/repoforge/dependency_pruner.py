@@ -4,6 +4,7 @@ Only dependencies proven unused by a static import scan are candidates for remov
 Unknown imports, dynamic imports, editable/local dependencies, and unsupported manifests
 force conservative retention. This produces a candidate manifest; it does not build images.
 """
+
 from __future__ import annotations
 
 import ast
@@ -206,9 +207,7 @@ def write_pruned_requirements(
     if not root.is_dir():
         raise ValueError("repository must be an existing directory")
 
-    manifest_path = _safe_repository_path(
-        root, manifest, label="manifest", must_exist=True
-    )
+    manifest_path = _safe_repository_path(root, manifest, label="manifest", must_exist=True)
     destination = _safe_repository_path(root, output, label="output", must_exist=False)
     if destination == manifest_path:
         raise ValueError("output must not overwrite the source dependency manifest")
