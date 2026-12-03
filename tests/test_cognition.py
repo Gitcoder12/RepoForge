@@ -1,6 +1,6 @@
 import pytest
 
-from repoforge.cognition import build_blacksmith_checkpoint, record_blacksmith_learning
+from repoforge.cognition import build_swing_checkpoint, record_swing_learning
 
 
 def sample_report():
@@ -16,7 +16,7 @@ def sample_report():
 
 
 def test_blacksmith_checkpoint_prompts_explain_back_and_verification():
-    checkpoint = build_blacksmith_checkpoint(sample_report())
+    checkpoint = build_swing_checkpoint(sample_report())
 
     assert checkpoint["module"] == "ark-cognition"
     assert checkpoint["rank"] == {"before": 75, "after": 80, "delta": 5}
@@ -28,15 +28,15 @@ def test_blacksmith_checkpoint_prompts_explain_back_and_verification():
 
 def test_blacksmith_checkpoint_rejects_invalid_report():
     with pytest.raises(ValueError, match="before snapshot"):
-        build_blacksmith_checkpoint({})
+        build_swing_checkpoint({})
 
 
-def test_record_blacksmith_learning_uses_ark_tracker_contract():
+def test_record_swing_learning_uses_ark_tracker_contract():
     class FakeTracker:
         def record_work(self, task, **kwargs):
             return {"task": task, **kwargs}
 
-    result = record_blacksmith_learning(
+    result = record_swing_learning(
         sample_report(),
         FakeTracker(),
         attempted_independently=True,
@@ -47,4 +47,4 @@ def test_record_blacksmith_learning_uses_ark_tracker_contract():
     assert result["ai_assisted"] is True
     assert result["attempted_independently"] is True
     assert result["confidence"] == 4
-    assert "Blacksmith assessment" in result["task"]
+    assert "SWING assessment" in result["task"]
