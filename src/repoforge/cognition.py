@@ -40,11 +40,21 @@ def build_blacksmith_checkpoint(report: dict[str, Any]) -> dict[str, Any]:
     )[:2]
     weak_names = [name.replace("_", " ") for name, _ in weakest]
     applied = report.get("applied", [])
-    changed_paths = [item.get("path") for item in applied if isinstance(item, dict) and item.get("path")]
+    changed_paths = [
+        item.get("path")
+        for item in applied
+        if isinstance(item, dict) and item.get("path")
+    ]
 
     prompts = [
-        "Explain, in your own words, what this repository does and which evidence Blacksmith used to assess it.",
-        "Which repository-hygiene signals most affected the RepoRank, and what does the score explicitly not prove?",
+        (
+            "Explain, in your own words, what this repository does and which evidence "
+            "Blacksmith used to assess it."
+        ),
+        (
+            "Which repository-hygiene signals most affected the RepoRank, and what does "
+            "the score explicitly not prove?"
+        ),
         "What would you inspect or test yourself before accepting the proposed repair?",
     ]
     if weak_names:
