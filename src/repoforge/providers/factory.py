@@ -67,8 +67,10 @@ class ProviderFactory:
             if name == "azure_foundry":
                 endpoint_env = definition["endpoint_env"]
                 model_env = definition["model_env"]
-                configured = configured and bool(os.getenv(endpoint_env, "").strip()) and bool(
-                    os.getenv(model_env, "").strip()
+                configured = (
+                    configured
+                    and bool(os.getenv(endpoint_env, "").strip())
+                    and bool(os.getenv(model_env, "").strip())
                 )
             status.append(
                 {
