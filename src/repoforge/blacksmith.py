@@ -455,7 +455,7 @@ class Blacksmith:
         plan = self.repair_plan(before)
         applied = self.apply_repairs(plan) if apply_fixes else []
         after = self.inspect() if applied else before
-        return {
+        result = {
             "repository": before["name"],
             "mode": "apply_safe_repairs" if apply_fixes else "dry_run",
             "before": before,
@@ -467,3 +467,7 @@ class Blacksmith:
             "rank_change": after["rank"]["score"] - before["rank"]["score"],
             "upgrade_options": UpgradePlanner().build(after),
         }
+        from repoforge.cognition import build_blacksmith_checkpoint
+
+        result["cognition_checkpoint"] = build_blacksmith_checkpoint(result)
+        return result
