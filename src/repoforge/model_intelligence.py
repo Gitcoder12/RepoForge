@@ -118,47 +118,74 @@ class Combination:
 
 RECIPES: dict[str, tuple[Combination, ...]] = {
     "security": (
-        Combination("independent-security-review", ("code_auditor", "independent_critic", "static_scanner"),
-                    "Separate discovery from adversarial review; deterministic scanners provide evidence.",
-                    "parallel_analysis_then_reconcile"),
-        Combination("security-patch-verification", ("patch_author", "security_reviewer", "test_runner"),
-                    "One model proposes a bounded patch; independent review and actual tests gate it.",
-                    "sequential_review_and_validation"),
+        Combination(
+            "independent-security-review",
+            ("code_auditor", "independent_critic", "static_scanner"),
+            "Separate discovery from adversarial review; deterministic scanners provide evidence.",
+            "parallel_analysis_then_reconcile",
+        ),
+        Combination(
+            "security-patch-verification",
+            ("patch_author", "security_reviewer", "test_runner"),
+            "One model proposes a bounded patch; independent review and actual tests gate it.",
+            "sequential_review_and_validation",
+        ),
     ),
     "debugging": (
-        Combination("debug-and-challenge", ("root_cause_analyst", "alternative_hypothesis_reviewer", "test_runner"),
-                    "Compare independent hypotheses before accepting a minimal fix.",
-                    "parallel_hypotheses_then_test"),
+        Combination(
+            "debug-and-challenge",
+            ("root_cause_analyst", "alternative_hypothesis_reviewer", "test_runner"),
+            "Compare independent hypotheses before accepting a minimal fix.",
+            "parallel_hypotheses_then_test",
+        ),
     ),
     "architecture": (
-        Combination("architecture-triangulation", ("architecture_analyst", "tradeoff_critic", "requirements_checker"),
-                    "Independent designs expose trade-offs and missing constraints.",
-                    "parallel_design_then_synthesis"),
+        Combination(
+            "architecture-triangulation",
+            ("architecture_analyst", "tradeoff_critic", "requirements_checker"),
+            "Independent designs expose trade-offs and missing constraints.",
+            "parallel_design_then_synthesis",
+        ),
     ),
     "testing": (
-        Combination("test-design-and-review", ("test_designer", "edge_case_critic", "test_runner"),
-                    "Generate tests, challenge boundary coverage, then execute only in a trusted isolated environment.",
-                    "design_review_then_execution"),
+        Combination(
+            "test-design-and-review",
+            ("test_designer", "edge_case_critic", "test_runner"),
+            "Generate tests, challenge boundary coverage, then execute only in a trusted isolated environment.",
+            "design_review_then_execution",
+        ),
     ),
     "documentation": (
-        Combination("docs-from-source", ("source_reader", "documentation_writer", "fact_checker"),
-                    "Ground documentation in source and verify claims against implementation.",
-                    "sequential_grounding_and_review"),
+        Combination(
+            "docs-from-source",
+            ("source_reader", "documentation_writer", "fact_checker"),
+            "Ground documentation in source and verify claims against implementation.",
+            "sequential_grounding_and_review",
+        ),
     ),
     "performance": (
-        Combination("profile-before-optimize", ("performance_analyst", "optimization_author", "benchmark_runner"),
-                    "Require measured baseline and repeatable benchmarks before accepting optimization.",
-                    "profile_patch_benchmark"),
+        Combination(
+            "profile-before-optimize",
+            ("performance_analyst", "optimization_author", "benchmark_runner"),
+            "Require measured baseline and repeatable benchmarks before accepting optimization.",
+            "profile_patch_benchmark",
+        ),
     ),
     "research": (
-        Combination("research-synthesis", ("source_researcher", "skeptical_reviewer", "evidence_synthesizer"),
-                    "Separate evidence collection, critique, and synthesis; cite primary sources.",
-                    "parallel_research_then_synthesis"),
+        Combination(
+            "research-synthesis",
+            ("source_researcher", "skeptical_reviewer", "evidence_synthesizer"),
+            "Separate evidence collection, critique, and synthesis; cite primary sources.",
+            "parallel_research_then_synthesis",
+        ),
     ),
     "general": (
-        Combination("plan-implement-verify", ("task_analyst", "patch_author", "independent_reviewer", "test_runner"),
-                    "A compact workflow for ordinary repository tasks.",
-                    "plan_patch_review_validate"),
+        Combination(
+            "plan-implement-verify",
+            ("task_analyst", "patch_author", "independent_reviewer", "test_runner"),
+            "A compact workflow for ordinary repository tasks.",
+            "plan_patch_review_validate",
+        ),
     ),
 }
 
