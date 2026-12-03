@@ -27,7 +27,7 @@ class CognitionRecorder(Protocol):
 def build_swing_checkpoint(report: dict[str, Any]) -> dict[str, Any]:
     """Build a short explain-back and verification checkpoint from a SWING run."""
     if not isinstance(report, dict) or not isinstance(report.get("before"), dict):
-        raise ValueError("report must contain a Blacksmith before snapshot")
+        raise ValueError("report must contain a SWING before snapshot")
 
     before = report["before"]
     after = report.get("after", before)
@@ -106,7 +106,7 @@ def record_swing_learning(
     explanation: str | None = None,
     confidence: int | None = None,
 ) -> dict[str, Any]:
-    """Send an operator-reviewed Blacksmith outcome to an ARK CognitionTracker."""
+    """Send an operator-reviewed SWING outcome to an ARK CognitionTracker."""
     checkpoint = build_swing_checkpoint(report)
     return tracker.record_work(
         checkpoint["task"],
