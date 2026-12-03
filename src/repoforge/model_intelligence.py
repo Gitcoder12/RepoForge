@@ -98,7 +98,9 @@ MODEL_REGISTRY: tuple[ModelRecord, ...] = (
     ModelRecord("ollama", "Ollama ecosystem", "Local model catalogue", "llama3.2",
                 ("coding", "general", "local_deployment", "privacy"), True,
                 source_url="https://ollama.com/library/llama3.2",
-                notes="Existing RepoForge Model Lab preset; local service/model must be installed."),
+                notes=(
+                    "Existing RepoForge Model Lab preset; local service/model must be installed."
+                )),
     ModelRecord("openrouter", "OpenRouter", "Multi-provider model gateway", None,
                 ("model_routing", "provider_comparison"), True,
                 source_url="https://openrouter.ai/models",
@@ -151,7 +153,8 @@ RECIPES: dict[str, tuple[Combination, ...]] = {
         Combination(
             "test-design-and-review",
             ("test_designer", "edge_case_critic", "test_runner"),
-            "Generate tests, challenge boundary coverage, then execute only in a trusted isolated environment.",
+            "Generate tests, challenge boundary coverage, then execute only "
+            "in a trusted isolated environment.",
             "design_review_then_execution",
         ),
     ),
