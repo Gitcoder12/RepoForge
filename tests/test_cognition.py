@@ -15,7 +15,7 @@ def sample_report():
     }
 
 
-def test_blacksmith_checkpoint_prompts_explain_back_and_verification():
+def test_swing_checkpoint_prompts_explain_back_and_verification():
     checkpoint = build_swing_checkpoint(sample_report())
 
     assert checkpoint["module"] == "ark-cognition"
@@ -26,7 +26,7 @@ def test_blacksmith_checkpoint_prompts_explain_back_and_verification():
     assert len(checkpoint["verification_steps"]) == 3
 
 
-def test_blacksmith_checkpoint_rejects_invalid_report():
+def test_swing_checkpoint_rejects_invalid_report():
     with pytest.raises(ValueError, match="before snapshot"):
         build_swing_checkpoint({})
 
