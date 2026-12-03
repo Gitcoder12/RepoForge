@@ -41,9 +41,7 @@ def build_blacksmith_checkpoint(report: dict[str, Any]) -> dict[str, Any]:
     weak_names = [name.replace("_", " ") for name, _ in weakest]
     applied = report.get("applied", [])
     changed_paths = [
-        item.get("path")
-        for item in applied
-        if isinstance(item, dict) and item.get("path")
+        item.get("path") for item in applied if isinstance(item, dict) and item.get("path")
     ]
 
     prompts = [
