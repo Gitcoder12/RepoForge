@@ -1,4 +1,5 @@
 """Regression tests for model registry and combination recommendations."""
+
 import pytest
 
 from repoforge.model_intelligence import (
