@@ -169,7 +169,7 @@ class Display:
 
         lines.extend(["", "Issues Found:"])
         if critical:
-            lines.append(f"- Critical findings: {len(critical)}")
+            lines.append(f"- ✗ Critical findings: {len(critical)}")
             for item in critical[:3]:
                 location = item.get("file") or "unknown file"
                 description = item.get("description") or item.get("message") or "Review this finding."
@@ -177,10 +177,10 @@ class Display:
             if len(critical) > 3:
                 lines.append(f"- Additional critical findings not shown: {len(critical) - 3}")
         else:
-            lines.append("- No critical findings reported by the scanner.")
+            lines.append("- ✓ No critical findings reported by the scanner.")
 
         if warnings:
-            lines.append(f"- Warnings: {len(warnings)}")
+            lines.append(f"- ⚠ Warnings: {len(warnings)}")
             for item in warnings[:3]:
                 location = item.get("file") or "unknown file"
                 description = item.get("description") or item.get("message") or "Review this finding."
@@ -188,7 +188,7 @@ class Display:
             if len(warnings) > 3:
                 lines.append(f"- Additional warnings not shown: {len(warnings) - 3}")
         else:
-            lines.append("- No additional scanner warnings reported.")
+            lines.append("- ✓ No additional scanner warnings reported.")
 
         if critical:
             verdict = "Fix the critical security findings first, then rerun the scan before release."
@@ -325,7 +325,7 @@ class Display:
         syntax = syntax if isinstance(syntax, dict) else {}
         console.print("")
         console.print("Safety")
-        console.print(f"- Validation: {'PASS' if syntax.get('passed', False) else 'FAIL'}")
+        console.print(f"- Validation: {'✓ PASS' if syntax.get('passed', False) else '✗ FAIL'}")
 
         git = stages.get("git", {})
         console.print("")
