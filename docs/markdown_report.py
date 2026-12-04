@@ -1,25 +1,17 @@
 """
 Markdown Report Generator for RepoForge.
-Creates a detailed, human-readable markdown report for PRs, READMEs, or documentation.
+
+Reports use flat headings and single-level bullet points for quick scanning.
 """
 
-from typing import Dict, Any, List
 from datetime import datetime
+from typing import Any, Dict
 
 
 class MarkdownReport:
-    """
-    Generates a comprehensive markdown report from the scan data.
-    Suitable for attaching to pull requests or storing in docs/.
-    """
+    """Generate a flat, readable Markdown report from repository health data."""
 
     def __init__(self, report_data: Dict[str, Any]):
-        """
-        Args:
-            report_data: The full aggregated report dict.
-                         Expected keys: generated_at, total_repos, healthy, stale,
-                         critical, repos (list of repo statuses).
-        """
         self.data = report_data
         self.repos = report_data.get("repos", [])
         self.total = report_data.get("total_repos", len(self.repos))
@@ -29,76 +21,70 @@ class MarkdownReport:
         self.generated = report_data.get("generated_at", datetime.now().isoformat())
 
     def generate(self) -> str:
-        """Returns the full markdown report."""
-        lines = []
+        """Return a Markdown report without tables or nested lists."""
+        lines = [
+            "# RepoForge Health Report",
+            "",
+            f"**Generated:** `{self.generated}`",
+            "",
+            "## Overall Summary",
+            "",
+            f"- Healthy: {self.healthy} ({self._pct(self.healthy)})",
+            f"- Stale / Warning: {self.stale} ({self._pct(self.stale)})",
+            f"- Critical: {self.critical} ({self._pct(self.critical)})",
+            f"- Total repositories: {self.total}",
+            "",
+            "## Repository Details",
+            "",
+        ]
 
-        # Header
-        lines.append("# 📊 RepoForge Health Report")
-        lines.append("")
-        lines.append(f"**Generated:** `{self.generated}`")
-        lines.append("")
-        lines.append("---")
-        lines.append("")
+        if not self.repos:
+            lines.append("- No repositories to report.")
+        else:
+            for repo in self.repos:
+                name = repo.get("name", "Unknown")
+                branch = repo.get("branch", "N/A")
+                score = repo.get("health_score", 0)
+                status = repo.get("status_message", "Unknown")
+                commit = repo.get("last_commit_msg", "N/A")
+                lines.append(
+                    f"- {name}: Health {score}/100; Branch: {branch}; "
+                    f"Status: {status}; Last commit: {commit}"
+                )
 
-        # Summary Table
-        lines.append("## 📈 Overall Summary")
-        lines.append("")
-        lines.append("| Status | Count | Percentage |")
-        lines.append("|--------|-------|------------|")
-        lines.append(f"| 🟢 Healthy | {self.healthy} | {self._pct(self.healthy)} |")
-        lines.append(f"| 🟡 Stale / Warning | {self.stale} | {self._pct(self.stale)} |")
-        lines.append(f"| 🔴 Critical | {self.critical} | {self._pct(self.critical)} |")
-        lines.append(f"| **Total** | **{self.total}** | **100%** |")
-        lines.append("")
-
-        # Detailed repo table
-        lines.append("## 📋 Repository Details")
-        lines.append("")
-        lines.append("| Repo | Branch | Health Score | Status | Last Commit |")
-        lines.append("|------|--------|--------------|--------|-------------|")
-
-        for r in self.repos:
-            name = r.get("name", "Unknown")
-            branch = r.get("branch", "N/A")
-            score = r.get("health_score", 0)
-            status = r.get("status_message", "Unknown")
-            commit = r.get("last_commit_msg", "N/A")[:30]
-            lines.append(f"| {name} | {branch} | {score} | {status} | {commit} |")
-
-        lines.append("")
-
-        # Critical section
-        critical_repos = [r for r in self.repos if r.get("health_score", 100) < 50]
+        critical_repos = [
+            repo for repo in self.repos if repo.get("health_score", 100) < 50
+        ]
         if critical_repos:
-            lines.append("## 🚨 Critical Repositories (Urgent)")
-            lines.append("")
-            for r in critical_repos:
-                lines.append(f"- **{r.get('name')}** (Score: {r.get('health_score')})")
-                lines.append(f"  - Status: {r.get('status_message')}")
-                lines.append(f"  - Branch: {r.get('branch', 'N/A')}")
-                if r.get("error"):
-                    lines.append(f"  - Error: `{r.get('error')}`")
-                lines.append("")
+            lines.extend(["", "## Critical Repositories", ""])
+            for repo in critical_repos:
+                details = [
+                    f"Score: {repo.get('health_score', 0)}/100",
+                    f"Status: {repo.get('status_message', 'Unknown')}",
+                    f"Branch: {repo.get('branch', 'N/A')}",
+                ]
+                if repo.get("error"):
+                    details.append(f"Error: {repo.get('error')}")
+                lines.append(f"- {repo.get('name', 'Unknown')}: {'; '.join(details)}")
 
-        # Language / Metadata enrichment (if present)
-        # Check if first repo has language stats to show aggregate
         first_repo = self.repos[0] if self.repos else {}
-        if "languages" in first_repo:
-            lines.append("## 🧠 Language Distribution (First repo sample)")
-            lines.append("")
-            lines.append("| Language | Files | Lines |")
-            lines.append("|----------|-------|-------|")
-            lang_data = first_repo.get("languages", {})
-            for lang, stats in lang_data.items():
-                lines.append(f"| {lang} | {stats.get('files', 0)} | {stats.get('lines', 0):,} |")
-            lines.append("")
+        languages = first_repo.get("languages", {})
+        if isinstance(languages, dict) and languages:
+            lines.extend(["", "## Language Distribution", ""])
+            for language, stats in languages.items():
+                if not isinstance(stats, dict):
+                    continue
+                files = stats.get("files", 0)
+                language_lines = stats.get("lines", 0)
+                lines.append(f"- {language}: {files} files, {language_lines:,} lines")
 
-        # Footer
-        lines.append("---")
-        lines.append("")
-        lines.append(f"_Report generated by RepoForge Engine at {self.generated}_")
-        lines.append("")
-
+        lines.extend(
+            [
+                "",
+                f"_Report generated by RepoForge Engine at {self.generated}_",
+                "",
+            ]
+        )
         return "\n".join(lines)
 
     def _pct(self, value: int) -> str:
@@ -108,6 +94,6 @@ class MarkdownReport:
         return f"{(value / self.total) * 100:.1f}%"
 
     def save(self, filepath: str) -> None:
-        """Utility to write the report directly to a file."""
-        with open(filepath, 'w', encoding='utf-8') as f:
-            f.write(self.generate())
+        """Write the generated report to a file."""
+        with open(filepath, "w", encoding="utf-8") as report_file:
+            report_file.write(self.generate())
