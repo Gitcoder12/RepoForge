@@ -26,7 +26,11 @@ def test_quality_report_uses_flat_metrics_and_evidence_based_notes():
         },
         {
             "threats": [
-                {"severity": "CRITICAL", "file": "runner.py", "description": "Unsafe path handling"},
+                {
+                    "severity": "CRITICAL",
+                    "file": "runner.py",
+                    "description": "Unsafe path handling",
+                },
                 {"severity": "HIGH", "file": "scanner.py", "description": "Untrusted input"},
             ]
         },
