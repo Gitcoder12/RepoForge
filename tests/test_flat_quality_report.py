@@ -185,7 +185,6 @@ def test_multi_repository_dashboard_uses_flat_bullets(monkeypatch):
     assert all(not line.startswith((" ", "\t")) for line in captured if line)
 
 
-
 def _load_markdown_report():
     source = Path(__file__).resolve().parents[1] / "docs" / "markdown_report.py"
     spec = importlib.util.spec_from_file_location("repoforge_markdown_report_under_test", source)
