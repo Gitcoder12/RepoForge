@@ -1,0 +1,216 @@
+name: RepoBox Real Repository Matrix
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/repobox-real-repository-matrix.yml"
+      - "src/repoforge/repobox.py"
+      - "src/repoforge/blacksmith.py"
+      - "src/repoforge/megazord.py"
+
+permissions:
+  contents: read
+
+jobs:
+  repobox-real-repository-matrix:
+    name: Import and inspect six real repositories
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout RepoForge
+        uses: actions/checkout@v4
+        with:
+          path: RepoForge
+
+      - name: Checkout Hardware-Box
+        uses: actions/checkout@v4
+        with:
+          repository: Gitcoder12/Hardware-Box
+          ref: main
+          path: targets/Hardware-Box
+
+      - name: Checkout Civicshield
+        uses: actions/checkout@v4
+        with:
+          repository: Gitcoder12/Civicshield
+          ref: main
+          path: targets/Civicshield
+
+      - name: Checkout Poke-Switch
+        uses: actions/checkout@v4
+        with:
+          repository: Gitcoder12/Poke-Switch
+          ref: main
+          path: targets/Poke-Switch
+
+      - name: Checkout Overdrive
+        uses: actions/checkout@v4
+        with:
+          repository: Gitcoder12/Overdrive
+          ref: main
+          path: targets/Overdrive
+
+      - name: Checkout Ember
+        uses: actions/checkout@v4
+        with:
+          repository: Gitcoder12/Ember
+          ref: main
+          path: targets/Ember
+
+      - name: Checkout ARK
+        uses: actions/checkout@v4
+        with:
+          repository: Gitcoder12/ARK
+          ref: main
+          path: targets/ARK
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Install RepoForge
+        working-directory: RepoForge
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+
+      - name: Import, isolate, and inspect repositories through RepoBox
+        working-directory: RepoForge
+        run: |
+          python - <<'PY'
+          import json
+          import subprocess
+          import tempfile
+          from pathlib import Path
+
+          from repoforge.blacksmith import Blacksmith
+          from repoforge.megazord import MegazordEngine
+          from repoforge.repobox import RepoBox
+
+          names = [
+              "Hardware-Box",
+              "Civicshield",
+              "Poke-Switch",
+              "Overdrive",
+              "Ember",
+              "ARK",
+          ]
+          sources = [Path("../targets") / name for name in names]
+
+          def git(path, *args):
+              return subprocess.run(
+                  ["git", "-C", str(path), *args],
+                  check=True,
+                  capture_output=True,
+                  text=True,
+              ).stdout.strip()
+
+          source_baselines = {}
+          for name, source in zip(names, sources):
+              if not source.is_dir():
+                  raise SystemExit(f"Missing repository checkout: {source}")
+              status = git(source, "status", "--porcelain", "--untracked-files=all")
+              if status:
+                  raise SystemExit(f"Target repository is not clean before import: {name}: {status}")
+              source_baselines[name] = git(source, "rev-parse", "HEAD")
+
+          profiles = []
+          isolation_checks = []
+
+          with tempfile.TemporaryDirectory(prefix="repobox-real-matrix-") as temp:
+              box = RepoBox(Path(temp) / "store")
+              managed_paths = []
+
+              for name, source in zip(names, sources):
+                  record = box.import_repository(source, name=name)
+                  managed = Path(record["managed_path"])
+                  managed_paths.append(managed)
+
+                  workspace_record = box.create_workspace(record["id"], "matrix-check")
+                  workspace = Path(workspace_record["workspace"])
+                  probe = workspace / ".repobox-isolation-probe.txt"
+                  probe.write_text("temporary workspace-only probe\n", encoding="utf-8")
+
+                  if (source / probe.name).exists() or (managed / probe.name).exists():
+                      raise SystemExit(f"Workspace isolation failed for {name}")
+
+                  profile = Blacksmith(managed).inspect()
+                  profiles.append({
+                      "name": name,
+                      "files_scanned": profile.get("files_scanned"),
+                      "scan_incomplete": profile.get("scan_incomplete"),
+                      "languages": profile.get("languages", {}),
+                      "manifests": profile.get("manifests", []),
+                      "capabilities": profile.get("capabilities", []),
+                      "rank": profile.get("rank", {}),
+                      "findings": profile.get("findings", []),
+                  })
+                  isolation_checks.append({
+                      "name": name,
+                      "imported_head_matches_source": record["head"] == source_baselines[name],
+                      "workspace_probe_isolated": not (source / probe.name).exists()
+                          and not (managed / probe.name).exists(),
+                  })
+
+                  if git(managed, "rev-parse", "HEAD") != source_baselines[name]:
+                      raise SystemExit(f"Managed clone HEAD mismatch: {name}")
+                  if git(managed, "status", "--porcelain", "--untracked-files=all"):
+                      raise SystemExit(f"Inspection unexpectedly modified managed clone: {name}")
+
+              if len(box.list_repositories()) != len(names):
+                  raise SystemExit("RepoBox manifest does not contain all imported repositories")
+
+              pairing_report = MegazordEngine().suggest(managed_paths, top_k=15)
+
+              for name, source in zip(names, sources):
+                  if git(source, "rev-parse", "HEAD") != source_baselines[name]:
+                      raise SystemExit(f"Source HEAD changed during test: {name}")
+                  if git(source, "status", "--porcelain", "--untracked-files=all"):
+                      raise SystemExit(f"Source repository was modified: {name}")
+
+              report = {
+                  "mode": "repobox_read_only_real_repository_matrix",
+                  "repositories_imported": len(profiles),
+                  "profiles": profiles,
+                  "isolation_checks": isolation_checks,
+                  "megazords": pairing_report,
+                  "execution_policy": {
+                      "target_project_code_executed": False,
+                      "target_dependencies_installed": False,
+                      "target_test_suites_executed": False,
+                      "target_source_files_modified": False,
+                      "recommendations_applied": False,
+                  },
+              }
+
+              output = Path("repobox-real-repository-report.json")
+              output.write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+              print("RepoBox Real Repository Matrix")
+              for profile in profiles:
+                  print(
+                      f"- {profile['name']}: "
+                      f"files={profile['files_scanned']} "
+                      f"languages={profile['languages']} "
+                      f"scan_incomplete={profile['scan_incomplete']}"
+                  )
+              print(f"- Repositories imported: {len(profiles)}")
+              print(f"- Isolation checks passed: {len(isolation_checks)}")
+              print(
+                  f"- Megazord pairings evaluated: "
+                  f"{pairing_report['pairings_evaluated']}"
+              )
+              print("- Target code execution: disabled")
+              print("- Source checkout integrity: verified for all six repositories")
+          PY
+
+      - name: Upload RepoBox matrix report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: repobox-real-repository-report
+          path: RepoForge/repobox-real-repository-report.json
+          if-no-files-found: ignore
