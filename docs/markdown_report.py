@@ -29,9 +29,9 @@ class MarkdownReport:
             "",
             "## Overall Summary",
             "",
-            f"- Healthy: {self.healthy} ({self._pct(self.healthy)})",
-            f"- Stale / Warning: {self.stale} ({self._pct(self.stale)})",
-            f"- Critical: {self.critical} ({self._pct(self.critical)})",
+            f"- ✓ Healthy: {self.healthy} ({self._pct(self.healthy)})",
+            f"- ⚠ Stale / Warning: {self.stale} ({self._pct(self.stale)})",
+            f"- ✗ Critical: {self.critical} ({self._pct(self.critical)})",
             f"- Total repositories: {self.total}",
             "",
             "## Repository Details",
@@ -65,7 +65,7 @@ class MarkdownReport:
                 ]
                 if repo.get("error"):
                     details.append(f"Error: {repo.get('error')}")
-                lines.append(f"- {repo.get('name', 'Unknown')}: {'; '.join(details)}")
+                lines.append(f"- ✗ {repo.get('name', 'Unknown')}: {'; '.join(details)}")
 
         first_repo = self.repos[0] if self.repos else {}
         languages = first_repo.get("languages", {})
