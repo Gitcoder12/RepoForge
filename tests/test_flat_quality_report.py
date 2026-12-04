@@ -183,3 +183,58 @@ def test_multi_repository_dashboard_uses_flat_bullets(monkeypatch):
     assert captured[0] == "Multi-Repository Dashboard"
     assert captured[1].startswith("- api: Health 91/100")
     assert all(not line.startswith((" ", "\t")) for line in captured if line)
+
+
+
+def _load_markdown_report():
+    source = Path(__file__).resolve().parents[1] / "docs" / "markdown_report.py"
+    spec = importlib.util.spec_from_file_location(
+        "repoforge_markdown_report_under_test", source
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.MarkdownReport
+
+
+def test_markdown_report_uses_flat_bullets_without_tables_or_nested_lists():
+    report_class = _load_markdown_report()
+    report = report_class(
+        {
+            "generated_at": "2026-12-05T01:00:00",
+            "total_repos": 2,
+            "healthy": 1,
+            "stale": 0,
+            "critical": 1,
+            "repos": [
+                {
+                    "name": "api",
+                    "branch": "main",
+                    "health_score": 42,
+                    "status_message": "Needs attention",
+                    "last_commit_msg": "Improve request validation",
+                    "error": "Unsafe input",
+                    "languages": {
+                        "Python": {"files": 8, "lines": 320},
+                    },
+                },
+                {
+                    "name": "web",
+                    "branch": "develop",
+                    "health_score": 91,
+                    "status_message": "Healthy",
+                    "last_commit_msg": "Refresh dashboard",
+                },
+            ],
+        }
+    )
+
+    output = report.generate()
+    lines = output.splitlines()
+
+    assert "- Healthy: 1 (50.0%)" in output
+    assert "- api: Health 42/100;" in output
+    assert "- api: Score: 42/100;" in output
+    assert "- Python: 8 files, 320 lines" in output
+    assert not any(line.startswith("|") for line in lines)
+    assert not any(line.startswith(("  -", "\t-")) for line in lines)
+    assert all(not line.startswith((" ", "\t")) for line in lines if line)
