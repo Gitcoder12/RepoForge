@@ -47,3 +47,31 @@ Use `--root /path/to/repobox` before the subcommand to select a different storag
 - It does not automatically approve, apply or merge candidate changes into the source checkout.
 - Do not treat a successful import or workspace creation as a security certification.
 - RepoBox protects the original source checkout from workspace edits, but host-level isolation, quotas, workspace lifecycle management and crash recovery remain future work.
+
+
+## Real repository test matrix
+
+The workflow `.github/workflows/repobox-real-repository-matrix.yml` exercises RepoBox with six independently checked-out repositories:
+
+- Hardware-Box
+- Civicshield
+- Poke-Switch
+- Overdrive
+- Ember
+- ARK
+
+For each target, the workflow:
+
+- Confirms the source checkout is clean before import.
+- Imports the local checkout into a temporary RepoBox store.
+- Creates a detached task workspace.
+- Writes a disposable probe file into that workspace and verifies it does not appear in the source checkout or managed base clone.
+- Runs Blacksmith inspection against the managed copy.
+- Checks the managed clone HEAD and working tree.
+- Confirms the original source HEAD and working tree remain unchanged.
+- Runs Megazord comparison across the imported repositories.
+- Uploads a JSON report as a GitHub Actions artifact.
+
+This matrix is read-only with respect to source repositories. It does not execute target code, install target dependencies, or run target test suites. It validates repository import, worktree isolation, static inspection and cross-repository recommendations.
+
+For a local trusted repository, use the commands above to import it and create a workspace. Run target test commands only for repositories you trust; RepoBox is not an OS-level sandbox.
