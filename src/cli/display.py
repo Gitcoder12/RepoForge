@@ -99,16 +99,32 @@ class Display:
         grade = quality.get("grade") or Display._metric_grade(score)
 
         lines = [f"Quality Score: {score}/100 (Grade {grade})"]
+        documentation_signals = []
+        if signals.get("has_readme"):
+            documentation_signals.append("README detected")
+        if signals.get("has_docs"):
+            documentation_signals.append("docs directory detected")
+        if signals.get("has_license"):
+            documentation_signals.append("LICENSE detected")
+        documentation_note = (
+            "; ".join(documentation_signals)
+            if documentation_signals
+            else "No README, docs directory, or LICENSE signal detected."
+        )
+        testing_note = (
+            "Test files or a test directory detected; execution coverage was not measured."
+            if signals.get("has_tests")
+            else "No test files or test directory detected."
+        )
+        security_note = (
+            "Heuristic score; CI configuration detected."
+            if signals.get("has_ci")
+            else "Heuristic score; no CI configuration signal detected."
+        )
         metrics = (
-            ("documentation", "Documentation", "README and documentation signals detected."
-             if signals.get("has_readme") or signals.get("has_docs")
-             else "No README or documentation directory detected."),
-            ("testing", "Testing Score", "Test files or a test directory detected; execution coverage was not measured."
-             if signals.get("has_tests")
-             else "No test files or test directory detected."),
-            ("security", "Security Score", "CI/security configuration signals detected."
-             if signals.get("has_ci")
-             else "No CI configuration signal detected; review security controls."),
+            ("documentation", "Documentation", documentation_note),
+            ("testing", "Testing Score", testing_note),
+            ("security", "Security Score", security_note),
             ("maintainability", "Maintainability", "Repository structure and maintenance signals evaluated."),
         )
         for key, label, note in metrics:
@@ -140,7 +156,7 @@ class Display:
             for item in critical[:3]:
                 location = item.get("file") or "unknown file"
                 description = item.get("description") or item.get("message") or "Review this finding."
-                lines.append(f"    {location} — {description}")
+                lines.append(f"  {location} — {description}")
         else:
             lines.append("  ✓ No critical findings reported by the scanner.")
 
@@ -149,7 +165,7 @@ class Display:
             for item in warnings[:3]:
                 location = item.get("file") or "unknown file"
                 description = item.get("description") or item.get("message") or "Review this finding."
-                lines.append(f"    {location} — {description}")
+                lines.append(f"  {location} — {description}")
         else:
             lines.append("  ✓ No additional scanner warnings reported.")
 
