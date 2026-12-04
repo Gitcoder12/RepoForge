@@ -141,9 +141,37 @@ class PolicyEngine:
             return None
         if PurePosixPath(value).is_absolute():
             return None
-        path = PurePosixPath(value.replace("\\", "/"))
-        if any(part in ("", ".", "..") for part in path.parts):
+        if "\x00" in value:
             return None
+        path = PurePosixPath(value.replace("\\", "/"))
+        # A Windows-rooted path such as `\\rooted\\file` is not absolute
+        # to PureWindowsPath unless it also has a drive. After converting
+        # separators, re-check the POSIX form so it cannot become an
+        # approved leading-slash path on POSIX hosts.
+        if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
+            return None
+
+        # Reject names that are unsafe or ambiguous on Windows filesystems.
+        # This keeps the same policy when RepoForge is run on Windows and
+        # prevents device names, alternate data streams and trimmed aliases.
+        invalid_windows_chars = set('<>:"|?*')
+        reserved_windows_names = {
+            "CON",
+            "PRN",
+            "AUX",
+            "NUL",
+            *(f"COM{number}" for number in range(1, 10)),
+            *(f"LPT{number}" for number in range(1, 10)),
+        }
+        for part in path.parts:
+            if part.endswith((" ", ".")) or any(
+                ord(char) < 32 or char in invalid_windows_chars for char in part
+            ):
+                return None
+            windows_stem = part.rstrip(" .").split(".", 1)[0].rstrip(" .").upper()
+            if windows_stem in reserved_windows_names:
+                return None
+
         return path.as_posix()
 
     def evaluate_action(
