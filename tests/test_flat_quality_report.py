@@ -41,8 +41,8 @@ def test_quality_report_uses_flat_metrics_and_evidence_based_notes():
     assert "- Documentation: 80/100 (Grade B)" in output
     assert "- Testing: 65/100 (Grade C)" in output
     assert "execution coverage was not measured" in output
-    assert "- Critical findings: 1" in output
-    assert "- Warnings: 1" in output
+    assert "- ✗ Critical findings: 1" in output
+    assert "- ⚠ Warnings: 1" in output
     assert "Fix the critical security findings first" in output
     assert all(not line.startswith((" ", "\t")) for line in lines if line)
 
@@ -67,8 +67,8 @@ def test_quality_report_handles_empty_findings_without_claiming_zero_risk():
     output = "\n".join(lines)
 
     assert "- No quality breakdown metrics were provided." in output
-    assert "- No critical findings reported by the scanner." in output
-    assert "- No additional scanner warnings reported." in output
+    assert "- ✓ No critical findings reported by the scanner." in output
+    assert "- ✓ No additional scanner warnings reported." in output
     assert "No scanner findings were reported" in output
 
 
@@ -229,9 +229,9 @@ def test_markdown_report_uses_flat_bullets_without_tables_or_nested_lists():
     output = report.generate()
     lines = output.splitlines()
 
-    assert "- Healthy: 1 (50.0%)" in output
+    assert "- ✓ Healthy: 1 (50.0%)" in output
     assert "- api: Health 42/100;" in output
-    assert "- api: Score: 42/100;" in output
+    assert "- ✗ api: Score: 42/100;" in output
     assert "- Python: 8 files, 320 lines" in output
     assert not any(line.startswith("|") for line in lines)
     assert not any(line.startswith(("  -", "\t-")) for line in lines)
