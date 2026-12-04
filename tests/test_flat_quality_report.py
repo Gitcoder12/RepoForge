@@ -188,9 +188,7 @@ def test_multi_repository_dashboard_uses_flat_bullets(monkeypatch):
 
 def _load_markdown_report():
     source = Path(__file__).resolve().parents[1] / "docs" / "markdown_report.py"
-    spec = importlib.util.spec_from_file_location(
-        "repoforge_markdown_report_under_test", source
-    )
+    spec = importlib.util.spec_from_file_location("repoforge_markdown_report_under_test", source)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module.MarkdownReport
