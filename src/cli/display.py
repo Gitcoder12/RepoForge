@@ -204,7 +204,7 @@ class Display:
         # Intelligence — flat, human-readable quality report
         intelligence = stages.get("intelligence", {})
         quality = intelligence.get("quality_score", {})
-        console.print("\\n🧠 RepoForge Quality Report")
+        console.print("\n🧠 RepoForge Quality Report")
         Display.quality_report(quality, scan)
 
         # V4 Improvement Intelligence
