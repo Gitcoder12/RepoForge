@@ -66,6 +66,111 @@ class Display:
         console.print(table)
 
     @staticmethod
+    def _metric_grade(value):
+        """Use the same score bands as the quality score engine."""
+        try:
+            score = max(0, min(100, int(value)))
+        except (TypeError, ValueError):
+            score = 0
+        if score >= 90:
+            return "A"
+        if score >= 75:
+            return "B"
+        if score >= 60:
+            return "C"
+        if score >= 40:
+            return "D"
+        return "F"
+
+    @staticmethod
+    def _quality_report_lines(quality, scan):
+        """Build a flat report using only signals present in the scan result."""
+        quality = quality if isinstance(quality, dict) else {}
+        scan = scan if isinstance(scan, dict) else {}
+        breakdown = quality.get("breakdown", {})
+        breakdown = breakdown if isinstance(breakdown, dict) else {}
+        signals = quality.get("signals", {})
+        signals = signals if isinstance(signals, dict) else {}
+
+        try:
+            score = max(0, min(100, int(quality.get("score", 0))))
+        except (TypeError, ValueError):
+            score = 0
+        grade = quality.get("grade") or Display._metric_grade(score)
+
+        lines = [f"Quality Score: {score}/100 (Grade {grade})"]
+        metrics = (
+            ("documentation", "Documentation", "README and documentation signals detected."
+             if signals.get("has_readme") or signals.get("has_docs")
+             else "No README or documentation directory detected."),
+            ("testing", "Testing Score", "Test files or a test directory detected; execution coverage was not measured."
+             if signals.get("has_tests")
+             else "No test files or test directory detected."),
+            ("security", "Security Score", "CI/security configuration signals detected."
+             if signals.get("has_ci")
+             else "No CI configuration signal detected; review security controls."),
+            ("maintainability", "Maintainability", "Repository structure and maintenance signals evaluated."),
+        )
+        for key, label, note in metrics:
+            if key not in breakdown:
+                continue
+            try:
+                value = max(0, min(100, int(breakdown[key])))
+            except (TypeError, ValueError):
+                continue
+            metric_grade = Display._metric_grade(value)
+            lines.append(f"  {label}: {value}/100 (Grade {metric_grade}) — {note}")
+
+        threats = scan.get("threats", scan.get("issues", []))
+        if not isinstance(threats, list):
+            threats = []
+        critical = [
+            item for item in threats
+            if isinstance(item, dict) and str(item.get("severity", "")).upper() == "CRITICAL"
+        ]
+        warnings = [
+            item for item in threats
+            if isinstance(item, dict) and str(item.get("severity", "")).upper() != "CRITICAL"
+        ]
+
+        lines.append("")
+        lines.append("Issues Found:")
+        if critical:
+            lines.append(f"  ✗ {len(critical)} critical finding(s)")
+            for item in critical[:3]:
+                location = item.get("file") or "unknown file"
+                description = item.get("description") or item.get("message") or "Review this finding."
+                lines.append(f"    {location} — {description}")
+        else:
+            lines.append("  ✓ No critical findings reported by the scanner.")
+
+        if warnings:
+            lines.append(f"  ⚠ {len(warnings)} warning(s)")
+            for item in warnings[:3]:
+                location = item.get("file") or "unknown file"
+                description = item.get("description") or item.get("message") or "Review this finding."
+                lines.append(f"    {location} — {description}")
+        else:
+            lines.append("  ✓ No additional scanner warnings reported.")
+
+        if critical:
+            verdict = "Fix the critical security findings first, then rerun the scan before release."
+        elif score < 60:
+            verdict = "Address the weakest quality signals before treating this repository as release-ready."
+        elif warnings:
+            verdict = "Review the warnings, run the repository's tests, and rescan before release."
+        else:
+            verdict = "No scanner findings were reported; run the test suite and review the changes before release."
+        lines.extend(["", f"Verdict: {verdict}"])
+        return lines
+
+    @staticmethod
+    def quality_report(quality, scan):
+        """Print the flat quality report without changing scoring or scan data."""
+        for line in Display._quality_report_lines(quality, scan):
+            console.print(line, markup=False)
+
+    @staticmethod
     def forge_result(result, show_progress=True):
         """Main display for a single repo run."""
         Display.header()
@@ -96,20 +201,11 @@ class Display:
         table.add_row("Languages", language_text)
         console.print(table)
 
-        # Intelligence
+        # Intelligence — flat, human-readable quality report
         intelligence = stages.get("intelligence", {})
         quality = intelligence.get("quality_score", {})
-        console.print("\n🧠 Intelligence")
-        if isinstance(quality, dict):
-            console.print(f"Quality Score: {quality.get('score', 0)}/100")
-            console.print(f"Grade: {quality.get('grade', 'N/A')}")
-            breakdown = quality.get("breakdown", {})
-            if breakdown:
-                console.print("\nBreakdown:")
-                for key, value in breakdown.items():
-                    console.print(f"  {key.title()}: {value}%")
-        else:
-            console.print(f"Quality Score: {quality}/100")
+        console.print("\\n🧠 RepoForge Quality Report")
+        Display.quality_report(quality, scan)
 
         # V4 Improvement Intelligence
         v4 = stages.get("v4_analysis", {})
