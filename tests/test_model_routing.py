@@ -83,3 +83,23 @@ def test_quality_gate_requires_final_task():
 def test_rejects_invalid_model_prices():
     with pytest.raises(ValueError, match="finite non-negative"):
         ModelProfile("fast", "provider", "model", float("nan"), 1.0)
+
+
+
+def test_orchestrator_exposes_task_aware_selection(profiles):
+    from repoforge.orchestrator import AIOrchestrator
+
+    selected = AIOrchestrator().select_model_for_task(
+        TaskSpec(complexity=5, task_type="debug"),
+        profiles,
+        BudgetTracker(50),
+    )
+    assert selected.profile.tier == "deep"
+    assert selected.reservation.estimated_usd > 0
+
+
+def test_settlement_must_match_reserved_profile(profiles):
+    budget = BudgetTracker(1.0)
+    reservation = budget.reserve(profiles["fast"], 10_000, 10_000)
+    with pytest.raises(ValueError, match="does not match"):
+        budget.settle(reservation, profiles["mid"], 10, 10)
