@@ -63,8 +63,8 @@ def test_budget_reservation_and_actual_settlement(profiles):
     profile = profiles["fast"]
     reservation = budget.reserve(profile, 100_000, 100_000)
     assert budget.remaining_usd == pytest.approx(0.9)
-    actual = budget.settle_usage(reservation, profile, 50_000, 25_000)
-    assert actual == pytest.approx(0.00003)
+    actual = budget.settle(reservation, profile, 50_000, 25_000)
+    assert actual == pytest.approx(0.03)
     assert budget.spent_usd == pytest.approx(actual)
 
 
