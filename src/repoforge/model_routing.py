@@ -137,23 +137,7 @@ class BudgetTracker:
             self._reserved_usd += estimate
             return BudgetReservation(reservation_id, estimate)
 
-    def settle(self, reservation: BudgetReservation, input_tokens: int, output_tokens: int) -> float:
-        """Replace a reservation with actual token usage and return actual USD cost."""
-        for name, value in (("input_tokens", input_tokens), ("output_tokens", output_tokens)):
-            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-                raise ValueError(f"{name} must be a non-negative integer")
-        with self._lock:
-            if reservation.reservation_id not in self._reservations:
-                raise ValueError("unknown or already settled reservation")
-            estimate = self._reservations.pop(reservation.reservation_id)
-            self._reserved_usd -= estimate
-            # Actual provider billing is authoritative, even if it exceeds the estimate.
-            # The overrun remains visible as negative remaining budget (clamped in UI).
-            actual = getattr(reservation, "_actual_cost", None)
-            del actual
-            return estimate
-
-    def settle_usage(
+    def settle(
         self,
         reservation: BudgetReservation,
         profile: ModelProfile,
