@@ -30,9 +30,14 @@ class TaskSpec:
     def __post_init__(self) -> None:
         if self.urgency not in {"realtime", "batch", "background"}:
             raise ValueError("urgency must be realtime, batch, or background")
-        if isinstance(self.complexity, bool) or not isinstance(self.complexity, int) or not 1 <= self.complexity <= 5:
+        if (
+            isinstance(self.complexity, bool)
+            or not isinstance(self.complexity, int)
+            or not 1 <= self.complexity <= 5
+        ):
             raise ValueError("complexity must be an integer from 1 to 5")
-        if self.task_type not in {"route", "code", "plan", "debug", "review", "search", "architect"}:
+        allowed_types = {"route", "code", "plan", "debug", "review", "search", "architect"}
+        if self.task_type not in allowed_types:
             raise ValueError("unsupported task_type")
         for name, value in (
             ("estimated_input_tokens", self.estimated_input_tokens),
@@ -61,19 +66,36 @@ class ModelProfile:
     def __post_init__(self) -> None:
         if self.tier not in {"fast", "mid", "deep", "review"}:
             raise ValueError("tier must be fast, mid, deep, or review")
-        if not self.provider.strip() or not self.model.strip():
-            raise ValueError("provider and model must be non-empty")
+        if (
+            not isinstance(self.provider, str)
+            or not self.provider.strip()
+            or not isinstance(self.model, str)
+            or not self.model.strip()
+        ):
+            raise ValueError("provider and model must be non-empty strings")
         for name, value in (
             ("input_usd_per_million", self.input_usd_per_million),
             ("output_usd_per_million", self.output_usd_per_million),
         ):
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                or value < 0
+            ):
                 raise ValueError(f"{name} must be a finite non-negative number")
-        if isinstance(self.capability, bool) or not isinstance(self.capability, int) or not 1 <= self.capability <= 5:
+        if (
+            isinstance(self.capability, bool)
+            or not isinstance(self.capability, int)
+            or not 1 <= self.capability <= 5
+        ):
             raise ValueError("capability must be an integer from 1 to 5")
 
     def estimate_cost(self, input_tokens: int, output_tokens: int) -> float:
-        """Estimate the maximum request cost from the supplied token limits."""
+        """Estimate request cost from input/output token limits."""
+        for name, value in (("input_tokens", input_tokens), ("output_tokens", output_tokens)):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise ValueError(f"{name} must be a non-negative integer")
         return (
             input_tokens * self.input_usd_per_million
             + output_tokens * self.output_usd_per_million
@@ -104,7 +126,12 @@ class BudgetTracker:
     """
 
     def __init__(self, daily_limit_usd: float = 50.0) -> None:
-        if isinstance(daily_limit_usd, bool) or not isinstance(daily_limit_usd, (int, float)) or not math.isfinite(daily_limit_usd) or daily_limit_usd < 0:
+        if (
+            isinstance(daily_limit_usd, bool)
+            or not isinstance(daily_limit_usd, (int, float))
+            or not math.isfinite(daily_limit_usd)
+            or daily_limit_usd < 0
+        ):
             raise ValueError("daily_limit_usd must be a finite non-negative number")
         self.limit_usd = float(daily_limit_usd)
         self.spent_usd = 0.0
@@ -119,13 +146,29 @@ class BudgetTracker:
         with self._lock:
             return max(0.0, self.limit_usd - self.spent_usd - self._reserved_usd)
 
-    def can_afford(self, profile: ModelProfile, input_tokens: int, output_tokens: int) -> bool:
+    @property
+    def over_budget_usd(self) -> float:
+        """Return any amount by which actual provider spend exceeds the limit."""
+        with self._lock:
+            return max(0.0, self.spent_usd - self.limit_usd)
+
+    def can_afford(
+        self,
+        profile: ModelProfile,
+        input_tokens: int,
+        output_tokens: int,
+    ) -> bool:
         """Check whether a bounded request can be reserved at the current budget."""
         estimate = profile.estimate_cost(input_tokens, output_tokens)
         with self._lock:
             return self.spent_usd + self._reserved_usd + estimate <= self.limit_usd
 
-    def reserve(self, profile: ModelProfile, input_tokens: int, output_tokens: int) -> BudgetReservation:
+    def reserve(
+        self,
+        profile: ModelProfile,
+        input_tokens: int,
+        output_tokens: int,
+    ) -> BudgetReservation:
         """Reserve the estimated maximum cost before a provider request starts."""
         estimate = profile.estimate_cost(input_tokens, output_tokens)
         with self._lock:
@@ -144,10 +187,7 @@ class BudgetTracker:
         input_tokens: int,
         output_tokens: int,
     ) -> float:
-        """Settle against actual token counts and the selected profile's prices."""
-        for name, value in (("input_tokens", input_tokens), ("output_tokens", output_tokens)):
-            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-                raise ValueError(f"{name} must be a non-negative integer")
+        """Settle a reservation against actual provider token usage."""
         actual = profile.estimate_cost(input_tokens, output_tokens)
         with self._lock:
             entry = self._reservations.get(reservation.reservation_id)
@@ -158,11 +198,12 @@ class BudgetTracker:
                 raise ValueError("settlement profile does not match the reserved model")
             self._reservations.pop(reservation.reservation_id)
             self._reserved_usd -= estimate
+            # Actual provider billing is authoritative, even if it exceeds the estimate.
             self.spent_usd += actual
         return actual
 
     def cancel(self, reservation: BudgetReservation) -> None:
-        """Release a reservation when a provider request was never billed."""
+        """Release a reservation only when no billable provider request occurred."""
         with self._lock:
             entry = self._reservations.pop(reservation.reservation_id, None)
             if entry is None:
@@ -195,6 +236,8 @@ class ModelSelector:
             profile = profiles.get(tier)
             if profile is None:
                 continue
+            if profile.tier != tier:
+                raise ValueError(f"profile key {tier!r} does not match its tier")
             try:
                 reservation = budget.reserve(
                     profile,
@@ -206,9 +249,15 @@ class ModelSelector:
             return ModelSelection(profile=profile, reason=reason, reservation=reservation)
 
         if task.is_final and task.quality_gate:
-            raise BudgetExceededError("quality-gated final task requires an affordable review profile")
+            raise BudgetExceededError(
+                "quality-gated final task requires an affordable review profile"
+            )
         if task.urgency == "realtime":
-            raise BudgetExceededError("no affordable fast profile is configured for realtime work")
+            raise BudgetExceededError(
+                "no affordable fast profile is configured for realtime work"
+            )
         if task.urgency == "background":
-            raise BudgetExceededError("background task has no affordable deep or mid profile")
+            raise BudgetExceededError(
+                "background task has no affordable deep or mid profile"
+            )
         raise BudgetExceededError("no configured model profile fits the remaining budget")
