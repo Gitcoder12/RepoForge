@@ -85,7 +85,7 @@ class ModelBenchmark:
     suite_version: str
     measured_at: str
     metrics: Mapping[str, float] = field(default_factory=dict)
-    safety_monitor_compatible: bool = True
+    safety_monitor_compatible: bool = False
 
     def __post_init__(self) -> None:
         scores = (("quality", self.quality), ("reliability", self.reliability))
@@ -181,8 +181,6 @@ class ModelSelector:
                     result.quality < task.minimum_quality
                     or result.reliability < task.minimum_reliability
                 ):
-                    continue
-                if not result.safety_monitor_compatible:
                     continue
                 same_as_producer = (
                     task.producer_model == profile.model
