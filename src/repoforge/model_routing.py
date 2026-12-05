@@ -28,8 +28,16 @@ class TaskSpec:
     max_output_tokens: int = 1_000
 
     def __post_init__(self) -> None:
-        if self.urgency not in {"realtime", "batch", "background"}:
+        if not isinstance(self.urgency, str) or self.urgency not in {
+            "realtime",
+            "batch",
+            "background",
+        }:
             raise ValueError("urgency must be realtime, batch, or background")
+        if not isinstance(self.task_type, str):
+            raise ValueError("task_type must be a string")
+        if not isinstance(self.is_final, bool) or not isinstance(self.quality_gate, bool):
+            raise ValueError("is_final and quality_gate must be booleans")
         if (
             isinstance(self.complexity, bool)
             or not isinstance(self.complexity, int)
@@ -49,6 +57,10 @@ class TaskSpec:
             raise ValueError("max_output_tokens must be at least 1")
         if self.quality_gate and not self.is_final:
             raise ValueError("quality_gate requires is_final=True")
+        if self.urgency == "realtime" and self.quality_gate:
+            raise ValueError(
+                "realtime and quality-gated routing conflict; schedule the task as batch"
+            )
 
 
 @dataclass(frozen=True)
@@ -64,7 +76,12 @@ class ModelProfile:
     capability: int = 3
 
     def __post_init__(self) -> None:
-        if self.tier not in {"fast", "mid", "deep", "review"}:
+        if not isinstance(self.tier, str) or self.tier not in {
+            "fast",
+            "mid",
+            "deep",
+            "review",
+        }:
             raise ValueError("tier must be fast, mid, deep, or review")
         if (
             not isinstance(self.provider, str)
