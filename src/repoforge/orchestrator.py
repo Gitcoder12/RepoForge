@@ -54,6 +54,21 @@ class AIOrchestrator:
         self.pm.enable(name)
         return selected
 
+    def select_model_for_task(
+        self,
+        task: Any,
+        models: dict[str, Any],
+        benchmarks: dict[tuple[str, str, str], Any],
+    ) -> Any:
+        """Choose a benchmark-qualified model; does not execute a provider.
+
+        Benchmarks are produced by RepoForge's engineering evaluation suite.
+        Cost telemetry is intentionally outside this decision path.
+        """
+        from repoforge.model_routing import ModelSelector
+
+        return ModelSelector().pick(task, models, benchmarks)
+
     def generate(self, prompt: str, provider: str | None = None, **kwargs: Any) -> str:
         selected = provider
         if selected is None:
