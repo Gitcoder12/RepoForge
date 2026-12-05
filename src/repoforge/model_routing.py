@@ -5,10 +5,10 @@ profiles with verified model IDs and per-million-token prices.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
+from collections.abc import Mapping
+from dataclasses import dataclass
 from threading import Lock
-from typing import Mapping
 
 
 class BudgetExceededError(RuntimeError):
