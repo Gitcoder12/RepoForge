@@ -1,38 +1,46 @@
-# Task-aware model routing
+# Performance-first model routing
 
-This is a routing policy primitive, not a provider catalogue. Supply exact model IDs
-and current per-million-token USD prices from the provider's official pricing page
-or account billing data. Do not copy example prices into production configuration.
+## Decision contract
 
-## Task metadata
+The selector has NO cost fields, budget tracker, reservations, or spend-based fallback.
+Cost and token usage may be recorded by a separate telemetry component, but they cannot
+influence model selection.
 
-The planner supplies urgency (`realtime`, `batch`, `background`), complexity
-(1–5), task type, final-step/quality-gate flags, estimated input tokens and maximum
-output tokens.
+Models are configured with exact provider/model identifiers. A candidate is eligible
+only when this project's benchmark harness has produced a task-specific result with
+enough samples and it meets the task's minimum quality and reliability thresholds.
+Missing or insufficient evidence is not treated as a good score.
+
+## Benchmark evidence
+
+Each record contains quality, reliability, p50/p95 latency, sample count, suite version,
+measurement timestamp, task-specific metrics, and safety-monitor compatibility.
+Do not use vendor intelligence labels or advertised capability scores as benchmark data.
 
 ## Routing policy
 
-- Realtime tasks use only the configured `fast` tier. If it cannot be reserved,
-  fail before calling a provider; do not silently send the user to a slow model.
-- Final tasks with a quality gate use only `review`. If unavailable or unaffordable,
-  fail closed rather than bypassing the gate.
-- Background tasks prefer `deep`, then `mid`; they never fall back to `fast`.
-- Complex planning/debugging tasks prefer `deep`, then `mid`.
-- Other tasks prefer `mid`, then `fast`.
+- Interactive/realtime: eligible fast models; minimize measured p95 latency after
+  quality and reliability gates pass.
+- Coding: compare mid and deep using coding benchmark outcomes; complexity affects
+  candidate preference, not a hard-coded intelligence score.
+- Architecture, planning, debugging, research: compare deep and mid, prioritizing
+  measured quality, reliability, then p95 latency.
+- Final quality gate: use an eligible review model and exclude the producer model
+  when producer identity is supplied. Never silently bypass the gate.
+- Provider/model failure fallback belongs in the execution layer and must re-check
+  eligibility; it is not a budget fallback.
 
-## Budget semantics
+## Project-specific evaluation
 
-Prices are USD per million input/output tokens. The tracker reserves the maximum
-estimated request cost before execution, then settles against actual token counts
-reported by the provider. It is an in-memory process-local ledger; persist it in a
-durable store and coordinate across workers before using it as an account-wide cap.
-If a provider does not return usage, do not pretend estimated tokens are actual
-billing; retain the reservation estimate as an explicitly labelled estimate or
-cancel only when no billable request occurred.
+- RepoForge-specific suite should score code generation acceptance, test pass rate, debugging/repair success, repository-context accuracy, patch quality, regression rate, and end-to-end completion time.
+- Keep task suites separate (feature implementation, bug repair, refactor, tests, repository Q&A) so aggregate scores cannot hide weak domains.
 
-## Safety and limitations
+## Operational safeguards
 
-No model names, prices, latency promises, or capability rankings are hard-coded.
-Routing is advisory until the execution layer passes the selected provider/model
-and settles the reservation. Model selection does not replace independent validation,
-human approval, or ARK's safety monitor.
+- Use repeated runs and retain distributions; averages alone hide tail latency.
+- Version benchmark suites and retain timestamps/sample counts for reproducibility.
+- Re-evaluate on a rolling window to detect degradation; withdraw candidates whose
+  thresholds fail.
+- Keep cost reporting in an independent observer so it cannot alter routing.
+- Selection is advisory until the runtime invokes the selected provider/model and
+  validates its output. It does not replace human review or safety controls.
