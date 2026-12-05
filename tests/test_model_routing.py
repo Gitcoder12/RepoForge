@@ -103,3 +103,9 @@ def test_settlement_must_match_reserved_profile(profiles):
     reservation = budget.reserve(profiles["fast"], 10_000, 10_000)
     with pytest.raises(ValueError, match="does not match"):
         budget.settle(reservation, profiles["mid"], 10, 10)
+
+
+
+def test_realtime_quality_gate_conflict_fails_closed():
+    with pytest.raises(ValueError, match="routing conflict"):
+        TaskSpec(urgency="realtime", is_final=True, quality_gate=True)
