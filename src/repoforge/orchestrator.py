@@ -54,6 +54,16 @@ class AIOrchestrator:
         self.pm.enable(name)
         return selected
 
+    def select_model_for_task(self, task: Any, profiles: dict[str, Any], budget: Any) -> Any:
+        """Select and reserve a model for a planner-tagged task.
+
+        The caller executes the selected provider/model and settles the returned
+        reservation with actual token usage. No provider is called implicitly.
+        """
+        from repoforge.model_routing import ModelSelector
+
+        return ModelSelector().pick(task, profiles, budget)
+
     def generate(self, prompt: str, provider: str | None = None, **kwargs: Any) -> str:
         selected = provider
         if selected is None:
