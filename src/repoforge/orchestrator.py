@@ -54,15 +54,20 @@ class AIOrchestrator:
         self.pm.enable(name)
         return selected
 
-    def select_model_for_task(self, task: Any, profiles: dict[str, Any], budget: Any) -> Any:
-        """Select and reserve a model for a planner-tagged task.
+    def select_model_for_task(
+        self,
+        task: Any,
+        models: dict[str, Any],
+        benchmarks: dict[tuple[str, str, str], Any],
+    ) -> Any:
+        """Choose a benchmark-qualified model; does not execute a provider.
 
-        The caller executes the selected provider/model and settles the returned
-        reservation with actual token usage. No provider is called implicitly.
+        Benchmarks are produced by RepoForge's engineering evaluation suite.
+        Cost telemetry is intentionally outside this decision path.
         """
         from repoforge.model_routing import ModelSelector
 
-        return ModelSelector().pick(task, profiles, budget)
+        return ModelSelector().pick(task, models, benchmarks)
 
     def generate(self, prompt: str, provider: str | None = None, **kwargs: Any) -> str:
         selected = provider
