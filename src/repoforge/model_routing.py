@@ -109,7 +109,7 @@ class BudgetTracker:
         self.limit_usd = float(daily_limit_usd)
         self.spent_usd = 0.0
         self._reserved_usd = 0.0
-        self._reservations: dict[int, float] = {}
+        self._reservations: dict[int, tuple[ModelProfile, float]] = {}
         self._next_id = 1
         self._lock = Lock()
 
@@ -133,7 +133,7 @@ class BudgetTracker:
                 raise BudgetExceededError("request exceeds the remaining model budget")
             reservation_id = self._next_id
             self._next_id += 1
-            self._reservations[reservation_id] = estimate
+            self._reservations[reservation_id] = (profile, estimate)
             self._reserved_usd += estimate
             return BudgetReservation(reservation_id, estimate)
 
@@ -150,9 +150,13 @@ class BudgetTracker:
                 raise ValueError(f"{name} must be a non-negative integer")
         actual = profile.estimate_cost(input_tokens, output_tokens)
         with self._lock:
-            if reservation.reservation_id not in self._reservations:
+            entry = self._reservations.get(reservation.reservation_id)
+            if entry is None:
                 raise ValueError("unknown or already settled reservation")
-            estimate = self._reservations.pop(reservation.reservation_id)
+            reserved_profile, estimate = entry
+            if reserved_profile != profile:
+                raise ValueError("settlement profile does not match the reserved model")
+            self._reservations.pop(reservation.reservation_id)
             self._reserved_usd -= estimate
             self.spent_usd += actual
         return actual
@@ -160,10 +164,10 @@ class BudgetTracker:
     def cancel(self, reservation: BudgetReservation) -> None:
         """Release a reservation when a provider request was never billed."""
         with self._lock:
-            estimate = self._reservations.pop(reservation.reservation_id, None)
-            if estimate is None:
+            entry = self._reservations.pop(reservation.reservation_id, None)
+            if entry is None:
                 raise ValueError("unknown or already settled reservation")
-            self._reserved_usd -= estimate
+            self._reserved_usd -= entry[1]
 
 
 class ModelSelector:
