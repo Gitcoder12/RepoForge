@@ -26,7 +26,8 @@ def result(quality=0.9, reliability=0.99, p50=100, p95=250, samples=100, **kwarg
         quality=quality, reliability=reliability,
         p50_latency_ms=p50, p95_latency_ms=p95,
         sample_count=samples, suite_version="1.0",
-        measured_at="2026-12-05T00:00:00Z", **kwargs
+        measured_at="2026-12-05T00:00:00Z",
+        safety_monitor_compatible=True, **kwargs
     )
 
 
