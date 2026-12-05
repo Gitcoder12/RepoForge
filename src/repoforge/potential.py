@@ -86,7 +86,8 @@ def scan_repository(root: str | Path, *, max_files: int = 20_000,
         if truncated:
             break
 
-    rel = lambda p: p.relative_to(base).as_posix()
+    def rel(path: Path) -> str:
+        return path.relative_to(base).as_posix()
     names = {p.name for p in files}
     relnames = {rel(p) for p in files}
     languages = Counter(LANGUAGES[p.suffix.lower()] for p in files if p.suffix.lower() in LANGUAGES)
@@ -148,8 +149,8 @@ def scan_repository(root: str | Path, *, max_files: int = 20_000,
             "No conventional test files were discovered; this may be a false negative for nonstandard test layouts.",
             "Confirm the test framework, add one smoke test, then establish a repeatable suite.")
     if not configs["ci"]:
-        add("continuous-integration", "Add continuous integration", [],
-            "near_term", [], "No common CI workflow file was discovered.",
+        add("continuous-integration", "Add continuous integration", "near_term", [],
+            "No common CI workflow file was discovered.",
             "Add a minimal CI workflow for supported runtimes and run lint plus tests.")
     if not configs["license"]:
         add("license", "Clarify project licensing", "near_term", [],
@@ -174,7 +175,7 @@ def scan_repository(root: str | Path, *, max_files: int = 20_000,
             "Map critical runtime flows first, then add structured logs and metrics where operators need them.",
             "medium")
     if not configs["api_schema"] and any(k in " ".join(relnames).lower() for k in ("api", "route", "endpoint")):
-        add("api-contracts", "Consider explicit API contracts", [], "extended", [],
+        add("api-contracts", "Consider explicit API contracts", "extended", [],
             "API-like paths exist but no common OpenAPI or GraphQL schema was discovered.",
             "Inspect actual endpoints and consumers before choosing an API contract format.", "medium")
     if len(files) > 500 and not configs["type_or_lint_config"]:
