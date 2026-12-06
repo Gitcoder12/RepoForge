@@ -16,7 +16,8 @@ def test_action_runner_blocks_unapproved_mutation(tmp_path):
     _git_repo(tmp_path)
     target = tmp_path / "tracked.txt"
     result = ActionRunner(str(tmp_path)).run(
-        [{"type": "modify", "file": "tracked.txt", "content": "changed"}]
+        [{"type": "modify", "file": "tracked.txt", "content": "changed"}],
+        dry_run=False,
     )
     assert result["status"] == "blocked"
     assert target.read_text(encoding="utf-8") == "baseline"
@@ -29,6 +30,7 @@ def test_action_runner_allows_exactly_approved_path(tmp_path):
     result = ActionRunner(str(tmp_path)).run(
         [{"type": "modify", "file": "tracked.txt", "content": "approved"}],
         approved_paths={"tracked.txt"},
+        dry_run=False,
     )
     assert result["status"] == "completed"
     assert target.read_text(encoding="utf-8") == "approved"
@@ -43,6 +45,7 @@ def test_action_runner_blocks_entire_batch_if_one_path_is_unapproved(tmp_path):
             {"type": "create", "file": "new.txt", "content": "not-approved"},
         ],
         approved_paths={"tracked.txt"},
+        dry_run=False,
     )
     assert result["status"] == "blocked"
     assert target.read_text(encoding="utf-8") == "baseline"
@@ -56,6 +59,7 @@ def test_action_runner_preserves_dirty_user_worktree(tmp_path):
     result = ActionRunner(str(tmp_path)).run(
         [{"type": "modify", "file": "tracked.txt", "content": "changed"}],
         approved_paths={"tracked.txt"},
+        dry_run=False,
     )
     assert result["status"] == "blocked"
     assert user_file.read_text(encoding="utf-8") == "keep"
@@ -80,6 +84,7 @@ def test_delete_requires_explicit_separate_approval(tmp_path):
     denied = ActionRunner(str(tmp_path)).run(
         [{"type": "delete", "file": "tracked.txt"}],
         approved_paths={"tracked.txt"},
+        dry_run=False,
     )
     assert denied["status"] == "blocked"
     assert target.exists()
@@ -88,6 +93,19 @@ def test_delete_requires_explicit_separate_approval(tmp_path):
         [{"type": "delete", "file": "tracked.txt"}],
         approved_paths={"tracked.txt"},
         allow_delete=True,
+        dry_run=False,
     )
     assert allowed["status"] == "completed"
     assert not target.exists()
+
+
+def test_default_run_is_dry_run(tmp_path):
+    _git_repo(tmp_path)
+    target = tmp_path / "tracked.txt"
+    result = ActionRunner(str(tmp_path)).run(
+        [{"type": "modify", "file": "tracked.txt", "content": "preview-only"}]
+    )
+
+    assert result["status"] == "completed"
+    assert result["executed"][0]["status"] == "dry_run"
+    assert target.read_text(encoding="utf-8") == "baseline"
