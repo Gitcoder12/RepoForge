@@ -26,6 +26,7 @@ def test_create_action_writes_inside_repository(tmp_path: Path) -> None:
     result = runner.run(
         [{"type": "create", "file": "docs/notes.md", "content": "safe"}],
         approved_paths={"docs/notes.md"},
+        dry_run=False,
     )
 
     assert result["completed"] == 1
