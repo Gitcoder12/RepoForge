@@ -1,0 +1,143 @@
+"""Tests for user-defined OpenAI-compatible provider configuration."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+import repoforge.providers.factory as factory_module
+from repoforge.providers.errors import ProviderConfigurationError
+from repoforge.providers.factory import ProviderFactory
+
+
+def write_config(tmp_path, providers):
+    path = tmp_path / "providers.json"
+    path.write_text(
+        json.dumps({"schema_version": 1, "providers": providers}),
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_custom_provider_loads_without_exposing_credentials(monkeypatch, tmp_path):
+    config = write_config(
+        tmp_path,
+        [
+            {
+                "name": "mistral-custom",
+                "env": "MISTRAL_CUSTOM_API_KEY",
+                "base_url": "https://api.mistral.ai/v1",
+                "model": "mistral-large-latest",
+                "kind": "remote",
+            }
+        ],
+    )
+    monkeypatch.setenv("MISTRAL_CUSTOM_API_KEY", "test-secret-value")
+    captured = {}
+
+    def fake_provider(**kwargs):
+        captured.update(kwargs)
+        return kwargs
+
+    monkeypatch.setattr(factory_module, "OpenAICompatibleProvider", fake_provider)
+    factory = ProviderFactory(config)
+
+    status = next(item for item in factory.list_status() if item["name"] == "mistral-custom")
+    result = factory.get("mistral-custom", model="mistral-medium-latest")
+
+    assert status["configured"] is True
+    assert status["credential_variable"] == "MISTRAL_CUSTOM_API_KEY"
+    assert "test-secret-value" not in repr(factory.list_status())
+    assert result["provider_name"] == "mistral-custom"
+    assert result["base_url"] == "https://api.mistral.ai/v1"
+    assert result["model"] == "mistral-medium-latest"
+    assert captured["api_key"] == "test-secret-value"
+
+
+def test_custom_local_provider_can_omit_authentication(monkeypatch, tmp_path):
+    config = write_config(
+        tmp_path,
+        [
+            {
+                "name": "local-vllm",
+                "env": None,
+                "base_url": "http://127.0.0.1:8000/v1",
+                "model": "local-model",
+                "kind": "local",
+            }
+        ],
+    )
+    captured = {}
+    monkeypatch.setattr(
+        factory_module,
+        "OpenAICompatibleProvider",
+        lambda **kwargs: captured.update(kwargs) or kwargs,
+    )
+
+    factory = ProviderFactory(config)
+    result = factory.get("local-vllm")
+
+    assert result["provider_name"] == "local-vllm"
+    assert captured["api_key"] == "repoforge-local-no-auth"
+    assert captured["base_url"] == "http://127.0.0.1:8000/v1"
+
+
+@pytest.mark.parametrize(
+    "provider",
+    [
+        {
+            "name": "insecure-remote",
+            "env": "REMOTE_API_KEY",
+            "base_url": "http://example.com/v1",
+            "model": "model-v1",
+            "kind": "remote",
+        },
+        {
+            "name": "credential-in-file",
+            "env": "REMOTE_API_KEY",
+            "api_key": "should-not-be-stored",
+            "base_url": "https://example.com/v1",
+            "model": "model-v1",
+            "kind": "remote",
+        },
+        {
+            "name": "bad-env-name",
+            "env": "not an env name",
+            "base_url": "https://example.com/v1",
+            "model": "model-v1",
+            "kind": "remote",
+        },
+    ],
+)
+def test_unsafe_or_secret_bearing_custom_config_fails_closed(tmp_path, provider):
+    config = write_config(tmp_path, [provider])
+
+    with pytest.raises(ProviderConfigurationError):
+        ProviderFactory(config)
+
+
+def test_custom_provider_cannot_override_a_builtin(tmp_path):
+    config = write_config(
+        tmp_path,
+        [
+            {
+                "name": "openai",
+                "env": "OTHER_OPENAI_KEY",
+                "base_url": "https://example.com/v1",
+                "model": "other-model",
+                "kind": "remote",
+            }
+        ],
+    )
+
+    with pytest.raises(ProviderConfigurationError, match="duplicates"):
+        ProviderFactory(config)
+
+
+def test_custom_config_requires_supported_schema(tmp_path):
+    path = tmp_path / "providers.json"
+    path.write_text(json.dumps({"schema_version": 2, "providers": []}), encoding="utf-8")
+
+    with pytest.raises(ProviderConfigurationError, match="schema_version=1"):
+        ProviderFactory(path)
