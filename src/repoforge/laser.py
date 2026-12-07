@@ -35,8 +35,11 @@ class LaserModel:
     max_output_tokens: int
 
     def __post_init__(self) -> None:
-        for name, value in (("context_window_tokens", self.context_window_tokens),
-                            ("max_output_tokens", self.max_output_tokens)):
+        limits = (
+            ("context_window_tokens", self.context_window_tokens),
+            ("max_output_tokens", self.max_output_tokens),
+        )
+        for name, value in limits:
             if isinstance(value, bool) or not isinstance(value, int) or value < 1:
                 raise ValueError(f"{name} must be a positive integer")
         if self.max_output_tokens >= self.context_window_tokens:
@@ -84,12 +87,20 @@ class LaserEngine:
         invoker: Callable[[ModelSelection, Sequence[Mapping[str, str]], int], LaserResponse],
         token_counter: Callable[[str], int] = estimate_tokens,
         checkpoint_writer: Callable[[LaserCheckpoint], None] | None = None,
-        compactor: Callable[[Sequence[Mapping[str, str]], int], Sequence[Mapping[str, str]]] | None = None,
+        compactor: (
+            Callable[[Sequence[Mapping[str, str]], int], Sequence[Mapping[str, str]]]
+            | None
+        ) = None,
         max_continuations: int = 3,
     ) -> None:
         if not callable(invoker) or not callable(token_counter):
             raise ValueError("invoker and token_counter must be callable")
-        if isinstance(max_continuations, bool) or not isinstance(max_continuations, int) or max_continuations < 0:
+        invalid_limit = (
+            isinstance(max_continuations, bool)
+            or not isinstance(max_continuations, int)
+            or max_continuations < 0
+        )
+        if invalid_limit:
             raise ValueError("max_continuations must be a non-negative integer")
         self.invoker = invoker
         self.token_counter = token_counter
@@ -101,15 +112,28 @@ class LaserEngine:
     def _messages(messages: Sequence[Mapping[str, str]]) -> list[dict[str, str]]:
         result = []
         for item in messages:
-            if not isinstance(item, Mapping) or item.get("role") not in {"system", "user", "assistant"} or not isinstance(item.get("content"), str):
+            valid_role = isinstance(item, Mapping) and item.get("role") in {
+                "system", "user", "assistant"
+            }
+            valid_content = isinstance(item, Mapping) and isinstance(
+                item.get("content"), str
+            )
+            if not valid_role or not valid_content:
                 raise ValueError("messages must contain role/content chat message mappings")
             result.append({"role": item["role"], "content": item["content"]})
         if not result:
             raise ValueError("messages must not be empty")
         return result
 
-    def _checkpoint(self, task_id: str, candidate: LaserModel, continuation: int,
-                    messages: Sequence[Mapping[str, str]], partial: str, status: str) -> None:
+    def _checkpoint(
+        self,
+        task_id: str,
+        candidate: LaserModel,
+        continuation: int,
+        messages: Sequence[Mapping[str, str]],
+        partial: str,
+        status: str,
+    ) -> None:
         if self.checkpoint_writer is not None:
             profile = candidate.selection.profile
             self.checkpoint_writer(LaserCheckpoint(
@@ -117,8 +141,13 @@ class LaserEngine:
                 tuple(dict(item) for item in messages), partial, status,
             ))
 
-    def execute(self, *, task_id: str, messages: Sequence[Mapping[str, str]],
-                ranked_models: Sequence[LaserModel]) -> LaserResult:
+    def execute(
+        self,
+        *,
+        task_id: str,
+        messages: Sequence[Mapping[str, str]],
+        ranked_models: Sequence[LaserModel],
+    ) -> LaserResult:
         if not isinstance(task_id, str) or not task_id.strip():
             raise ValueError("task_id must be a non-empty string")
         if not ranked_models:
@@ -144,14 +173,24 @@ class LaserEngine:
                                 f"Prompt needs about {input_tokens} tokens; input budget is {input_limit}"
                             )
                         working = self._messages(self.compactor(working, input_limit))
-                        compacted_tokens = sum(self.token_counter(item["content"]) for item in working)
+                        compacted_tokens = sum(
+                            self.token_counter(item["content"]) for item in working
+                        )
                         if compacted_tokens > input_limit:
-                            raise LaserNoCapacityError("Compactor output still exceeds the input budget")
+                            raise LaserNoCapacityError(
+                                "Compactor output still exceeds the input budget"
+                            )
 
-                    self._checkpoint(task_id, candidate, continuation, working, "".join(parts), "before_request")
+                    self._checkpoint(
+                        task_id, candidate, continuation, working, "".join(parts), "before_request"
+                    )
                     checkpoint_count += int(self.checkpoint_writer is not None)
-                    response = self.invoker(candidate.selection, tuple(working), candidate.max_output_tokens)
-                    if not isinstance(response, LaserResponse) or not isinstance(response.text, str):
+                    response = self.invoker(
+                        candidate.selection, tuple(working), candidate.max_output_tokens
+                    )
+                    if not isinstance(response, LaserResponse) or not isinstance(
+                        response.text, str
+                    ):
                         raise LaserExecutionError("Invoker returned an invalid LaserResponse")
                     parts.append(response.text)
                     for key, value in response.usage.items():
@@ -160,17 +199,26 @@ class LaserEngine:
 
                     if response.finish_reason not in {"length", "max_tokens"}:
                         final_text = "".join(parts)
-                        self._checkpoint(task_id, candidate, continuation, working, final_text, "completed")
+                        self._checkpoint(
+                            task_id, candidate, continuation, working, final_text, "completed"
+                        )
                         checkpoint_count += int(self.checkpoint_writer is not None)
                         profile = candidate.selection.profile
                         return LaserResult(final_text, profile.provider, profile.model,
                                            continuation, candidate_index, checkpoint_count, usage)
 
                     if continuation >= self.max_continuations:
-                        raise LaserExecutionError("Output remained truncated after continuation limit")
+                        raise LaserExecutionError(
+                            "Output remained truncated after continuation limit"
+                        )
                     working.extend([
                         {"role": "assistant", "content": response.text},
-                        {"role": "user", "content": "Continue exactly where you stopped; do not repeat prior text."},
+                        {
+                            "role": "user",
+                            "content": (
+                                "Continue exactly where you stopped; do not repeat prior text."
+                            ),
+                        },
                     ])
                     continuation += 1
             except LaserContextLimitError as exc:
@@ -186,4 +234,7 @@ class LaserEngine:
                     f"Laser stopped on {candidate.selection.profile.model}: {exc}"
                 ) from exc
 
-        raise LaserNoCapacityError("No supplied qualified model could fit the task. " + "; ".join(failures))
+        details = "; ".join(failures)
+        raise LaserNoCapacityError(
+            "No supplied qualified model could fit the task. " + details
+        )
