@@ -57,3 +57,8 @@ audited.
 Model Lab is a provider smoke-evaluation tool, not an autonomous-agent safety
 benchmark. TestForge execution is not OS-sandboxed. Blacksmith repairs remain
 bounded; no scan or score is a security certification.
+
+
+## Engineering lab records
+
+Before a substantial change or target-repository run, read `docs/RESEARCH_LAB.md`. Keep `docs/MODULE_CATALOG.md` current, append failures to `docs/FAILURE_REGISTER.md`, record evidence-backed improvements in `docs/BREAKTHROUGH_LOG.md`, and create a run record from `docs/EXPERIMENT_RECORD_TEMPLATE.md`.
