@@ -5,11 +5,11 @@ import json
 import pytest
 
 from repoforge.model_discovery import (
+    load_catalog,
     merge_catalog,
     parse_huggingface_catalog,
     parse_openrouter_catalog,
     save_catalog,
-    load_catalog,
 )
 
 
