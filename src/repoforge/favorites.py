@@ -63,11 +63,7 @@ class FavoritesStore:
         elif os.environ.get("REPOFORGE_HOME"):
             base = Path(os.environ["REPOFORGE_HOME"]).expanduser() / "favorites"
         elif os.name == "nt":
-            base = (
-                Path(os.environ.get("LOCALAPPDATA", Path.home()))
-                / "RepoForge"
-                / "favorites"
-            )
+            base = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "RepoForge" / "favorites"
         else:
             base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
             base = base / "repoforge" / "favorites"
