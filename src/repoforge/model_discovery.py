@@ -59,7 +59,13 @@ def parse_openrouter_catalog(payload: Any, *, discovered_at: str) -> list[dict[s
             "enabled": False,
             "catalog_only": False,
         }
-        models[model_id.casefold()] = record
+        key = model_id.casefold()
+        previous = models.get(key, {})
+        merged = dict(previous)
+        for field, value in record.items():
+            if value not in (None, "", []):
+                merged[field] = value
+        models[key] = merged
     return [models[key] for key in sorted(models)]
 
 
