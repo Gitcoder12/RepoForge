@@ -1,0 +1,31 @@
+name: Model Radar
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Discover public model catalogs
+        run: python -m repoforge.model_discovery --output data/discovered_models.json
+      - name: Commit catalog changes
+        run: |
+          if git diff --quiet -- data/discovered_models.json; then
+            echo "No new model catalog entries."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/discovered_models.json
+          git commit -m "chore(models): refresh discovered model catalog"
+          git push
