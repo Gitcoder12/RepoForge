@@ -29,6 +29,7 @@ def candidate(model="model-a", context=1000, output=100):
 
 def test_continues_truncated_output_and_checkpoints():
     calls, checkpoints = [], []
+
     def invoke(selection, messages, max_tokens):
         calls.append(selection.profile.model)
         return LaserResponse("part-1", "length") if len(calls) == 1 else LaserResponse("-part-2")
@@ -45,6 +46,7 @@ def test_continues_truncated_output_and_checkpoints():
 
 def test_context_limit_fails_over_only_to_next_qualified_candidate():
     seen = []
+
     def invoke(selection, messages, max_tokens):
         seen.append(selection.profile.model)
         if selection.profile.model == "model-a":
