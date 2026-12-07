@@ -108,6 +108,20 @@ def test_custom_local_provider_can_omit_authentication(monkeypatch, tmp_path):
             "model": "model-v1",
             "kind": "remote",
         },
+        {
+            "name": "mislabelled-local",
+            "env": None,
+            "base_url": "https://example.com/v1",
+            "model": "model-v1",
+            "kind": "local",
+        },
+        {
+            "name": "remote-loopback-http",
+            "env": "REMOTE_API_KEY",
+            "base_url": "http://127.0.0.1:9000/v1",
+            "model": "model-v1",
+            "kind": "remote",
+        },
     ],
 )
 def test_unsafe_or_secret_bearing_custom_config_fails_closed(tmp_path, provider):
