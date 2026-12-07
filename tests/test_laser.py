@@ -76,6 +76,7 @@ def test_prompt_over_budget_fails_closed_without_compactor():
 
 def test_auth_or_unknown_failure_does_not_silently_fail_over():
     seen = []
+
     def invoke(selection, messages, max_tokens):
         seen.append(selection.profile.model)
         raise RuntimeError("authentication rejected")
