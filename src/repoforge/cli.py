@@ -753,3 +753,19 @@ def favorite_remove(
         typer.echo(f"Could not remove favourite: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo("Favourite removed." if removed else "Favourite not found.")
+
+
+@app.command("scaffold-ark-experiment")
+def scaffold_ark_experiment_command(
+    spec: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False, readable=True),
+    output_dir: Path = typer.Option(Path("tests/generated"), "--output-dir"),
+) -> None:
+    """Generate create-only pytest scaffolding from an ARK experiment JSON manifest."""
+    from repoforge.ark_experiment_scaffold import write_ark_experiment_scaffold
+
+    try:
+        destination = write_ark_experiment_scaffold(spec, output_dir)
+    except (OSError, ValueError, TypeError) as exc:
+        typer.echo(f"Scaffold generation failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(f"Created reviewable test scaffold: {destination}")
