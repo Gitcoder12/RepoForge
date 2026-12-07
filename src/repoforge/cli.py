@@ -753,3 +753,70 @@ def favorite_remove(
         typer.echo(f"Could not remove favourite: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo("Favourite removed." if removed else "Favourite not found.")
+
+
+@app.command("profile")
+def execution_profile_command(
+    mode: str = typer.Option(
+        "adaptive",
+        "--mode",
+        help="Execution speed: adaptive, turbo, quick, standard, or deep.",
+    ),
+    stop_after: str | None = typer.Option(
+        None,
+        "--stop-after",
+        help="Inclusive stop point: inspect, plan, patch, validate, iterate, release_ready.",
+    ),
+    evolution: str = typer.Option(
+        "E2",
+        "--evolution",
+        help="Maximum evolution scope: E0, E1, E2, E3, or E4.",
+    ),
+    max_minutes: int | None = typer.Option(
+        None,
+        "--max-minutes",
+        min=1,
+        help="Optional lower time budget; cannot exceed the selected profile's cap.",
+    ),
+    max_iterations: int | None = typer.Option(
+        None,
+        "--max-iterations",
+        min=0,
+        help="Optional lower iteration budget; cannot exceed the selected profile's cap.",
+    ),
+    complexity: int = typer.Option(
+        3,
+        "--complexity",
+        min=1,
+        max=5,
+        help="Declared task complexity from 1 to 5.",
+    ),
+    urgency: str = typer.Option(
+        "batch",
+        "--urgency",
+        help="Task urgency: realtime, batch, or background.",
+    ),
+    final_review: bool = typer.Option(
+        False,
+        "--final-review",
+        help="Require deep mode for final review work.",
+    ),
+) -> None:
+    """Resolve an adaptive execution profile without modifying a repository."""
+    from repoforge.execution_profiles import ExecutionProfilePlanner
+
+    try:
+        plan = ExecutionProfilePlanner().resolve(
+            profile=mode,
+            stop_after=stop_after,
+            evolution=evolution,
+            max_minutes=max_minutes,
+            max_iterations=max_iterations,
+            complexity=complexity,
+            urgency=urgency,
+            is_final=final_review,
+        )
+    except ValueError as exc:
+        typer.echo(f"Execution profile error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(plan, indent=2, ensure_ascii=False))
