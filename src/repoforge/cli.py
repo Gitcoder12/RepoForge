@@ -403,8 +403,8 @@ def model_lab_command(
 @app.command("profile")
 def execution_profile_command(
     mode: str = typer.Option(
-        "standard", "--mode",
-        help="Execution speed: quick, standard, or deep.",
+        "adaptive", "--mode",
+        help="Execution speed: adaptive, turbo, quick, standard, or deep.",
     ),
     stop_after: str | None = typer.Option(
         None, "--stop-after",
@@ -422,6 +422,9 @@ def execution_profile_command(
         None, "--max-iterations", min=0,
         help="Optional lower iteration budget; cannot exceed the selected mode's cap.",
     ),
+    complexity: int = typer.Option(3, "--complexity", min=1, max=5, help="Declared task complexity from 1 to 5."),
+    urgency: str = typer.Option("batch", "--urgency", help="Task urgency: realtime, batch, or background."),
+    final_review: bool = typer.Option(False, "--final-review", help="Require deep mode for final review work."),
 ) -> None:
     """Resolve a user-controlled execution plan without modifying a repository."""
     from repoforge.execution_profiles import ExecutionProfilePlanner
@@ -433,6 +436,9 @@ def execution_profile_command(
             evolution=evolution,
             max_minutes=max_minutes,
             max_iterations=max_iterations,
+            complexity=complexity,
+            urgency=urgency,
+            is_final=final_review,
         )
     except ValueError as exc:
         typer.echo(f"Execution profile error: {exc}", err=True)
