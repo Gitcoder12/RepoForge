@@ -278,10 +278,11 @@ def inspect_repository(
 def clone_repository(repository: str, workspace: Path | str, *, timeout: int = 300) -> dict:
     """Clone a public GitHub repository into a new child directory without running its code."""
     full_name, clone_url = normalize_github_url(repository)
-    root = Path(workspace).expanduser().resolve()
-    root.mkdir(parents=True, exist_ok=True)
+    root = Path(workspace).expanduser()
     if root.is_symlink():
         raise ValueError("workspace must not be a symlink")
+    root = root.resolve()
+    root.mkdir(parents=True, exist_ok=True)
     destination = root / _slug(full_name.replace("/", "-"))
     if destination.exists():
         raise FileExistsError(f"clone destination already exists: {destination}")
