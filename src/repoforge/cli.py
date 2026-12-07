@@ -753,3 +753,45 @@ def favorite_remove(
         typer.echo(f"Could not remove favourite: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo("Favourite removed." if removed else "Favourite not found.")
+
+
+@app.command("scaffold-ark-experiment")
+def scaffold_ark_experiment_command(
+    spec: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False, readable=True),
+    output_dir: Path = typer.Option(Path("tests/generated"), "--output-dir"),
+) -> None:
+    """Generate create-only pytest scaffolding from an ARK experiment JSON manifest."""
+    from repoforge.ark_experiment_scaffold import write_ark_experiment_scaffold
+
+    try:
+        destination = write_ark_experiment_scaffold(spec, output_dir)
+    except (OSError, ValueError, TypeError) as exc:
+        typer.echo(f"Scaffold generation failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(f"Created reviewable test scaffold: {destination}")
+
+
+@app.command("diff-preview")
+def diff_preview_command(
+    repo_path: Path = typer.Argument(..., exists=True, file_okay=False, readable=True),
+    actions_file: Path = typer.Argument(
+        ..., exists=True, file_okay=True, dir_okay=False, readable=True
+    ),
+    output: Path | None = typer.Option(None, "--output", help="Optional JSON report destination."),
+) -> None:
+    """Preview proposed file actions as unified diffs; never applies changes."""
+    from repoforge.diff_preview import preview_actions
+
+    try:
+        actions = json.loads(actions_file.read_text(encoding="utf-8"))
+        report = preview_actions(repo_path, actions)
+        rendered = json.dumps(report, indent=2, ensure_ascii=False)
+        if output is not None:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            if output.exists() or output.is_symlink():
+                raise FileExistsError(f"refusing to overwrite preview report: {output}")
+            output.write_text(rendered + "\n", encoding="utf-8")
+        typer.echo(rendered)
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        typer.echo(f"Diff preview failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
