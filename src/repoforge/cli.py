@@ -820,3 +820,74 @@ def execution_profile_command(
         typer.echo(f"Execution profile error: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo(json.dumps(plan, indent=2, ensure_ascii=False))
+
+
+@app.command("models")
+def models_command(
+    catalog: Path = typer.Option(
+        Path("data/discovered_models.json"),
+        "--catalog",
+        help="Read-only model catalogue JSON path.",
+    ),
+    provider: str | None = typer.Option(
+        None,
+        "--provider",
+        help="Filter by provider, for example openrouter or huggingface.",
+    ),
+    query: str | None = typer.Option(
+        None,
+        "--query",
+        "-q",
+        help="Search exact model IDs, names, and provider names.",
+    ),
+    limit: int = typer.Option(50, "--limit", min=1, max=500),
+) -> None:
+    """Browse discovered model IDs; catalogue entries are not automatically enabled."""
+    from repoforge.model_discovery import load_catalog
+
+    try:
+        records = load_catalog(catalog)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not read model catalogue: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    provider_filter = provider.casefold().strip() if provider else None
+    query_filter = query.casefold().strip() if query else None
+    matches = []
+    for row in records:
+        row_provider = str(row.get("provider", ""))
+        model_id = str(row.get("model_id", ""))
+        name = str(row.get("name", ""))
+        if provider_filter and row_provider.casefold() != provider_filter:
+            continue
+        searchable = " ".join((row_provider, model_id, name)).casefold()
+        if query_filter and query_filter not in searchable:
+            continue
+        matches.append(
+            {
+                "provider": row_provider,
+                "model_id": model_id,
+                "name": name or model_id,
+                "modalities": row.get("modalities", []),
+                "context_length": row.get("context_length"),
+                "status": row.get("status", "unknown"),
+                "enabled": bool(row.get("enabled", False)),
+                "catalog_only": bool(row.get("catalog_only", False)),
+                "source": row.get("source"),
+                "discovered_at": row.get("discovered_at"),
+            }
+        )
+    matches.sort(key=lambda row: (row["provider"].casefold(), row["model_id"].casefold()))
+    typer.echo(
+        json.dumps(
+            {
+                "catalog": str(catalog),
+                "total": len(matches),
+                "shown": min(len(matches), limit),
+                "models": matches[:limit],
+                "note": "Discovery metadata only; entries are not enabled or benchmark-qualified.",
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+    )
