@@ -1,5 +1,7 @@
 import subprocess
 
+import pytest
+
 from repoforge.policy import PolicyEngine
 
 
@@ -46,3 +48,39 @@ def test_absolute_and_parent_traversal_paths_are_denied():
     policy = PolicyEngine(".")
     assert not policy.evaluate_action({"type": "modify", "file": "../secret"}).allowed
     assert not policy.evaluate_action({"type": "modify", "file": "/tmp/secret"}).allowed
+
+
+@pytest.mark.parametrize(
+    "filepath",
+    [
+        "",
+        "   ",
+        "../secret.txt",
+        r"..\secret.txt",
+        "nested/../../secret.txt",
+        r"nested\..\..\secret.txt",
+        "/tmp/secret.txt",
+        r"\\server\share\secret.txt",
+        r"C:\Windows\system.ini",
+        r"C:relative-secret.txt",
+        r"\rooted\secret.txt",
+        "nul\x00byte.txt",
+        "CON",
+        "con.txt",
+        "NUL.log",
+        "AUX",
+        "COM1",
+        "LPT9.txt",
+        r"folder\NUL\payload.txt",
+        "report.txt:alternate-stream",
+        "trailing-dot.",
+        "trailing-space ",
+        "bad<name>.txt",
+    ],
+)
+def test_policy_rejects_posix_and_windows_traversal_forms(filepath):
+    result = PolicyEngine(".").evaluate_action(
+        {"type": "create", "file": filepath, "content": "blocked"}
+    )
+    assert not result.allowed
+    assert result.rule_id == "RF-04"
