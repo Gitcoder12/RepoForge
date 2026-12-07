@@ -15,13 +15,17 @@ def _safe_target(root: Path, relative: str) -> tuple[str, Path]:
         part in ("", ".", "..") for part in posix.parts
     ):
         raise ValueError("absolute, drive-qualified, or traversal paths are denied")
-    target = (root / Path(*posix.parts)).resolve()
+    lexical_target = root.joinpath(*posix.parts)
+    current = root
+    for part in posix.parts:
+        current = current / part
+        if current.is_symlink():
+            raise ValueError("symlink path components are denied")
+    target = lexical_target.resolve()
     try:
         target.relative_to(root)
     except ValueError as exc:
         raise ValueError("target escapes repository root") from exc
-    if target.is_symlink():
-        raise ValueError("symlink targets are denied")
     return posix.as_posix(), target
 
 
