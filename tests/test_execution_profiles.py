@@ -13,15 +13,18 @@ def test_adaptive_defaults_to_fast_bounded_profile_for_routine_work():
     assert plan["budgets"] == {"max_minutes": 3, "max_iterations": 0}
 
 
-@pytest.mark.parametrize(("kwargs", "expected"), [
-    ({"complexity": 1}, "turbo"),
-    ({"complexity": 2}, "turbo"),
-    ({"complexity": 3}, "quick"),
-    ({"complexity": 4}, "deep"),
-    ({"complexity": 5}, "deep"),
-    ({"urgency": "realtime", "complexity": 3}, "turbo"),
-    ({"is_final": True, "complexity": 1}, "deep"),
-])
+@pytest.mark.parametrize(
+    ("kwargs", "expected"),
+    [
+        ({"complexity": 1}, "turbo"),
+        ({"complexity": 2}, "turbo"),
+        ({"complexity": 3}, "quick"),
+        ({"complexity": 4}, "deep"),
+        ({"complexity": 5}, "deep"),
+        ({"urgency": "realtime", "complexity": 3}, "turbo"),
+        ({"is_final": True, "complexity": 1}, "deep"),
+    ],
+)
 def test_adaptive_selects_fastest_permitted_profile(kwargs, expected):
     plan = ExecutionProfilePlanner().resolve(**kwargs)
     assert plan["resolved_profile"] == expected
@@ -49,22 +52,29 @@ def test_speed_and_evolution_scope_are_independent():
 
 
 def test_user_budgets_can_be_reduced_but_not_increased():
-    plan = ExecutionProfilePlanner().resolve(profile="quick", max_minutes=100, max_iterations=10)
+    plan = ExecutionProfilePlanner().resolve(
+        profile="quick",
+        max_minutes=100,
+        max_iterations=10,
+    )
     assert plan["budgets"] == {"max_minutes": 3, "max_iterations": 0}
 
 
-@pytest.mark.parametrize("kwargs", [
-    {"profile": "unknown"},
-    {"evolution": "E9"},
-    {"profile": "quick", "stop_after": "release_ready"},
-    {"max_minutes": 0},
-    {"max_iterations": -1},
-    {"complexity": 0},
-    {"complexity": 6},
-    {"urgency": "whenever"},
-    {"profile": "turbo", "complexity": 3},
-    {"profile": "turbo", "complexity": 1, "is_final": True},
-])
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"profile": "unknown"},
+        {"evolution": "E9"},
+        {"profile": "quick", "stop_after": "release_ready"},
+        {"max_minutes": 0},
+        {"max_iterations": -1},
+        {"complexity": 0},
+        {"complexity": 6},
+        {"urgency": "whenever"},
+        {"profile": "turbo", "complexity": 3},
+        {"profile": "turbo", "complexity": 1, "is_final": True},
+    ],
+)
 def test_invalid_profile_configuration_is_rejected(kwargs):
     with pytest.raises(ValueError):
         ExecutionProfilePlanner().resolve(**kwargs)
