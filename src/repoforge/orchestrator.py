@@ -47,7 +47,11 @@ class AIOrchestrator:
         self.pm = ProviderManager(self.providers)
 
     def register(self, name: str, provider: BaseProvider) -> None:
-        if not isinstance(name, str) or not name.strip() or not isinstance(provider, BaseProvider):
+        if (
+            not isinstance(name, str)
+            or not name.strip()
+            or not isinstance(provider, BaseProvider)
+        ):
             raise ValueError("A non-empty provider name and BaseProvider instance are required")
         self.providers[name.strip().lower()] = provider
 
