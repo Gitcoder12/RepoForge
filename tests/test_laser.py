@@ -3,7 +3,11 @@ from __future__ import annotations
 import pytest
 
 from repoforge.laser import (
-    LaserContextLimitError, LaserEngine, LaserExecutionError, LaserModel, LaserResponse
+    LaserContextLimitError,
+    LaserEngine,
+    LaserExecutionError,
+    LaserModel,
+    LaserResponse,
 )
 from repoforge.model_routing import ModelBenchmark, ModelProfile, ModelSelection
 
