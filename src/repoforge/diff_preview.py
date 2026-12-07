@@ -1,4 +1,5 @@
 """Read-only, deterministic previews for RepoForge file-action batches."""
+
 from __future__ import annotations
 
 import difflib
@@ -11,8 +12,11 @@ def _safe_target(root: Path, relative: str) -> tuple[str, Path]:
         raise ValueError("file path must be a non-empty string")
     win = PureWindowsPath(relative)
     posix = PurePosixPath(relative.replace("\\", "/"))
-    if win.is_absolute() or win.drive or posix.is_absolute() or any(
-        part in ("", ".", "..") for part in posix.parts
+    if (
+        win.is_absolute()
+        or win.drive
+        or posix.is_absolute()
+        or any(part in ("", ".", "..") for part in posix.parts)
     ):
         raise ValueError("absolute, drive-qualified, or traversal paths are denied")
 
@@ -87,19 +91,13 @@ def preview_actions(repo_path: str | Path, actions: list[dict[str, Any]]) -> dic
             )
         )
         added = sum(
-            1
-            for line in diff.splitlines()
-            if line.startswith("+") and not line.startswith("+++")
+            1 for line in diff.splitlines() if line.startswith("+") and not line.startswith("+++")
         )
         removed = sum(
-            1
-            for line in diff.splitlines()
-            if line.startswith("-") and not line.startswith("---")
+            1 for line in diff.splitlines() if line.startswith("-") and not line.startswith("---")
         )
 
-        if kind == "delete" or relative.startswith(
-            (".github/", "src/repoforge/policy")
-        ):
+        if kind == "delete" or relative.startswith((".github/", "src/repoforge/policy")):
             risk = "high"
         else:
             risk = "medium" if added + removed > 100 else "low"
