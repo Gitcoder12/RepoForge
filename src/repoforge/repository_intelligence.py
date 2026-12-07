@@ -145,6 +145,45 @@ class RepositoryCatalog:
         self._save(data)
         return item
 
+    def update_workspace_path(self, repository: str, workspace_path: Path | str) -> dict:
+        """Record the local clone path for a catalogued repository."""
+        full_name, _ = normalize_github_url(repository)
+        data = self._load()
+        item = next(
+            (entry for entry in data["repositories"]
+             if entry["full_name"].casefold() == full_name.casefold()),
+            None,
+        )
+        if item is None:
+            self.add(full_name)
+            data = self._load()
+            item = next(entry for entry in data["repositories"]
+                        if entry["full_name"].casefold() == full_name.casefold())
+        item["workspace_path"] = str(Path(workspace_path).expanduser().resolve())
+        self._save(data)
+        return item
+
+    def record_audit_for_workspace(self, workspace_path: Path | str, audit: dict) -> bool:
+        """Attach a bounded audit summary to the catalogue entry for this clone."""
+        resolved = str(Path(workspace_path).expanduser().resolve())
+        data = self._load()
+        item = next(
+            (entry for entry in data["repositories"]
+             if entry.get("workspace_path")
+             and str(Path(entry["workspace_path"]).expanduser().resolve()) == resolved),
+            None,
+        )
+        if item is None:
+            return False
+        item["latest_audit"] = {
+            "generated_at": audit.get("generated_at"),
+            "summary": audit.get("summary", {}),
+            "signals": audit.get("signals", {}),
+            "recommendations_count": len(audit.get("recommendations", [])),
+        }
+        self._save(data)
+        return True
+
     def import_version_archive(self, archive_path: Path | str) -> dict:
         """Import catalogue entries from Version-Archive's data/software.json."""
         source = Path(archive_path).expanduser().resolve()
@@ -164,14 +203,22 @@ class RepositoryCatalog:
                 skipped += 1
                 continue
             try:
+                def optional_text(key: str, default: str = "") -> str:
+                    value = entry.get(key, default)
+                    if value is None:
+                        return default
+                    if not isinstance(value, str):
+                        raise ValueError(f"archive field {key!r} must be text")
+                    return value
+
                 before = len(self._load()["repositories"])
                 self.add(
                     entry["repository"],
-                    name=entry.get("name"),
-                    category=entry.get("category", "Uncategorized"),
-                    description=entry.get("description", ""),
-                    website=entry.get("website", ""),
-                    releases_url=entry.get("releasesUrl", ""),
+                    name=optional_text("name", "") or None,
+                    category=optional_text("category", "Uncategorized"),
+                    description=optional_text("description"),
+                    website=optional_text("website"),
+                    releases_url=optional_text("releasesUrl"),
                     source="version-archive",
                 )
                 after = len(self._load()["repositories"])
@@ -224,12 +271,12 @@ def inspect_repository(
                 size = path.stat().st_size
             except OSError:
                 continue
-            if size > max_file_bytes:
-                skipped_large += 1
-                continue
             if scanned >= max_files:
                 break
             scanned += 1
+            if size > max_file_bytes:
+                skipped_large += 1
+                continue
             paths.add(relative)
             language = SOURCE_EXTENSIONS.get(path.suffix.lower())
             if language:
@@ -240,7 +287,10 @@ def inspect_repository(
 
     readme_names = {"readme", "readme.md", "readme.rst", "readme.txt"}
     has_readme = any(name.lower() in readme_names for name in paths)
-    has_license = any(Path(name).name.lower().startswith("license") for name in paths)
+    has_license = any(
+        Path(name).parent == Path(".") and Path(name).name.lower().startswith("license")
+        for name in paths
+    )
     has_tests = any(
         part.lower() in {"tests", "test", "__tests__", "spec"}
         for name in paths for part in Path(name).parts[:-1]
