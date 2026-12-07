@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
   discover:
@@ -17,15 +18,19 @@ jobs:
         with:
           python-version: "3.12"
       - name: Discover public model catalogs
+        env:
+          PYTHONPATH: src
         run: python -m repoforge.model_discovery --output data/discovered_models.json
-      - name: Commit catalog changes
-        run: |
-          if git diff --quiet -- data/discovered_models.json; then
-            echo "No new model catalog entries."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/discovered_models.json
-          git commit -m "chore(models): refresh discovered model catalog"
-          git push
+      - name: Propose catalog updates
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: "chore(models): refresh discovered model catalog"
+          title: "chore(models): refresh discovered model catalog"
+          body: |
+            Automated Model Radar refresh from public OpenRouter and Hugging Face catalogs.
+
+            New entries are discovery candidates only. No model is enabled, trusted,
+            benchmark-qualified, or selected automatically.
+          branch: automation/model-catalog-refresh
+          delete-branch: true
+          add-paths: data/discovered_models.json
