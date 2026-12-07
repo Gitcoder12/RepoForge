@@ -1,0 +1,1 @@
+# Deprecated documentation\n\nThe workflow is now named SWING. See [ARK Cognition × RepoForge SWING](ARK_COGNITION_SWING.md).\n
