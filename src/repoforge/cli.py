@@ -682,3 +682,70 @@ def random_check_command(
     except (OSError, ValueError) as exc:
         typer.echo(f"Random audit failed safely: {exc}", err=True)
         raise typer.Exit(code=2) from exc
+
+
+favorite_app = typer.Typer(
+    name="favorite",
+    help="Save and manage favourite model endpoints and repositories.",
+    no_args_is_help=True,
+)
+app.add_typer(favorite_app, name="favorite")
+
+
+@favorite_app.command("add")
+def favorite_add(
+    kind: str = typer.Argument(..., help="Item type: model or repo."),
+    target: str = typer.Argument(..., help="Model reference (provider:model) or repository URL/path."),
+    label: str | None = typer.Option(None, "--label", help="Short display name."),
+    note: str | None = typer.Option(None, "--note", help="Personal note; never used as an instruction."),
+    tag: list[str] = typer.Option([], "--tag", help="Optional tag; repeat for multiple tags."),
+) -> None:
+    """Save a model or repository to the local favourites library."""
+    from repoforge.favorites import FavoritesStore
+
+    try:
+        item = FavoritesStore().add(kind, target, label=label, note=note, tags=tag)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not save favourite: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(f"Saved {item['kind']}: {item['label'] or item['target']}")
+
+
+@favorite_app.command("list")
+def favorite_list(
+    kind: str | None = typer.Option(None, "--kind", help="Filter by model or repo."),
+    tag: str | None = typer.Option(None, "--tag", help="Show only items with this tag."),
+) -> None:
+    """List saved models and repositories."""
+    from repoforge.favorites import FavoritesStore
+
+    try:
+        items = FavoritesStore().list(kind=kind, tag=tag)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not read favourites: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    if not items:
+        typer.echo("No favourites saved.")
+        return
+    for item in items:
+        title = item["label"] or item["target"]
+        tags = f" [{', '.join(item['tags'])}]" if item["tags"] else ""
+        typer.echo(f"{item['kind']:5}  {title}  —  {item['target']}{tags}")
+        if item["note"]:
+            typer.echo(f"       Note: {item['note']}")
+
+
+@favorite_app.command("remove")
+def favorite_remove(
+    kind: str = typer.Argument(..., help="Item type: model or repo."),
+    target: str = typer.Argument(..., help="Exact saved model reference or repository URL/path."),
+) -> None:
+    """Remove a model or repository from the local favourites library."""
+    from repoforge.favorites import FavoritesStore
+
+    try:
+        removed = FavoritesStore().remove(kind, target)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not remove favourite: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo("Favourite removed." if removed else "Favourite not found.")
