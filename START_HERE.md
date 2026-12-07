@@ -10,7 +10,8 @@ production readiness from roadmap text or example output.
 2. Install with `python -m pip install -e ".[dev]"`.
 3. Run `repoforge --help` and `pytest -q`.
 4. Read `docs/MAINTAINER_STATUS_2026-11-22.md` for the PR risk snapshot.
-5. Read `docs/MODEL_LAB.md` before sending model API requests.
+5. Read `docs/MODEL_INTELLIGENCE.md` for the model registry and combination recommender.
+6. Read `docs/MODEL_LAB.md` before sending model API requests.
 
 ## Where code belongs
 

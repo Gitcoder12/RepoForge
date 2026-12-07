@@ -458,6 +458,41 @@ def model_lab_command(
         raise typer.Exit(code=2) from exc
 
 
+@app.command("model-catalog")
+def model_catalog_command(
+    provider: str | None = typer.Option(None, "--provider", help="Filter by provider key."),
+    exact_only: bool = typer.Option(
+        False, "--exact-only", help="Hide discovery-only provider/model families."
+    ),
+) -> None:
+    """List known AI providers, model families, adapter support and sourced specifications."""
+    from repoforge.model_intelligence import list_models
+
+    records = list_models(provider, include_discovery=not exact_only)
+    if not records:
+        typer.echo("No model registry entries matched the requested provider.", err=True)
+        raise typer.Exit(code=2)
+    typer.echo(json.dumps({"count": len(records), "models": records}, indent=2, ensure_ascii=False))
+
+
+@app.command("model-recommend")
+def model_recommend_command(
+    task: str = typer.Argument(..., help="Repository task to plan across model roles."),
+    budget: str = typer.Option(
+        "balanced", "--budget", help="Recommendation profile: low, balanced, or quality."
+    ),
+) -> None:
+    """Recommend role-based model combinations without calling providers or changing files."""
+    from repoforge.model_intelligence import recommend_combinations
+
+    try:
+        report = recommend_combinations(task, budget=budget)
+    except ValueError as exc:
+        typer.echo(f"Model recommendation error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
 @app.command("forge")
 def forge_command(
     repo_path: Path = typer.Argument(

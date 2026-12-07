@@ -215,6 +215,18 @@ See [docs/INTERVIEW_DEMO.md](docs/INTERVIEW_DEMO.md) for a five-minute CLI walkt
 Start with [START_HERE.md](START_HERE.md) for the canonical source map and
 safe contributor workflow.
 
+## Model Intelligence & Combination Engine
+
+Discover provider/model families and request explainable, role-based model-combination recommendations without making API calls:
+
+```bash
+repoforge model-catalog
+repoforge model-catalog --provider openai
+repoforge model-recommend "audit authentication vulnerabilities" --budget balanced
+```
+
+See [docs/MODEL_INTELLIGENCE.md](docs/MODEL_INTELLIGENCE.md). The registry is a discovery seed: unknown prices, context limits and exact model IDs are not guessed. Existing endpoint smoke tests remain in [docs/MODEL_LAB.md](docs/MODEL_LAB.md).
+
 ## Model Lab
 
 Compare explicitly selected model endpoints on a small deterministic smoke
