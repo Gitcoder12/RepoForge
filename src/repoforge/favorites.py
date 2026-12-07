@@ -3,6 +3,7 @@
 Favourites are local user data, stored outside project repositories. They never
 contain API credentials and never change provider routing or repository state.
 """
+
 from __future__ import annotations
 
 import hashlib
