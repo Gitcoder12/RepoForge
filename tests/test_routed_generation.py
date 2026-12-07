@@ -155,3 +155,23 @@ def test_router_never_falls_back_when_selected_provider_is_unavailable():
             results,
         )
     assert not other.calls
+
+
+def test_routing_matches_provider_names_case_insensitively_without_renaming_them():
+    orchestrator = AIOrchestrator()
+    provider = MockProvider("case-insensitive route")
+    orchestrator.register("Provider-A", provider)
+    orchestrator.pm.enable("Provider-A")
+    models = {"fast": ModelProfile("fast", "provider-a", "fast-v1")}
+    results = {("provider-a", "fast-v1", "interactive"): benchmark()}
+
+    outcome = orchestrator.generate_for_task(
+        "task",
+        TaskSpec("interactive", urgency="realtime"),
+        models,
+        results,
+    )
+
+    assert outcome.provider == "provider-a"
+    assert outcome.model == "fast-v1"
+    assert provider.calls[0]["kwargs"]["model"] == "fast-v1"
