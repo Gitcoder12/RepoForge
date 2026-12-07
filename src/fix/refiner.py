@@ -13,6 +13,7 @@ from .agents.ci_cd_agent import CICDAgent
 from .agents.review_agent import ReviewAgent
 from .execution.action_runner import ActionRunner
 
+
 class Refiner:
     def __init__(self, repo_path: str, provider: str = "openai"):
         self.repo_path = Path(repo_path)
@@ -22,8 +23,17 @@ class Refiner:
         print("🔧 Running refinement pass...")
         scan_data = scan_repository(str(self.repo_path))
         coordinator = AgentCoordinator()
-        for agent_cls in [ArchitectAgent, SecurityAgent, TestingAgent, DocumentationAgent,
-                          DependencyAgent, PerformanceAgent, LintingAgent, CICDAgent, ReviewAgent]:
+        for agent_cls in [
+            ArchitectAgent,
+            SecurityAgent,
+            TestingAgent,
+            DocumentationAgent,
+            DependencyAgent,
+            PerformanceAgent,
+            LintingAgent,
+            CICDAgent,
+            ReviewAgent,
+        ]:
             try:
                 agent = agent_cls(provider=self.provider)
                 coordinator.register(agent)
@@ -38,4 +48,8 @@ class Refiner:
         print(f"  🔄 Found {len(remaining)} additional improvements")
         runner = ActionRunner(str(self.repo_path))
         result = runner.run(remaining, dry_run=False)
-        return {"status": "refined", "executed": result.get("executed", []), "errors": result.get("errors", [])}
+        return {
+            "status": "refined",
+            "executed": result.get("executed", []),
+            "errors": result.get("errors", []),
+        }

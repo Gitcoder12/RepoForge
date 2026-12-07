@@ -1,6 +1,7 @@
 from typing import Dict, Any
 from .base_agent import BaseAgent
 
+
 class SecurityAgent(BaseAgent):
     def __init__(self, provider: str = "openai", **kwargs):
         super().__init__(provider=provider, **kwargs)
@@ -12,7 +13,16 @@ class SecurityAgent(BaseAgent):
         system = "You are a security expert. Suggest concrete security improvements."
         try:
             response = self._call_llm(prompt, system)
-            suggestions = [s.strip() for s in response.split('\n') if s.strip()]
+            suggestions = [s.strip() for s in response.split("\n") if s.strip()]
         except:
-            suggestions = ["Use environment variables for secrets", "Add input validation", "Implement rate limiting", "Add authentication middleware"]
-        return {"suggestions": suggestions, "confidence": 0.8, "summary": "Security recommendations generated"}
+            suggestions = [
+                "Use environment variables for secrets",
+                "Add input validation",
+                "Implement rate limiting",
+                "Add authentication middleware",
+            ]
+        return {
+            "suggestions": suggestions,
+            "confidence": 0.8,
+            "summary": "Security recommendations generated",
+        }

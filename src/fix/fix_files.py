@@ -12,7 +12,7 @@ execution_dir.mkdir(parents=True, exist_ok=True)
 (project_root / "src" / "repoforge" / "refiner.py").unlink(missing_ok=True)
 
 # Create action_runner.py
-action_runner_content = '''import os
+action_runner_content = """import os
 from pathlib import Path
 from typing import List, Dict, Any
 
@@ -88,12 +88,12 @@ class ActionRunner:
         full_path.mkdir(parents=True, exist_ok=True)
         print(f"    ✅ Created directory: {full_path}")
         self.executed.append({"action": f"Create directory {dirname}", "status": "created"})
-'''
+"""
 
-(execution_dir / "action_runner.py").write_text(action_runner_content, encoding='utf-8')
+(execution_dir / "action_runner.py").write_text(action_runner_content, encoding="utf-8")
 
 # Create refiner.py
-refiner_content = '''from pathlib import Path
+refiner_content = """from pathlib import Path
 from typing import Dict, Any, List
 from .scanner import scan_repository
 from .agents.coordinator import AgentCoordinator
@@ -134,11 +134,11 @@ class Refiner:
         runner = ActionRunner(str(self.repo_path))
         result = runner.run(remaining, dry_run=False)
         return {"status": "refined", "executed": result.get("executed", []), "errors": result.get("errors", [])}
-'''
+"""
 
-(project_root / "src" / "repoforge" / "refiner.py").write_text(refiner_content, encoding='utf-8')
+(project_root / "src" / "repoforge" / "refiner.py").write_text(refiner_content, encoding="utf-8")
 
 # Also create __init__.py in execution if missing
-(execution_dir / "__init__.py").write_text("", encoding='utf-8')
+(execution_dir / "__init__.py").write_text("", encoding="utf-8")
 
 print("✅ Files recreated cleanly. Run the test command now.")

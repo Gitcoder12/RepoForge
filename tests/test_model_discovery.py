@@ -15,13 +15,19 @@ from repoforge.model_discovery import (
 
 def test_openrouter_parser_deduplicates_and_marks_candidates_inactive():
     rows = parse_openrouter_catalog(
-        {"data": [
-            {"id": "vendor/model-x", "name": "Model X", "context_length": 128000,
-             "architecture": {"input_modalities": ["text", "image"]}},
-            {"id": "vendor/model-x", "name": "Model X"},
-            {"id": "bad model id"},
-            None,
-        ]},
+        {
+            "data": [
+                {
+                    "id": "vendor/model-x",
+                    "name": "Model X",
+                    "context_length": 128000,
+                    "architecture": {"input_modalities": ["text", "image"]},
+                },
+                {"id": "vendor/model-x", "name": "Model X"},
+                {"id": "bad model id"},
+                None,
+            ]
+        },
         discovered_at="2026-12-07T00:00:00+00:00",
     )
     assert len(rows) == 1
@@ -34,8 +40,12 @@ def test_openrouter_parser_deduplicates_and_marks_candidates_inactive():
 def test_huggingface_parser_only_keeps_text_generation_and_is_catalog_only():
     rows = parse_huggingface_catalog(
         [
-            {"modelId": "org/text-model", "pipeline_tag": "text-generation",
-             "downloads": 42, "createdAt": "2026-12-06T00:00:00Z"},
+            {
+                "modelId": "org/text-model",
+                "pipeline_tag": "text-generation",
+                "downloads": 42,
+                "createdAt": "2026-12-06T00:00:00Z",
+            },
             {"modelId": "org/image-model", "pipeline_tag": "text-to-image"},
             {"modelId": "org/other", "pipeline_tag": None},
         ],
@@ -54,17 +64,30 @@ def test_parser_rejects_invalid_catalog_shapes():
 
 
 def test_merge_is_idempotent_and_preserves_operator_decisions():
-    existing = [{
-        "provider": "openrouter", "model_id": "vendor/model",
-        "status": "blocked", "enabled": False, "operator_note": "reviewed",
-    }]
-    incoming = [{
-        "provider": "openrouter", "model_id": "vendor/model",
-        "status": "discovered", "enabled": False, "name": "Updated",
-    }, {
-        "provider": "openrouter", "model_id": "vendor/new",
-        "status": "discovered", "enabled": False,
-    }]
+    existing = [
+        {
+            "provider": "openrouter",
+            "model_id": "vendor/model",
+            "status": "blocked",
+            "enabled": False,
+            "operator_note": "reviewed",
+        }
+    ]
+    incoming = [
+        {
+            "provider": "openrouter",
+            "model_id": "vendor/model",
+            "status": "discovered",
+            "enabled": False,
+            "name": "Updated",
+        },
+        {
+            "provider": "openrouter",
+            "model_id": "vendor/new",
+            "status": "discovered",
+            "enabled": False,
+        },
+    ]
     merged = merge_catalog(existing, incoming)
     assert len(merged) == 2
     old = next(row for row in merged if row["model_id"] == "vendor/model")

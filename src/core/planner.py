@@ -14,7 +14,6 @@ except Exception:
     logger = None
 
 
-
 @dataclass
 class Task:
     """
@@ -28,13 +27,11 @@ class Task:
     priority: int = 1
 
 
-
 class TaskPlanner:
     """
     Converts repository analysis
     into actionable improvement tasks.
     """
-
 
     def plan(
         self,
@@ -45,154 +42,69 @@ class TaskPlanner:
 
         start = time.perf_counter()
 
-
         if not prompt.strip():
-
-            raise ValueError(
-                "Prompt cannot be empty."
-            )
-
+            raise ValueError("Prompt cannot be empty.")
 
         tasks = []
 
-
         try:
-
             # ---------------------------------
             # Repository improvement mode
             # ---------------------------------
 
             if context:
+                issues = context.get("issues", [])
 
-                issues = context.get(
-                    "issues",
-                    []
-                )
+                security = context.get("security", [])
 
-
-                security = context.get(
-                    "security",
-                    []
-                )
-
-
-                todos = context.get(
-                    "todos",
-                    []
-                )
-
+                todos = context.get("todos", [])
 
                 for issue in issues:
+                    severity = issue.get("severity", "medium")
 
-                    severity = issue.get(
-                        "severity",
-                        "medium"
-                    )
-
-
-                    priority = {
-
-                        "high": 10,
-
-                        "medium": 5,
-
-                        "low": 2
-
-                    }.get(
-                        severity,
-                        3
-                    )
-
+                    priority = {"high": 10, "medium": 5, "low": 2}.get(severity, 3)
 
                     tasks.append(
-
                         Task(
-
-                            title=
-                            f"Fix {issue.get('message')}",
-
-                            task_type=
-                            issue.get(
-                                "type",
-                                "refactor"
-                            ),
-
-                            priority=
-                            priority,
-
+                            title=f"Fix {issue.get('message')}",
+                            task_type=issue.get("type", "refactor"),
+                            priority=priority,
                         )
-
                     )
-
 
                 if security:
-
                     tasks.append(
-
                         Task(
-
-                            title=
-                            "Review and remove security vulnerabilities",
-
-                            task_type=
-                            "security",
-
-                            priority=
-                            10,
-
+                            title="Review and remove security vulnerabilities",
+                            task_type="security",
+                            priority=10,
                         )
-
                     )
-
 
                 if todos:
-
                     tasks.append(
-
                         Task(
-
-                            title=
-                            "Resolve TODO and unfinished code",
-
-                            task_type=
-                            "maintenance",
-
-                            priority=
-                            4,
-
+                            title="Resolve TODO and unfinished code",
+                            task_type="maintenance",
+                            priority=4,
                         )
-
                     )
-
 
             # ---------------------------------
             # Generic AI building mode
             # ---------------------------------
 
             else:
-
                 for role in execution_plan.roles:
-
                     tasks.append(
-
                         Task(
-
                             title=prompt,
-
                             task_type=role,
-
                             priority=1,
-
                         )
-
                     )
 
-
-            duration = (
-                time.perf_counter()
-                - start
-            )
-
+            duration = time.perf_counter() - start
 
             metrics.record_task(
                 name="planner",
@@ -200,14 +112,11 @@ class TaskPlanner:
                 success=True,
             )
 
-
             if logger:
-
                 logger.info(
                     "planner",
                     f"Created {len(tasks)} tasks.",
                 )
-
 
             return sorted(
                 tasks,
@@ -215,14 +124,8 @@ class TaskPlanner:
                 reverse=True,
             )
 
-
         except Exception:
-
-            duration = (
-                time.perf_counter()
-                - start
-            )
-
+            duration = time.perf_counter() - start
 
             metrics.record_task(
                 name="planner",

@@ -3,6 +3,7 @@
 Sources are public catalog metadata only. Provider credentials, benchmark scores,
 routing preferences, and safety approvals are deliberately outside this module.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -15,9 +16,7 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models"
-HUGGINGFACE_MODELS_URL = (
-    "https://huggingface.co/api/models?sort=createdAt&direction=-1&limit=100"
-)
+HUGGINGFACE_MODELS_URL = "https://huggingface.co/api/models?sort=createdAt&direction=-1&limit=100"
 SCHEMA_VERSION = 1
 TEXT_PIPELINES = {"text-generation", "conversational", "text2text-generation"}
 
@@ -53,10 +52,9 @@ def parse_openrouter_catalog(payload: Any, *, discovered_at: str) -> list[dict[s
             "discovered_at": discovered_at,
             "source_created_at": item.get("created"),
             "context_length": item.get("context_length")
-            if isinstance(item.get("context_length"), int) else None,
-            "modalities": sorted({
-                value for value in modalities if isinstance(value, str)
-            }),
+            if isinstance(item.get("context_length"), int)
+            else None,
+            "modalities": sorted({value for value in modalities if isinstance(value, str)}),
             "status": "discovered",
             "enabled": False,
             "catalog_only": False,
@@ -65,9 +63,7 @@ def parse_openrouter_catalog(payload: Any, *, discovered_at: str) -> list[dict[s
     return [models[key] for key in sorted(models)]
 
 
-def parse_huggingface_catalog(
-    payload: Any, *, discovered_at: str
-) -> list[dict[str, Any]]:
+def parse_huggingface_catalog(payload: Any, *, discovered_at: str) -> list[dict[str, Any]]:
     """Parse recent Hugging Face text-model cards as catalog-only candidates."""
     if not isinstance(payload, list):
         raise ValueError("Hugging Face catalog must be a list")

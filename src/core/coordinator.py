@@ -9,6 +9,7 @@ from .base import BaseAgent
 
 logger = logging.getLogger(__name__)
 
+
 class AgentCoordinator:
     def __init__(self, agents: Optional[List[BaseAgent]] = None):
         self.agents = agents or []
@@ -38,8 +39,8 @@ class AgentCoordinator:
             if isinstance(result, Exception):
                 logger.error(f"Agent {agent.name} failed: {result}")
                 continue
-                
-            if result: # Assuming result is a Proposal object
+
+            if result:  # Assuming result is a Proposal object
                 findings.append(result)
                 total_conf += result.confidence_score
                 count += 1

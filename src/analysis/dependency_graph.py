@@ -14,7 +14,6 @@ class DependencyGraph:
     Builds repository dependency relationships.
     """
 
-
     def __init__(
         self,
         repo_path: str,
@@ -22,73 +21,27 @@ class DependencyGraph:
 
         self.repo_path = repo_path
 
-
-
     def build(self) -> Dict[str, Any]:
 
-        graph = {
+        graph = {"nodes": [], "edges": []}
 
-            "nodes": [],
-
-            "edges": []
-
-        }
-
-
-        for root, _, files in os.walk(
-            self.repo_path
-        ):
-
+        for root, _, files in os.walk(self.repo_path):
             for file in files:
-
-                if not file.endswith(
-                    ".py"
-                ):
+                if not file.endswith(".py"):
                     continue
 
+                path = os.path.join(root, file)
 
-                path = os.path.join(
-                    root,
-                    file
-                )
+                relative = os.path.relpath(path, self.repo_path)
 
+                graph["nodes"].append(relative)
 
-                relative = os.path.relpath(
-                    path,
-                    self.repo_path
-                )
-
-
-                graph["nodes"].append(
-                    relative
-                )
-
-
-                dependencies = self.extract_imports(
-                    path
-                )
-
+                dependencies = self.extract_imports(path)
 
                 for dependency in dependencies:
-
-                    graph["edges"].append(
-
-                        {
-
-                            "source":
-                                relative,
-
-                            "target":
-                                dependency
-
-                        }
-
-                    )
-
+                    graph["edges"].append({"source": relative, "target": dependency})
 
         return graph
-
-
 
     def extract_imports(
         self,
@@ -97,49 +50,20 @@ class DependencyGraph:
 
         imports = []
 
-
         try:
-
-            with open(
-                file_path,
-                "r",
-                encoding="utf-8"
-            ) as file:
-
-                tree = ast.parse(
-                    file.read()
-                )
-
+            with open(file_path, "r", encoding="utf-8") as file:
+                tree = ast.parse(file.read())
 
             for node in ast.walk(tree):
-
-                if isinstance(
-                    node,
-                    ast.Import
-                ):
-
+                if isinstance(node, ast.Import):
                     for item in node.names:
+                        imports.append(item.name)
 
-                        imports.append(
-                            item.name
-                        )
-
-
-                elif isinstance(
-                    node,
-                    ast.ImportFrom
-                ):
-
+                elif isinstance(node, ast.ImportFrom):
                     if node.module:
-
-                        imports.append(
-                            node.module
-                        )
-
+                        imports.append(node.module)
 
         except Exception:
-
             pass
-
 
         return imports

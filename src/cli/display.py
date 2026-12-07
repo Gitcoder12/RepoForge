@@ -11,7 +11,6 @@ console = Console()
 
 
 class Display:
-
     @staticmethod
     def header():
         console.print("RepoForge Engine")
@@ -30,8 +29,15 @@ class Display:
         ) as progress:
             tasks = {}
             for stage in [
-                "Scanner", "Intelligence", "V4 Analysis", "Agent Council",
-                "Consensus", "Execution", "Validation", "Git", "Report",
+                "Scanner",
+                "Intelligence",
+                "V4 Analysis",
+                "Agent Council",
+                "Consensus",
+                "Execution",
+                "Validation",
+                "Git",
+                "Report",
             ]:
                 tasks[stage] = progress.add_task(f"{stage}...", total=100)
 
@@ -159,12 +165,10 @@ class Display:
             threats = []
         valid_threats = [item for item in threats if isinstance(item, dict)]
         critical = [
-            item for item in valid_threats
-            if str(item.get("severity", "")).upper() == "CRITICAL"
+            item for item in valid_threats if str(item.get("severity", "")).upper() == "CRITICAL"
         ]
         warnings = [
-            item for item in valid_threats
-            if str(item.get("severity", "")).upper() != "CRITICAL"
+            item for item in valid_threats if str(item.get("severity", "")).upper() != "CRITICAL"
         ]
 
         lines.extend(["", "Issues Found:"])
@@ -172,7 +176,9 @@ class Display:
             lines.append(f"- ✗ Critical findings: {len(critical)}")
             for item in critical[:3]:
                 location = item.get("file") or "unknown file"
-                description = item.get("description") or item.get("message") or "Review this finding."
+                description = (
+                    item.get("description") or item.get("message") or "Review this finding."
+                )
                 lines.append(f"- {location} — {description}")
             if len(critical) > 3:
                 lines.append(f"- Additional critical findings not shown: {len(critical) - 3}")
@@ -183,7 +189,9 @@ class Display:
             lines.append(f"- ⚠ Warnings: {len(warnings)}")
             for item in warnings[:3]:
                 location = item.get("file") or "unknown file"
-                description = item.get("description") or item.get("message") or "Review this finding."
+                description = (
+                    item.get("description") or item.get("message") or "Review this finding."
+                )
                 lines.append(f"- {location} — {description}")
             if len(warnings) > 3:
                 lines.append(f"- Additional warnings not shown: {len(warnings) - 3}")
@@ -191,7 +199,9 @@ class Display:
             lines.append("- ✓ No additional scanner warnings reported.")
 
         if critical:
-            verdict = "Fix the critical security findings first, then rerun the scan before release."
+            verdict = (
+                "Fix the critical security findings first, then rerun the scan before release."
+            )
         elif score < 60:
             verdict = "Address the weakest quality signals before treating this repository as release-ready."
         elif warnings:
