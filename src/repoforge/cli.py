@@ -788,7 +788,7 @@ def diff_preview_command(
             output.parent.mkdir(parents=True, exist_ok=True)
             if output.exists() or output.is_symlink():
                 raise FileExistsError(f"refusing to overwrite preview report: {output}")
-            output.write_text(rendered + "\\n", encoding="utf-8")
+            output.write_text(rendered + "\n", encoding="utf-8")
         typer.echo(rendered)
     except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
         typer.echo(f"Diff preview failed safely: {exc}", err=True)
