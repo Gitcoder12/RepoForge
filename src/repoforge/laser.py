@@ -3,6 +3,7 @@
 The caller supplies ranked candidates and verified model limits. Laser does not select
 models, call providers directly, or apply repository mutations.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -88,8 +89,7 @@ class LaserEngine:
         token_counter: Callable[[str], int] = estimate_tokens,
         checkpoint_writer: Callable[[LaserCheckpoint], None] | None = None,
         compactor: (
-            Callable[[Sequence[Mapping[str, str]], int], Sequence[Mapping[str, str]]]
-            | None
+            Callable[[Sequence[Mapping[str, str]], int], Sequence[Mapping[str, str]]] | None
         ) = None,
         max_continuations: int = 3,
     ) -> None:
@@ -113,11 +113,11 @@ class LaserEngine:
         result = []
         for item in messages:
             valid_role = isinstance(item, Mapping) and item.get("role") in {
-                "system", "user", "assistant"
+                "system",
+                "user",
+                "assistant",
             }
-            valid_content = isinstance(item, Mapping) and isinstance(
-                item.get("content"), str
-            )
+            valid_content = isinstance(item, Mapping) and isinstance(item.get("content"), str)
             if not valid_role or not valid_content:
                 raise ValueError("messages must contain role/content chat message mappings")
             result.append({"role": item["role"], "content": item["content"]})
@@ -205,22 +205,31 @@ class LaserEngine:
                         )
                         checkpoint_count += int(self.checkpoint_writer is not None)
                         profile = candidate.selection.profile
-                        return LaserResult(final_text, profile.provider, profile.model,
-                                           continuation, candidate_index, checkpoint_count, usage)
+                        return LaserResult(
+                            final_text,
+                            profile.provider,
+                            profile.model,
+                            continuation,
+                            candidate_index,
+                            checkpoint_count,
+                            usage,
+                        )
 
                     if continuation >= self.max_continuations:
                         raise LaserExecutionError(
                             "Output remained truncated after continuation limit"
                         )
-                    working.extend([
-                        {"role": "assistant", "content": response.text},
-                        {
-                            "role": "user",
-                            "content": (
-                                "Continue exactly where you stopped; do not repeat prior text."
-                            ),
-                        },
-                    ])
+                    working.extend(
+                        [
+                            {"role": "assistant", "content": response.text},
+                            {
+                                "role": "user",
+                                "content": (
+                                    "Continue exactly where you stopped; do not repeat prior text."
+                                ),
+                            },
+                        ]
+                    )
                     continuation += 1
             except LaserContextLimitError as exc:
                 failures.append(f"{candidate.selection.profile.model}: {exc}")
@@ -236,6 +245,4 @@ class LaserEngine:
                 ) from exc
 
         details = "; ".join(failures)
-        raise LaserNoCapacityError(
-            "No supplied qualified model could fit the task. " + details
-        )
+        raise LaserNoCapacityError("No supplied qualified model could fit the task. " + details)
