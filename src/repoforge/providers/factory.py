@@ -142,16 +142,12 @@ class ProviderFactory:
                 "embedded credentials, query strings, or fragments."
             )
         if kind == "remote" and parsed.scheme != "https":
-            raise ProviderConfigurationError(
-                f"Remote custom provider {name!r} must use HTTPS."
-            )
+            raise ProviderConfigurationError(f"Remote custom provider {name!r} must use HTTPS.")
         if kind == "local" and hostname not in _LOOPBACK_HOSTS:
             raise ProviderConfigurationError(
                 f"Local custom provider {name!r} must target a loopback address."
             )
-        if parsed.scheme == "http" and (
-            hostname not in _LOOPBACK_HOSTS or kind != "local"
-        ):
+        if parsed.scheme == "http" and (hostname not in _LOOPBACK_HOSTS or kind != "local"):
             raise ProviderConfigurationError(
                 f"Custom provider {name!r} may use HTTP only for a local loopback endpoint."
             )
