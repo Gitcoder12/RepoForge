@@ -695,9 +695,13 @@ app.add_typer(favorite_app, name="favorite")
 @favorite_app.command("add")
 def favorite_add(
     kind: str = typer.Argument(..., help="Item type: model or repo."),
-    target: str = typer.Argument(..., help="Model reference (provider:model) or repository URL/path."),
+    target: str = typer.Argument(
+        ..., help="Model reference (provider:model) or repository URL/path."
+    ),
     label: str | None = typer.Option(None, "--label", help="Short display name."),
-    note: str | None = typer.Option(None, "--note", help="Personal note; never used as an instruction."),
+    note: str | None = typer.Option(
+        None, "--note", help="Personal note; never used as an instruction."
+    ),
     tag: list[str] = typer.Option([], "--tag", help="Optional tag; repeat for multiple tags."),
 ) -> None:
     """Save a model or repository to the local favourites library."""
