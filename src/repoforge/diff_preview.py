@@ -78,9 +78,12 @@ def preview_actions(repo_path: str | Path, actions: list[dict[str, Any]]) -> dic
             1 for line in diff.splitlines()
             if line.startswith("-") and not line.startswith("---")
         )
-        risk = "high" if kind == "delete" or relative.startswith((".github/", "src/repoforge/policy")) else (
-            "medium" if added + removed > 100 else "low"
-        )
+        if kind == "delete" or relative.startswith(
+            (".github/", "src/repoforge/policy")
+        ):
+            risk = "high"
+        else:
+            risk = "medium" if added + removed > 100 else "low"
         previews.append({
             "file": relative,
             "action": kind,
