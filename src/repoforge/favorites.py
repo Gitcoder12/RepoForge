@@ -63,7 +63,11 @@ class FavoritesStore:
         elif os.environ.get("REPOFORGE_HOME"):
             base = Path(os.environ["REPOFORGE_HOME"]).expanduser() / "favorites"
         elif os.name == "nt":
-            base = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "RepoForge" / "favorites"
+            base = (
+                Path(os.environ.get("LOCALAPPDATA", Path.home()))
+                / "RepoForge"
+                / "favorites"
+            )
         else:
             base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
             base = base / "repoforge" / "favorites"
@@ -99,9 +103,13 @@ class FavoritesStore:
         temporary = None
         try:
             with tempfile.NamedTemporaryFile(
-                mode="w", encoding="utf-8", newline="\n",
-                prefix=".repoforge-favorites-", suffix=".tmp",
-                dir=self.root, delete=False,
+                mode="w",
+                encoding="utf-8",
+                newline="\n",
+                prefix=".repoforge-favorites-",
+                suffix=".tmp",
+                dir=self.root,
+                delete=False,
             ) as handle:
                 temporary = handle.name
                 json.dump(payload, handle, indent=2, ensure_ascii=False)
@@ -114,8 +122,13 @@ class FavoritesStore:
                 os.unlink(temporary)
 
     def add(
-        self, kind: str, target: str, *, label: str | None = None,
-        note: str | None = None, tags: list[str] | None = None,
+        self,
+        kind: str,
+        target: str,
+        *,
+        label: str | None = None,
+        note: str | None = None,
+        tags: list[str] | None = None,
     ) -> dict[str, Any]:
         kind = _clean_text(kind, "kind", required=True).lower()
         if kind not in KINDS:
@@ -145,8 +158,14 @@ class FavoritesStore:
             raise ValueError(f"favourites limit reached ({MAX_ITEMS})")
         now = _now()
         item = {
-            "id": key, "kind": kind, "target": target, "label": label,
-            "note": note, "tags": clean_tags, "created_at": now, "updated_at": now,
+            "id": key,
+            "kind": kind,
+            "target": target,
+            "label": label,
+            "note": note,
+            "tags": clean_tags,
+            "created_at": now,
+            "updated_at": now,
         }
         payload["items"].append(item)
         self._write(payload)
@@ -175,7 +194,8 @@ class FavoritesStore:
             tag = _clean_text(tag, "tag", required=True)
         items = self._read()["items"]
         return [
-            item for item in items
+            item
+            for item in items
             if (kind is None or item.get("kind") == kind)
             and (tag is None or tag in item.get("tags", []))
         ]
