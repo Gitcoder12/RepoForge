@@ -21,14 +21,14 @@ MAX_STORE_BYTES = 2_000_000
 KINDS = {"model", "repo"}
 _SECRET_ASSIGNMENT = re.compile(
     r"(?im)(api[_-]?key|secret|token|password|authorization|private[_-]?key)"
-    r"(\\s*[=:]\\s*)([\\\"'][^\\\"'\\r\\n]*[\\\"']|[^\\s,;]+)"
+    r"(\s*[=:]\s*)([\"'][^\"'\r\n]*[\"']|[^\s,;]+)"
 )
 
 
 def _redact_secrets(value: str | None) -> str | None:
     if value is None:
         return None
-    return _SECRET_ASSIGNMENT.sub(r"\\1\\2[REDACTED]", value)
+    return _SECRET_ASSIGNMENT.sub(r"\1\2[REDACTED]", value)
 
 
 def _now() -> str:
