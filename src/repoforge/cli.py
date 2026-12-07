@@ -753,3 +753,143 @@ def favorite_remove(
         typer.echo(f"Could not remove favourite: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo("Favourite removed." if removed else "Favourite not found.")
+
+
+repository_app = typer.Typer(
+    name="repository",
+    help="Catalogue, inspect, clone, and plan improvements for external repositories.",
+    no_args_is_help=True,
+)
+app.add_typer(repository_app, name="repository")
+
+
+@repository_app.command("import-archive")
+def repository_import_archive(
+    archive_path: Path = typer.Argument(
+        ...,
+        exists=True,
+        help="Local Version-Archive checkout or its data/software.json manifest.",
+    ),
+    catalog_path: Path | None = typer.Option(
+        None, "--catalog", help="Optional catalogue JSON path; defaults to ~/.repoforge/repository_catalog.json."
+    ),
+) -> None:
+    """Import the Version Archive software catalogue into RepoForge."""
+    from repoforge.repository_intelligence import RepositoryCatalog
+
+    try:
+        result = RepositoryCatalog(catalog_path).import_version_archive(archive_path)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Repository import failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+@repository_app.command("add")
+def repository_add(
+    target: str = typer.Argument(..., help="GitHub owner/name or public HTTPS repository URL."),
+    category: str = typer.Option("Uncategorized", "--category"),
+    name: str | None = typer.Option(None, "--name"),
+    description: str = typer.Option("", "--description"),
+    catalog_path: Path | None = typer.Option(None, "--catalog"),
+) -> None:
+    """Add one repository to the local intelligence catalogue."""
+    from repoforge.repository_intelligence import RepositoryCatalog
+
+    try:
+        item = RepositoryCatalog(catalog_path).add(
+            target, name=name, category=category, description=description
+        )
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Repository add failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(item, indent=2, ensure_ascii=False))
+
+
+@repository_app.command("list")
+def repository_list(
+    category: str | None = typer.Option(None, "--category"),
+    catalog_path: Path | None = typer.Option(None, "--catalog"),
+) -> None:
+    """List repositories stored in the local intelligence catalogue."""
+    from repoforge.repository_intelligence import RepositoryCatalog
+
+    try:
+        items = RepositoryCatalog(catalog_path).list(category=category)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Repository list failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps({"count": len(items), "repositories": items}, indent=2, ensure_ascii=False))
+
+
+@repository_app.command("clone")
+def repository_clone(
+    target: str = typer.Argument(..., help="GitHub owner/name or public HTTPS repository URL."),
+    workspace: Path = typer.Argument(..., help="Existing or new isolated clone workspace."),
+    timeout: int = typer.Option(300, "--timeout", min=10, max=1800),
+) -> None:
+    """Clone a public GitHub repository without running its code."""
+    from repoforge.repository_intelligence import clone_repository
+
+    try:
+        result = clone_repository(target, workspace, timeout=timeout)
+    except (OSError, ValueError, FileExistsError) as exc:
+        typer.echo(f"Repository clone failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+@repository_app.command("inspect")
+def repository_inspect(
+    repo_path: Path = typer.Argument(
+        ..., exists=True, file_okay=False, readable=True, help="Local repository checkout to inspect."
+    ),
+    max_files: int = typer.Option(20_000, "--max-files", min=1, max=100_000),
+    max_file_bytes: int = typer.Option(2_000_000, "--max-file-bytes", min=1),
+    output: Path | None = typer.Option(None, "--output", help="Optional JSON report destination."),
+) -> None:
+    """Run a bounded read-only inventory; target code is never executed."""
+    from repoforge.repository_intelligence import inspect_repository
+
+    try:
+        report = inspect_repository(repo_path, max_files=max_files, max_file_bytes=max_file_bytes)
+        rendered = json.dumps(report, indent=2, ensure_ascii=False)
+        if output:
+            destination = output.expanduser().resolve()
+            if destination.is_relative_to(Path(repo_path).expanduser().resolve()):
+                raise ValueError("report output must be outside the inspected repository")
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(rendered + "\\n", encoding="utf-8")
+            typer.echo(f"Inspection report written: {destination}")
+        else:
+            typer.echo(rendered)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Repository inspection failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+
+@repository_app.command("plan")
+def repository_plan(
+    repo_path: Path = typer.Argument(
+        ..., exists=True, file_okay=False, readable=True, help="Local repository checkout to assess."
+    ),
+    output: Path | None = typer.Option(None, "--output", help="Optional JSON improvement-plan destination."),
+) -> None:
+    """Generate a review-only improvement backlog from static repository signals."""
+    from repoforge.repository_intelligence import build_evolution_plan, inspect_repository
+
+    try:
+        plan = build_evolution_plan(inspect_repository(repo_path))
+        rendered = json.dumps(plan, indent=2, ensure_ascii=False)
+        if output:
+            destination = output.expanduser().resolve()
+            if destination.is_relative_to(Path(repo_path).expanduser().resolve()):
+                raise ValueError("plan output must be outside the inspected repository")
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(rendered + "\\n", encoding="utf-8")
+            typer.echo(f"Improvement plan written: {destination}")
+        else:
+            typer.echo(rendered)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Repository plan failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
