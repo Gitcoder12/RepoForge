@@ -170,7 +170,8 @@ class LaserEngine:
                     if input_tokens > input_limit:
                         if self.compactor is None:
                             raise LaserNoCapacityError(
-                                f"Prompt needs about {input_tokens} tokens; input budget is {input_limit}"
+                                f"Prompt needs about {input_tokens} tokens; "
+                                f"input budget is {input_limit}"
                             )
                         working = self._messages(self.compactor(working, input_limit))
                         compacted_tokens = sum(
