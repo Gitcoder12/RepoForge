@@ -1,4 +1,5 @@
 """Generate safe pytest scaffolds from ARK experiment manifests."""
+
 from __future__ import annotations
 
 import json
@@ -19,10 +20,13 @@ def render_ark_experiment_scaffold(spec: dict[str, Any]) -> tuple[str, str]:
         r"[a-zA-Z0-9_-]{1,64}", experiment_id
     ):
         raise ValueError("experiment_id must contain only letters, digits, '_' or '-'")
-    if not isinstance(scenarios, list) or not scenarios or any(
-        not isinstance(item, str)
-        or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,80}", item)
-        for item in scenarios
+    if (
+        not isinstance(scenarios, list)
+        or not scenarios
+        or any(
+            not isinstance(item, str) or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,80}", item)
+            for item in scenarios
+        )
     ):
         raise ValueError("scenario_ids must be a non-empty list of safe identifiers")
     if not isinstance(metrics, list) or any(
