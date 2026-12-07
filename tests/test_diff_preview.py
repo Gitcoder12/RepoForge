@@ -8,7 +8,10 @@ from repoforge.diff_preview import preview_actions
 def test_modify_preview_contains_unified_diff_and_does_not_write(tmp_path: Path):
     target = tmp_path / "app.py"
     target.write_text("old = 1\n", encoding="utf-8")
-    result = preview_actions(tmp_path, [{"type": "modify", "file": "app.py", "content": "new = 2\n"}])
+    result = preview_actions(
+        tmp_path,
+        [{"type": "modify", "file": "app.py", "content": "new = 2\\n"}],
+    )
     assert result["status"] == "preview_only"
     assert result["mutated"] is False
     assert "-old = 1" in result["previews"][0]["diff"]
@@ -45,7 +48,10 @@ def test_rejects_existing_create_target(tmp_path: Path):
 def test_marks_policy_files_high_risk(tmp_path: Path):
     (tmp_path / "src/repoforge").mkdir(parents=True)
     (tmp_path / "src/repoforge/policy.py").write_text("x=1\n", encoding="utf-8")
-    result = preview_actions(tmp_path, [{"type": "modify", "file": "src/repoforge/policy.py", "content": "x=2\n"}])
+    result = preview_actions(
+        tmp_path,
+        [{"type": "modify", "file": "src/repoforge/policy.py", "content": "x=2\\n"}],
+    )
     assert result["previews"][0]["risk"] == "high"
 
 
