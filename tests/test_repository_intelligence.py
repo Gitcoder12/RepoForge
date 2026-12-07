@@ -82,3 +82,55 @@ def test_clone_refuses_existing_destination(tmp_path):
     destination.mkdir()
     with pytest.raises(FileExistsError):
         clone_repository("owner/project", tmp_path)
+
+
+
+def test_archive_import_skips_invalid_optional_field_types(tmp_path):
+    archive = tmp_path / "archive"
+    (archive / "data").mkdir(parents=True)
+    (archive / "data" / "software.json").write_text(
+        json.dumps([
+            {"repository": "owner/invalid", "category": None, "description": None},
+            {"repository": "owner/valid", "category": "Tools"},
+        ]),
+        encoding="utf-8",
+    )
+    result = RepositoryCatalog(tmp_path / "catalog.json").import_version_archive(archive)
+    assert result["added"] == 1
+    assert result["already_present_or_invalid"] == 1
+
+
+def test_inspection_file_limit_counts_oversized_files(tmp_path):
+    for index in range(5):
+        (tmp_path / f"large-{index}.bin").write_bytes(b"x" * 20)
+    report = inspect_repository(tmp_path, max_files=2, max_file_bytes=1)
+    assert report["summary"]["files_scanned"] == 2
+    assert report["summary"]["skipped_large_files"] == 2
+    assert report["summary"]["file_limit_reached"] is True
+
+
+def test_nested_license_does_not_count_as_root_license(tmp_path):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "LICENSE").write_text("license", encoding="utf-8")
+    report = inspect_repository(tmp_path)
+    assert report["signals"]["license"] is False
+
+
+def test_catalog_tracks_clone_path_and_latest_audit(tmp_path):
+    catalog = RepositoryCatalog(tmp_path / "catalog.json")
+    workspace = tmp_path / "workspace" / "owner-project"
+    workspace.mkdir(parents=True)
+    catalog.add("owner/project")
+    catalog.update_workspace_path("owner/project", workspace)
+    audit = {
+        "generated_at": "2026-12-07T00:00:00+00:00",
+        "summary": {"files_scanned": 4},
+        "signals": {"readme": True},
+        "recommendations": [{"id": "tests"}],
+    }
+    assert catalog.record_audit_for_workspace(workspace, audit) is True
+    item = catalog.list()[0]
+    assert item["workspace_path"] == str(workspace.resolve())
+    assert item["latest_audit"]["summary"]["files_scanned"] == 4
+    assert item["latest_audit"]["recommendations_count"] == 1
