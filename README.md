@@ -181,6 +181,20 @@ repoforge model-lab --catalog
 repoforge model-lab --target deepseek:deepseek-flash --output model-lab.json
 ```
 
+### Save favourite models and repositories
+
+Keep a personal local library of model references and repositories:
+
+```bash
+repoforge favorite add model openai:gpt-6 --label "Primary coding model" --tag coding
+repoforge favorite add repo https://github.com/Gitcoder12/ARK --label ARK --tag own
+repoforge favorite list
+repoforge favorite list --kind model
+repoforge favorite remove model openai:gpt-6
+```
+
+Favourites persist outside project folders. They store identifiers, labels, notes and tags—not API credentials. Saving a model does not call it or change model routing; saving a repository does not clone, scan or modify it. See [docs/FAVORITES.md](docs/FAVORITES.md).
+
 ### 9. Run RepoForge's own tests
 
 ```bash
