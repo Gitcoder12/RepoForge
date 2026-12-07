@@ -831,12 +831,16 @@ def repository_clone(
     target: str = typer.Argument(..., help="GitHub owner/name or public HTTPS repository URL."),
     workspace: Path = typer.Argument(..., help="Existing or new isolated clone workspace."),
     timeout: int = typer.Option(300, "--timeout", min=10, max=1800),
+    catalog_path: Path | None = typer.Option(None, "--catalog"),
 ) -> None:
     """Clone a public GitHub repository without running its code."""
-    from repoforge.repository_intelligence import clone_repository
+    from repoforge.repository_intelligence import RepositoryCatalog, clone_repository
 
     try:
         result = clone_repository(target, workspace, timeout=timeout)
+        catalog = RepositoryCatalog(catalog_path)
+        catalog.add(target)
+        catalog.update_workspace_path(target, result["workspace_path"])
     except (OSError, ValueError, FileExistsError) as exc:
         typer.echo(f"Repository clone failed: {exc}", err=True)
         raise typer.Exit(code=2) from exc
@@ -855,19 +859,21 @@ def repository_inspect(
     max_files: int = typer.Option(20_000, "--max-files", min=1, max=100_000),
     max_file_bytes: int = typer.Option(2_000_000, "--max-file-bytes", min=1),
     output: Path | None = typer.Option(None, "--output", help="Optional JSON report destination."),
+    catalog_path: Path | None = typer.Option(None, "--catalog"),
 ) -> None:
     """Run a bounded read-only inventory; target code is never executed."""
-    from repoforge.repository_intelligence import inspect_repository
+    from repoforge.repository_intelligence import RepositoryCatalog, inspect_repository
 
     try:
         report = inspect_repository(repo_path, max_files=max_files, max_file_bytes=max_file_bytes)
+        RepositoryCatalog(catalog_path).record_audit_for_workspace(repo_path, report)
         rendered = json.dumps(report, indent=2, ensure_ascii=False)
         if output:
             destination = output.expanduser().resolve()
             if destination.is_relative_to(Path(repo_path).expanduser().resolve()):
                 raise ValueError("report output must be outside the inspected repository")
             destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_text(rendered + "\\n", encoding="utf-8")
+            destination.write_text(rendered + "\n", encoding="utf-8")
             typer.echo(f"Inspection report written: {destination}")
         else:
             typer.echo(rendered)
@@ -900,7 +906,7 @@ def repository_plan(
             if destination.is_relative_to(Path(repo_path).expanduser().resolve()):
                 raise ValueError("plan output must be outside the inspected repository")
             destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_text(rendered + "\\n", encoding="utf-8")
+            destination.write_text(rendered + "\n", encoding="utf-8")
             typer.echo(f"Improvement plan written: {destination}")
         else:
             typer.echo(rendered)
