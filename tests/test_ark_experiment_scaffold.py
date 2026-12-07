@@ -9,21 +9,26 @@ from repoforge.ark_experiment_scaffold import (
 
 
 def test_renders_deterministic_safe_scaffold():
-    filename, content = render_ark_experiment_scaffold({
-        "experiment_id": "curriculum-v1",
-        "scenario_ids": ["hard-case", "baseline"],
-        "metrics": ["success_rate", "hazard_violation_rate"],
-    })
+    filename, content = render_ark_experiment_scaffold(
+        {
+            "experiment_id": "curriculum-v1",
+            "scenario_ids": ["hard-case", "baseline"],
+            "metrics": ["success_rate", "hazard_violation_rate"],
+        }
+    )
     assert filename == "test_ark_experiment_curriculum_v1.py"
     assert "SCENARIO_IDS = ['baseline', 'hard-case']" in content
     assert "pytest.skip" in content
 
 
-@pytest.mark.parametrize("bad", [
-    {"experiment_id": "../evil", "scenario_ids": ["baseline"]},
-    {"experiment_id": "ok", "scenario_ids": ["x'); import os; #"]},
-    {"experiment_id": "ok", "scenario_ids": "not-a-list"},
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"experiment_id": "../evil", "scenario_ids": ["baseline"]},
+        {"experiment_id": "ok", "scenario_ids": ["x'); import os; #"]},
+        {"experiment_id": "ok", "scenario_ids": "not-a-list"},
+    ],
+)
 def test_rejects_unsafe_spec(bad):
     with pytest.raises(ValueError):
         render_ark_experiment_scaffold(bad)
