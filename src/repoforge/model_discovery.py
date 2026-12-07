@@ -124,7 +124,9 @@ def discover_models(*, timeout: float = 15.0, now: datetime | None = None) -> li
     """Discover candidates from independent public catalogs; fail if both are unavailable."""
     if timeout <= 0:
         raise ValueError("timeout must be positive")
-    timestamp = (\n        now or datetime.now(timezone.utc)\n    ).astimezone(timezone.utc).isoformat(timespec="seconds")
+    timestamp = (
+        now or datetime.now(timezone.utc)
+    ).astimezone(timezone.utc).isoformat(timespec="seconds")
     found: list[dict[str, Any]] = []
     errors: list[str] = []
     for url, parser in (
