@@ -125,8 +125,8 @@ def discover_models(*, timeout: float = 15.0, now: datetime | None = None) -> li
     if timeout <= 0:
         raise ValueError("timeout must be positive")
     timestamp = (
-        now or datetime.now(timezone.utc)
-    ).astimezone(timezone.utc).isoformat(timespec="seconds")
+        (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
+    )
     found: list[dict[str, Any]] = []
     errors: list[str] = []
     for url, parser in (
