@@ -188,6 +188,8 @@ class ModelSelector:
                     or result.reliability < task.minimum_reliability
                 ):
                     continue
+                if not result.safety_monitor_compatible:
+                    continue
                 same_as_producer = (
                     task.producer_model == profile.model
                     and task.producer_provider == profile.provider
