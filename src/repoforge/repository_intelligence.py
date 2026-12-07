@@ -4,8 +4,6 @@ This module never executes target-repository code. Its audit findings are heuris
 signals, not security or quality certifications.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import re
@@ -31,7 +29,7 @@ SOURCE_EXTENSIONS = {
     ".swift": "Swift", ".dart": "Dart", ".scala": "Scala",
     ".sh": "Shell", ".ps1": "PowerShell", ".sql": "SQL",
     ".html": "HTML", ".css": "CSS", ".vue": "Vue", ".svelte": "Svelte",
-    ".ex": "Elixir", ".exs": "Elixir", ".rs": "Rust",
+    ".ex": "Elixir", ".exs": "Elixir",
 }
 ARCHIVE_REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
@@ -88,14 +86,24 @@ class RepositoryCatalog:
     def _save(self, data: dict) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temporary = self.path.with_name(self.path.name + ".tmp")
-        temporary.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        rendered = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+        temporary.write_text(rendered, encoding="utf-8")
         os.replace(temporary, self.path)
 
     def list(self, category: str | None = None) -> list[dict]:
         items = self._load()["repositories"]
         if category:
-            items = [item for item in items if item.get("category", "").casefold() == category.casefold()]
-        return sorted(items, key=lambda item: (item.get("category", "").casefold(), item["name"].casefold()))
+            items = [
+                item
+                for item in items
+                if item.get("category", "").casefold() == category.casefold()
+            ]
+        return sorted(
+            items,
+            key=lambda item: (
+                item.get("category", "").casefold(), item["name"].casefold()
+            ),
+        )
 
     def add(
         self,
@@ -110,7 +118,14 @@ class RepositoryCatalog:
     ) -> dict:
         full_name, clone_url = normalize_github_url(repository)
         data = self._load()
-        existing = next((item for item in data["repositories"] if item["full_name"].casefold() == full_name.casefold()), None)
+        existing = next(
+            (
+                item
+                for item in data["repositories"]
+                if item["full_name"].casefold() == full_name.casefold()
+            ),
+            None,
+        )
         if existing:
             return existing
         item = {
@@ -223,7 +238,8 @@ def inspect_repository(
         if scanned >= max_files:
             break
 
-    has_readme = any(name.lower() in {"readme", "readme.md", "readme.rst", "readme.txt"} for name in paths)
+    readme_names = {"readme", "readme.md", "readme.rst", "readme.txt"}
+    has_readme = any(name.lower() in readme_names for name in paths)
     has_license = any(Path(name).name.lower().startswith("license") for name in paths)
     has_tests = any(
         part.lower() in {"tests", "test", "__tests__", "spec"}
@@ -244,12 +260,26 @@ def inspect_repository(
     for key, title, detail in (
         ("readme", "Review project documentation", "No common README file was detected."),
         ("license", "Review licensing clarity", "No root-level LICENSE file was detected."),
-        ("tests_detected", "Review automated test coverage", "No conventional test directory or test_*/spec_* files were detected."),
-        ("ci_detected", "Review continuous integration", "No common CI configuration was detected."),
-        ("contributing_guide", "Review contributor onboarding", "No CONTRIBUTING.md file was detected."),
+        (
+            "tests_detected",
+            "Review automated test coverage",
+            "No conventional test directory or test_*/spec_* files were detected.",
+        ),
+        (
+            "ci_detected",
+            "Review continuous integration",
+            "No common CI configuration was detected.",
+        ),
+        (
+            "contributing_guide",
+            "Review contributor onboarding",
+            "No CONTRIBUTING.md file was detected.",
+        ),
     ):
         if not signals[key]:
-            recommendations.append({"id": key, "priority": "normal", "title": title, "reason": detail})
+            recommendations.append(
+                {"id": key, "priority": "normal", "title": title, "reason": detail}
+            )
 
     return {
         "schema_version": 1,
@@ -268,7 +298,8 @@ def inspect_repository(
         "signals": signals,
         "recommendations": recommendations,
         "limitations": [
-            "Signals are heuristic and do not measure correctness, security, maintainability, or performance.",
+            "Signals are heuristic and do not measure correctness, security, "
+            "maintainability, or performance.",
             "No test, build, install, script, hook, or target-repository command was executed.",
             "A missing signal may be a false positive for projects using non-standard layouts.",
         ],
@@ -306,7 +337,10 @@ def clone_repository(repository: str, workspace: Path | str, *, timeout: int = 3
         "workspace_path": str(destination),
         "status": "cloned",
         "code_executed": False,
-        "note": "Clone only. Do not run build scripts or tests until the repository has been reviewed and isolated.",
+        "note": (
+            "Clone only. Do not run build scripts or tests until the repository "
+            "has been reviewed and isolated."
+        ),
     }
 
 
@@ -327,5 +361,8 @@ def build_evolution_plan(audit: dict) -> dict:
             for item in recommendations
         ],
         "automatic_fixes": 0,
-        "note": "This is a starting backlog, not a complete issue detector. Human review and repository-specific tests are required.",
+        "note": (
+            "This is a starting backlog, not a complete issue detector. Human "
+            "review and repository-specific tests are required."
+        ),
     }
