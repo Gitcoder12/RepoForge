@@ -47,3 +47,12 @@ def test_store_is_valid_json_and_never_contains_api_keys(tmp_path):
     payload = json.loads(store.path.read_text(encoding="utf-8"))
     assert payload["items"][0]["target"] == "ollama:llama3.2"
     assert "api_key" not in payload["items"][0]
+
+
+def test_note_redacts_credential_assignments(tmp_path):
+    store = FavoritesStore(tmp_path / "saved")
+    store.add("model", "provider:model", note="api_key=super-secret token: abc123")
+    saved = store.list()[0]["note"]
+    assert "super-secret" not in saved
+    assert "abc123" not in saved
+    assert "[REDACTED]" in saved
