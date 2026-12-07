@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+import dataclasses
 
 
 STAGES = ("inspect", "plan", "patch", "validate", "iterate", "release_ready")
@@ -16,7 +16,7 @@ EVOLUTION_SCOPES = {
 }
 
 
-@dataclass(frozen=True)
+@dataclasses.dataclass(frozen=True)
 class ExecutionProfile:
     name: str
     description: str
@@ -101,7 +101,7 @@ class ExecutionProfilePlanner:
             "engine": "RepoForge Execution Profiles",
             "requested_profile": profile,
             "resolved_profile": resolved_profile,
-            "profile": asdict(selected),
+            "profile": dataclasses.asdict(selected),
             "speed_mode": profile,
             "evolution_level": evolution,
             "evolution_scope": dict(EVOLUTION_SCOPES[evolution]),
