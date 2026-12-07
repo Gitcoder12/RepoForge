@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,6 +19,16 @@ MAX_ITEMS = 2_000
 MAX_TEXT = 500
 MAX_STORE_BYTES = 2_000_000
 KINDS = {"model", "repo"}
+_SECRET_ASSIGNMENT = re.compile(
+    r"(?im)(api[_-]?key|secret|token|password|authorization|private[_-]?key)"
+    r"(\\s*[=:]\\s*)([\\\"'][^\\\"'\\r\\n]*[\\\"']|[^\\s,;]+)"
+)
+
+
+def _redact_secrets(value: str | None) -> str | None:
+    if value is None:
+        return None
+    return _SECRET_ASSIGNMENT.sub(r"\\1\\2[REDACTED]", value)
 
 
 def _now() -> str:
@@ -113,7 +124,7 @@ class FavoritesStore:
         if any(ord(char) < 32 for char in target):
             raise ValueError("target contains control characters")
         label = _clean_text(label, "label")
-        note = _clean_text(note, "note")
+        note = _redact_secrets(_clean_text(note, "note"))
         clean_tags = []
         for tag in tags or []:
             clean = _clean_text(tag, "tag", required=True)
