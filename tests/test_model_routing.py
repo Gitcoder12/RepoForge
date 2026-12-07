@@ -21,7 +21,15 @@ def models():
     }
 
 
-def result(quality=0.9, reliability=0.99, p50=100, p95=250, samples=100, safety_monitor_compatible=True, **kwargs):
+def result(
+    quality=0.9,
+    reliability=0.99,
+    p50=100,
+    p95=250,
+    samples=100,
+    safety_monitor_compatible=True,
+    **kwargs,
+):
     return ModelBenchmark(
         quality=quality, reliability=reliability,
         p50_latency_ms=p50, p95_latency_ms=p95,
