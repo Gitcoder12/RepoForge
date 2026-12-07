@@ -422,9 +422,23 @@ def execution_profile_command(
         None, "--max-iterations", min=0,
         help="Optional lower iteration budget; cannot exceed the selected mode's cap.",
     ),
-    complexity: int = typer.Option(3, "--complexity", min=1, max=5, help="Declared task complexity from 1 to 5."),
-    urgency: str = typer.Option("batch", "--urgency", help="Task urgency: realtime, batch, or background."),
-    final_review: bool = typer.Option(False, "--final-review", help="Require deep mode for final review work."),
+    complexity: int = typer.Option(
+        3,
+        "--complexity",
+        min=1,
+        max=5,
+        help="Declared task complexity from 1 to 5.",
+    ),
+    urgency: str = typer.Option(
+        "batch",
+        "--urgency",
+        help="Task urgency: realtime, batch, or background.",
+    ),
+    final_review: bool = typer.Option(
+        False,
+        "--final-review",
+        help="Require deep mode for final review work.",
+    ),
 ) -> None:
     """Resolve a user-controlled execution plan without modifying a repository."""
     from repoforge.execution_profiles import ExecutionProfilePlanner
