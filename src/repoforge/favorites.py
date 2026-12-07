@@ -136,7 +136,9 @@ class FavoritesStore:
         key = _identity(kind, target)
         for item in payload["items"]:
             if item.get("id") == key:
-                item.update({"label": label, "note": note, "tags": clean_tags, "updated_at": _now()})
+                item.update(
+                    {"label": label, "note": note, "tags": clean_tags, "updated_at": _now()}
+                )
                 self._write(payload)
                 return item
         if len(payload["items"]) >= MAX_ITEMS:
