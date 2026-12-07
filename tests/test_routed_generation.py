@@ -12,7 +12,14 @@ from repoforge.orchestrator import AIOrchestrator
 from repoforge.providers.mock import MockProvider
 
 
-def benchmark(*, quality=0.92, reliability=0.99, p50=40, p95=90, samples=100):
+def benchmark(
+    *,
+    quality: float = 0.92,
+    reliability: float = 0.99,
+    p50: float = 40,
+    p95: float = 90,
+    samples: int = 100,
+) -> ModelBenchmark:
     return ModelBenchmark(
         quality=quality,
         reliability=reliability,
@@ -75,7 +82,7 @@ def test_realtime_routing_chooses_fastest_qualified_model():
 
     assert outcome.provider == "provider-b"
     assert outcome.model == "model-b"
-    assert len(fast_provider.calls) == 0
+    assert not fast_provider.calls
     assert slower_provider.calls[0]["kwargs"]["model"] == "model-b"
 
 
@@ -88,9 +95,12 @@ def test_selected_provider_must_already_be_enabled():
 
     with pytest.raises(RuntimeError, match="not registered and enabled"):
         orchestrator.generate_for_task(
-            "task", TaskSpec("interactive", urgency="realtime"), models, results
+            "task",
+            TaskSpec("interactive", urgency="realtime"),
+            models,
+            results,
         )
-    assert provider.calls == []
+    assert not provider.calls
 
 
 def test_missing_benchmark_fails_without_calling_any_provider():
@@ -102,9 +112,12 @@ def test_missing_benchmark_fails_without_calling_any_provider():
 
     with pytest.raises(NoQualifiedModelError):
         orchestrator.generate_for_task(
-            "task", TaskSpec("interactive", urgency="realtime"), models, {}
+            "task",
+            TaskSpec("interactive", urgency="realtime"),
+            models,
+            {},
         )
-    assert provider.calls == []
+    assert not provider.calls
 
 
 def test_caller_cannot_override_router_selected_model():
@@ -123,7 +136,7 @@ def test_caller_cannot_override_router_selected_model():
             results,
             model="unapproved-model",
         )
-    assert provider.calls == []
+    assert not provider.calls
 
 
 def test_router_never_falls_back_when_selected_provider_is_unavailable():
@@ -136,6 +149,9 @@ def test_router_never_falls_back_when_selected_provider_is_unavailable():
 
     with pytest.raises(RuntimeError, match="provider-a"):
         orchestrator.generate_for_task(
-            "task", TaskSpec("interactive", urgency="realtime"), models, results
+            "task",
+            TaskSpec("interactive", urgency="realtime"),
+            models,
+            results,
         )
-    assert other.calls == []
+    assert not other.calls
