@@ -771,7 +771,9 @@ def repository_import_archive(
         help="Local Version-Archive checkout or its data/software.json manifest.",
     ),
     catalog_path: Path | None = typer.Option(
-        None, "--catalog", help="Optional catalogue JSON path; defaults to ~/.repoforge/repository_catalog.json."
+        None,
+        "--catalog",
+        help="Optional catalogue JSON path; defaults to ~/.repoforge/repository_catalog.json.",
     ),
 ) -> None:
     """Import the Version Archive software catalogue into RepoForge."""
@@ -819,7 +821,9 @@ def repository_list(
     except (OSError, ValueError) as exc:
         typer.echo(f"Repository list failed: {exc}", err=True)
         raise typer.Exit(code=2) from exc
-    typer.echo(json.dumps({"count": len(items), "repositories": items}, indent=2, ensure_ascii=False))
+    typer.echo(
+        json.dumps({"count": len(items), "repositories": items}, indent=2, ensure_ascii=False)
+    )
 
 
 @repository_app.command("clone")
@@ -842,7 +846,11 @@ def repository_clone(
 @repository_app.command("inspect")
 def repository_inspect(
     repo_path: Path = typer.Argument(
-        ..., exists=True, file_okay=False, readable=True, help="Local repository checkout to inspect."
+        ...,
+        exists=True,
+        file_okay=False,
+        readable=True,
+        help="Local repository checkout to inspect.",
     ),
     max_files: int = typer.Option(20_000, "--max-files", min=1, max=100_000),
     max_file_bytes: int = typer.Option(2_000_000, "--max-file-bytes", min=1),
@@ -871,9 +879,15 @@ def repository_inspect(
 @repository_app.command("plan")
 def repository_plan(
     repo_path: Path = typer.Argument(
-        ..., exists=True, file_okay=False, readable=True, help="Local repository checkout to assess."
+        ...,
+        exists=True,
+        file_okay=False,
+        readable=True,
+        help="Local repository checkout to assess.",
     ),
-    output: Path | None = typer.Option(None, "--output", help="Optional JSON improvement-plan destination."),
+    output: Path | None = typer.Option(
+        None, "--output", help="Optional JSON improvement-plan destination."
+    ),
 ) -> None:
     """Generate a review-only improvement backlog from static repository signals."""
     from repoforge.repository_intelligence import build_evolution_plan, inspect_repository
