@@ -31,7 +31,10 @@ def test_rejects_unsafe_spec(bad):
 
 def test_writer_is_create_only(tmp_path):
     spec = tmp_path / "spec.json"
-    spec.write_text(json.dumps({"experiment_id": "demo", "scenario_ids": ["baseline"]}), encoding="utf-8")
+    spec.write_text(
+        json.dumps({"experiment_id": "demo", "scenario_ids": ["baseline"]}),
+        encoding="utf-8",
+    )
     output = tmp_path / "generated"
     created = write_ark_experiment_scaffold(spec, output)
     assert created.is_file()
