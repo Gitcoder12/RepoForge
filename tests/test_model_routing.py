@@ -18,6 +18,7 @@ def models():
         "mid": ModelProfile("mid", "provider-a", "mid-v1"),
         "deep": ModelProfile("deep", "provider-b", "deep-v1"),
         "review": ModelProfile("review", "provider-c", "review-v1"),
+        "review-independent": ModelProfile("review", "provider-d", "review-v2"),
     }
 
 
@@ -78,6 +79,7 @@ def test_quality_gate_requires_review_and_independent_model(models):
     benchmarks = {
         ("provider-a", "fast-v1", "review"): result(),
         ("provider-c", "review-v1", "review"): result(0.97),
+        ("provider-d", "review-v2", "review"): result(0.96),
     }
     task = TaskSpec(
         "review",
@@ -88,6 +90,7 @@ def test_quality_gate_requires_review_and_independent_model(models):
     )
     selected = ModelSelector().pick(task, models, benchmarks)
     assert selected.profile.tier == "review"
+    assert selected.profile.provider == "provider-d"
     assert selected.profile.model != task.producer_model
 
 
