@@ -102,7 +102,13 @@ def fetch_json(url: str, *, timeout: float = 15.0) -> Any:
     """Fetch JSON from a fixed, allowlisted public catalog endpoint."""
     if url not in {OPENROUTER_MODELS_URL, HUGGINGFACE_MODELS_URL}:
         raise ValueError("catalog URL is not allowlisted")
-    request = Request(\n        url,\n        headers={\n            "Accept": "application/json",\n            "User-Agent": "ARK-RepoForge-ModelRadar/1.0",\n        },\n    )
+    request = Request(
+        url,
+        headers={
+            "Accept": "application/json",
+            "User-Agent": "ARK-RepoForge-ModelRadar/1.0",
+        },
+    )
     try:
         with urlopen(request, timeout=timeout) as response:
             if response.status != 200:
