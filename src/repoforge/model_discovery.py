@@ -102,7 +102,7 @@ def fetch_json(url: str, *, timeout: float = 15.0) -> Any:
     """Fetch JSON from a fixed, allowlisted public catalog endpoint."""
     if url not in {OPENROUTER_MODELS_URL, HUGGINGFACE_MODELS_URL}:
         raise ValueError("catalog URL is not allowlisted")
-    request = Request(url, headers={"Accept": "application/json", "User-Agent": "ARK-RepoForge-ModelRadar/1.0"})
+    request = Request(\n        url,\n        headers={\n            "Accept": "application/json",\n            "User-Agent": "ARK-RepoForge-ModelRadar/1.0",\n        },\n    )
     try:
         with urlopen(request, timeout=timeout) as response:
             if response.status != 200:
@@ -125,7 +125,7 @@ def discover_models(*, timeout: float = 15.0, now: datetime | None = None) -> li
     ):
         try:
             found.extend(parser(fetch_json(url, timeout=timeout), discovered_at=timestamp))
-        except (RuntimeError, ValueError, json.JSONDecodeError) as exc:
+        except (RuntimeError, ValueError) as exc:
             errors.append(f"{url}: {exc}")
     if not found:
         raise RuntimeError("No model catalog could be read. " + " | ".join(errors))
