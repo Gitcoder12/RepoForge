@@ -47,3 +47,16 @@ def test_marks_policy_files_high_risk(tmp_path: Path):
     (tmp_path / "src/repoforge/policy.py").write_text("x=1\n", encoding="utf-8")
     result = preview_actions(tmp_path, [{"type": "modify", "file": "src/repoforge/policy.py", "content": "x=2\n"}])
     assert result["previews"][0]["risk"] == "high"
+
+
+def test_rejects_symlink_path_components(tmp_path: Path):
+    outside = tmp_path.parent / "outside-preview"
+    outside.mkdir(exist_ok=True)
+    (outside / "secret.txt").write_text("secret", encoding="utf-8")
+    link = tmp_path / "linked"
+    try:
+        link.symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("symlinks unavailable on this platform")
+    with pytest.raises(ValueError, match="symlink"):
+        preview_actions(tmp_path, [{"type": "modify", "file": "linked/secret.txt", "content": "x"}])
