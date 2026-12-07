@@ -15,12 +15,14 @@ def _safe_target(root: Path, relative: str) -> tuple[str, Path]:
         part in ("", ".", "..") for part in posix.parts
     ):
         raise ValueError("absolute, drive-qualified, or traversal paths are denied")
+
     lexical_target = root.joinpath(*posix.parts)
     current = root
     for part in posix.parts:
         current = current / part
         if current.is_symlink():
             raise ValueError("symlink path components are denied")
+
     target = lexical_target.resolve()
     try:
         target.relative_to(root)
@@ -36,15 +38,27 @@ def preview_actions(repo_path: str | Path, actions: list[dict[str, Any]]) -> dic
         raise ValueError("repository path must be a directory")
     if not isinstance(actions, list):
         raise ValueError("actions must be a list")
+
     previews: list[dict[str, Any]] = []
+    seen_paths: set[str] = set()
     total_added = total_removed = 0
+
     for action in actions:
         if not isinstance(action, dict):
             raise ValueError("each action must be an object")
-        kind = str(action.get("type", "")).lower()
+        kind = action.get("type")
+        if not isinstance(kind, str):
+            raise ValueError("action type must be a string")
+        kind = kind.lower()
         if kind not in {"create", "modify", "delete"}:
             raise ValueError(f"unsupported action type: {kind!r}")
+
         relative, target = _safe_target(root, action.get("file"))
+        identity = relative.casefold() if PureWindowsPath(relative).drive else relative
+        if identity in seen_paths:
+            raise ValueError(f"duplicate target in action batch: {relative}")
+        seen_paths.add(identity)
+
         if kind == "create":
             if target.exists():
                 raise FileExistsError(f"create target already exists: {relative}")
@@ -60,8 +74,10 @@ def preview_actions(repo_path: str | Path, actions: list[dict[str, Any]]) -> dic
                 raise FileNotFoundError(f"delete target does not exist: {relative}")
             old_text = target.read_text(encoding="utf-8")
             new_text = ""
-        if not isinstance(new_text, str):
+
+        if kind != "delete" and not isinstance(new_text, str):
             raise ValueError("action content must be text for create/modify")
+
         diff = "".join(
             difflib.unified_diff(
                 old_text.splitlines(keepends=True),
@@ -71,31 +87,38 @@ def preview_actions(repo_path: str | Path, actions: list[dict[str, Any]]) -> dic
             )
         )
         added = sum(
-            1 for line in diff.splitlines()
+            1
+            for line in diff.splitlines()
             if line.startswith("+") and not line.startswith("+++")
         )
         removed = sum(
-            1 for line in diff.splitlines()
+            1
+            for line in diff.splitlines()
             if line.startswith("-") and not line.startswith("---")
         )
+
         if kind == "delete" or relative.startswith(
             (".github/", "src/repoforge/policy")
         ):
             risk = "high"
         else:
             risk = "medium" if added + removed > 100 else "low"
-        previews.append({
-            "file": relative,
-            "action": kind,
-            "diff": diff,
-            "added_lines": added,
-            "removed_lines": removed,
-            "risk": risk,
-            "requires_approval": True,
-            "applied": False,
-        })
+
+        previews.append(
+            {
+                "file": relative,
+                "action": kind,
+                "diff": diff,
+                "added_lines": added,
+                "removed_lines": removed,
+                "risk": risk,
+                "requires_approval": True,
+                "applied": False,
+            }
+        )
         total_added += added
         total_removed += removed
+
     return {
         "status": "preview_only",
         "repository": str(root),
