@@ -53,7 +53,7 @@ class AIOrchestrator:
             or not isinstance(provider, BaseProvider)
         ):
             raise ValueError("A non-empty provider name and BaseProvider instance are required")
-        self.providers[name.strip().lower()] = provider
+        self.providers[name.strip()] = provider
 
     def register_real_provider(
         self,
@@ -107,12 +107,20 @@ class AIOrchestrator:
 
         selection = self.select_model_for_task(task, models, benchmarks)
         selected_provider = selection.profile.provider.casefold()
-        provider = self.providers.get(selected_provider)
-        if provider is None or selected_provider not in self.pm.enabled:
+        provider_key = next(
+            (
+                name
+                for name in self.providers
+                if name.casefold() == selected_provider and name in self.pm.enabled
+            ),
+            None,
+        )
+        if provider_key is None:
             raise RuntimeError(
                 f"Selected provider {selected_provider!r} is not registered and enabled; "
                 "no alternate provider will be selected."
             )
+        provider = self.providers[provider_key]
 
         started = perf_counter()
         response = provider.generate(prompt, model=selection.profile.model, **kwargs)
