@@ -39,7 +39,7 @@ def result(
         suite_version="1.0",
         measured_at="2026-12-05T00:00:00Z",
         safety_monitor_compatible=safety_monitor_compatible,
-        **kwargs
+        **kwargs,
     )
 
 
