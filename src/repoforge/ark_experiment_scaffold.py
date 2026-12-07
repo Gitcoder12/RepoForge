@@ -10,15 +10,18 @@ from typing import Any
 def render_ark_experiment_scaffold(spec: dict[str, Any]) -> tuple[str, str]:
     if not isinstance(spec, dict):
         raise ValueError("experiment spec must be a JSON object")
+
     experiment_id = spec.get("experiment_id")
     scenarios = spec.get("scenario_ids")
     metrics = spec.get("metrics", [])
+
     if not isinstance(experiment_id, str) or not re.fullmatch(
         r"[a-zA-Z0-9_-]{1,64}", experiment_id
     ):
         raise ValueError("experiment_id must contain only letters, digits, '_' or '-'")
     if not isinstance(scenarios, list) or not scenarios or any(
-        not isinstance(item, str) or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,80}", item)
+        not isinstance(item, str)
+        or not re.fullmatch(r"[a-zA-Z0-9_.-]{1,80}", item)
         for item in scenarios
     ):
         raise ValueError("scenario_ids must be a non-empty list of safe identifiers")
@@ -27,6 +30,7 @@ def render_ark_experiment_scaffold(spec: dict[str, Any]) -> tuple[str, str]:
         for item in metrics
     ):
         raise ValueError("metrics must be a list of safe metric identifiers")
+
     scenarios = sorted(set(scenarios))
     metrics = sorted(set(metrics))
     filename = f"test_ark_experiment_{experiment_id.replace('-', '_')}.py"
@@ -56,7 +60,8 @@ def write_ark_experiment_scaffold(spec_path: str | Path, output_dir: str | Path)
     destination_root = Path(output_dir).expanduser().resolve()
     destination_root.mkdir(parents=True, exist_ok=True)
     destination = destination_root / filename
-    if destination.exists() or destination.is_symlink():
-        raise FileExistsError(f"refusing to overwrite existing scaffold: {destination}")
-    destination.write_text(content, encoding="utf-8")
+
+    # Exclusive creation prevents a race from overwriting an existing file.
+    with destination.open("x", encoding="utf-8", newline="") as stream:
+        stream.write(content)
     return destination
