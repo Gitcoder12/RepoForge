@@ -1,0 +1,36 @@
+name: Model Radar
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Discover public model catalogs
+        env:
+          PYTHONPATH: src
+        run: python -m repoforge.model_discovery --output data/discovered_models.json
+      - name: Propose catalog updates
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: "chore(models): refresh discovered model catalog"
+          title: "chore(models): refresh discovered model catalog"
+          body: |
+            Automated Model Radar refresh from public OpenRouter and Hugging Face catalogs.
+
+            New entries are discovery candidates only. No model is enabled, trusted,
+            benchmark-qualified, or selected automatically.
+          branch: automation/model-catalog-refresh
+          delete-branch: true
+          add-paths: data/discovered_models.json
