@@ -774,7 +774,9 @@ def scaffold_ark_experiment_command(
 @app.command("diff-preview")
 def diff_preview_command(
     repo_path: Path = typer.Argument(..., exists=True, file_okay=False, readable=True),
-    actions_file: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False, readable=True),
+    actions_file: Path = typer.Argument(
+        ..., exists=True, file_okay=True, dir_okay=False, readable=True
+    ),
     output: Path | None = typer.Option(None, "--output", help="Optional JSON report destination."),
 ) -> None:
     """Preview proposed file actions as unified diffs; never applies changes."""
