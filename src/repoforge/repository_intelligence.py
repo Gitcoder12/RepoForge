@@ -4,6 +4,8 @@ This module never executes target-repository code. Its audit findings are heuris
 signals, not security or quality certifications.
 """
 
+from __future__ import annotations
+
 import json
 import os
 import re
