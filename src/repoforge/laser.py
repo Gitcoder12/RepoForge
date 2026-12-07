@@ -136,10 +136,17 @@ class LaserEngine:
     ) -> None:
         if self.checkpoint_writer is not None:
             profile = candidate.selection.profile
-            self.checkpoint_writer(LaserCheckpoint(
-                task_id, profile.provider, profile.model, continuation,
-                tuple(dict(item) for item in messages), partial, status,
-            ))
+            self.checkpoint_writer(
+                LaserCheckpoint(
+                    task_id,
+                    profile.provider,
+                    profile.model,
+                    continuation,
+                    tuple(dict(item) for item in messages),
+                    partial,
+                    status,
+                )
+            )
 
     def execute(
         self,
