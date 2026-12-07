@@ -31,11 +31,15 @@ def result(
     **kwargs,
 ):
     return ModelBenchmark(
-        quality=quality, reliability=reliability,
-        p50_latency_ms=p50, p95_latency_ms=p95,
-        sample_count=samples, suite_version="1.0",
+        quality=quality,
+        reliability=reliability,
+        p50_latency_ms=p50,
+        p95_latency_ms=p95,
+        sample_count=samples,
+        suite_version="1.0",
         measured_at="2026-12-05T00:00:00Z",
-        safety_monitor_compatible=safety_monitor_compatible, **kwargs
+        safety_monitor_compatible=safety_monitor_compatible,
+        **kwargs
     )
 
 
@@ -45,7 +49,8 @@ def test_realtime_chooses_lowest_tail_latency_after_thresholds(models):
     }
     selected = ModelSelector().pick(
         TaskSpec("interactive", urgency="realtime", minimum_quality=0.85),
-        models, benchmarks,
+        models,
+        benchmarks,
     )
     assert selected.profile.model == "fast-v1"
     assert selected.benchmark.p95_latency_ms == 140
@@ -63,7 +68,8 @@ def test_coding_uses_empirical_quality_not_tier_marketing(models):
 def test_missing_or_insufficient_benchmarks_are_ineligible(models):
     with pytest.raises(NoQualifiedModelError):
         ModelSelector(minimum_samples=20).pick(
-            TaskSpec("debugging"), models,
+            TaskSpec("debugging"),
+            models,
             {("provider-b", "deep-v1", "debugging"): result(samples=5)},
         )
 
@@ -74,8 +80,11 @@ def test_quality_gate_requires_review_and_independent_model(models):
         ("provider-c", "review-v1", "review"): result(0.97),
     }
     task = TaskSpec(
-        "review", is_final=True, quality_gate=True,
-        producer_provider="provider-c", producer_model="review-v1",
+        "review",
+        is_final=True,
+        quality_gate=True,
+        producer_provider="provider-c",
+        producer_model="review-v1",
     )
     selected = ModelSelector().pick(task, models, benchmarks)
     assert selected.profile.tier == "review"
