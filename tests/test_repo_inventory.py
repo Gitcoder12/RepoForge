@@ -62,7 +62,6 @@ def test_inventory_round_trip_is_atomic_metadata(tmp_path):
     assert "token" not in payload
 
 
-
 def test_parse_repository_ignores_malformed_topics():
     row = parse_github_repository(
         {"name": "Repo", "owner": {"login": "Owner"}, "topics": None},
@@ -139,7 +138,7 @@ def test_discovery_marks_bounded_results_partial(monkeypatch):
             return None
 
         def read(self):
-            return json_module.dumps(
+            return json.dumps(
                 {
                     "total_count": 2,
                     "incomplete_results": False,
