@@ -194,7 +194,7 @@ class TestForge:
                 "test-all",
             )
             for target in make_targets:
-                target_pattern = rf"(?m)^\\s*{re.escape(target)}\\s*:(?![=])"
+                target_pattern = rf"(?m)^\s*{re.escape(target)}\s*:(?![=])"
                 if re.search(target_pattern, makefile_text):
                     commands.append(
                         {
