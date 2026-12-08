@@ -144,9 +144,7 @@ class ExecutionProfilePlanner:
             stages_text = ", ".join(selected.stages)
             raise ValueError(f"stop_after must be one of this profile's stages: {stages_text}")
         if max_minutes is not None and (
-            isinstance(max_minutes, bool)
-            or not isinstance(max_minutes, int)
-            or max_minutes < 1
+            isinstance(max_minutes, bool) or not isinstance(max_minutes, int) or max_minutes < 1
         ):
             raise ValueError("max_minutes must be a positive integer")
         if max_iterations is not None and (
