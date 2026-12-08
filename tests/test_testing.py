@@ -334,6 +334,7 @@ def test_testforge_uses_windows_process_tree_termination(monkeypatch):
     assert captured["timeout"] == 10
     assert process.killed is True
 
+
 def test_testforge_detects_linux_kselftest_target_without_running_make(tmp_path, monkeypatch):
     (tmp_path / "Makefile").write_text(
         "kselftest: headers\n\t@echo run kernel selftests\n",
@@ -377,4 +378,3 @@ def test_testforge_ignores_makefile_comments_phony_and_assignments(tmp_path):
 
     assert not any(item["ecosystem"] == "make" for item in report["commands"])
     assert report["status"] == "no_tests_detected"
-
