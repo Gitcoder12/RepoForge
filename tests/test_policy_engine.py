@@ -3,7 +3,7 @@ import subprocess
 from repoforge.policy import PolicyEngine
 
 
-def _git_repo(path, branch="feature/policy-test"):
+def _git_repo(path, branch="repoforge/repair/policy-test"):
     subprocess.run(["git", "init", "-b", branch], cwd=path, check=True, capture_output=True)
     subprocess.run(["git", "config", "user.email", "tests@example.invalid"], cwd=path, check=True)
     subprocess.run(["git", "config", "user.name", "RepoForge Tests"], cwd=path, check=True)
@@ -19,6 +19,13 @@ def test_dirty_worktree_is_denied_without_staging_user_changes(tmp_path):
     assert not result.allowed
     assert result.rule_id == "RF-02"
     assert (tmp_path / "user.txt").read_text(encoding="utf-8") == "keep me"
+
+
+def test_non_repair_branch_is_denied(tmp_path):
+    _git_repo(tmp_path, branch="feature/policy-test")
+    result = PolicyEngine(tmp_path).check_repository()
+    assert not result.allowed
+    assert result.rule_id == "RF-03"
 
 
 def test_protected_branch_is_denied(tmp_path):
