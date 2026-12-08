@@ -129,3 +129,14 @@ def test_focus_rejects_missing_paths_and_invalid_ranges(tmp_path: Path) -> None:
         assert "end_line" in str(exc)
     else:
         raise AssertionError("reversed line range must fail")
+
+
+def test_scanner_skips_obvious_secret_files(tmp_path: Path) -> None:
+    write(tmp_path / ".env", "API_KEY=do-not-return-this\\n")
+    write(tmp_path / "src/app.py", "print('safe')\\n")
+
+    report = scan_repository(tmp_path, ScanOptions(mode="spread"))
+
+    env_record = next(item for item in report["files"] if item["path"] == ".env")
+    assert env_record["status"] == "sensitive_skipped"
+    assert "API_KEY" not in str(env_record)
