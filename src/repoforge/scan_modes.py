@@ -15,6 +15,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+SENSITIVE_NAMES = {".env", ".env.local", ".env.production", "credentials", "secrets.json", "id_rsa", "id_ed25519"}
+SENSITIVE_SUFFIXES = {".pem", ".key", ".p12", ".pfx"}
 SKIP_DIRS = {
     ".git", ".hg", ".svn", ".venv", "venv", "env", "__pycache__",
     ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox", ".next",
@@ -147,6 +149,8 @@ def _select(paths: list[Path], root: Path, options: ScanOptions) -> tuple[list[P
 
 def _scan_one(path: Path, root: Path, options: ScanOptions) -> dict[str, Any]:
     relative = path.relative_to(root).as_posix()
+    if path.name.casefold() in SENSITIVE_NAMES or path.suffix.casefold() in SENSITIVE_SUFFIXES:
+        return {"path": relative, "status": "sensitive_skipped"}
     try:
         stat = path.stat()
         if stat.st_size > options.max_file_bytes:
