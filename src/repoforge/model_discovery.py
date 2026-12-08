@@ -138,8 +138,7 @@ def discover_models(*, timeout: float = 15.0, now: datetime | None = None) -> li
     # while preserving deterministic parser/merge order and bounded resource use.
     with ThreadPoolExecutor(max_workers=len(sources), thread_name_prefix="model-catalog") as pool:
         pending = [
-            (url, parser, pool.submit(fetch_json, url, timeout=timeout))
-            for url, parser in sources
+            (url, parser, pool.submit(fetch_json, url, timeout=timeout)) for url, parser in sources
         ]
         for url, parser, future in pending:
             try:
