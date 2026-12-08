@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import json
+from threading import Barrier
 
 import pytest
+
+import repoforge.model_discovery as discovery
 
 from repoforge.model_discovery import (
     load_catalog,
@@ -112,3 +115,18 @@ def test_existing_invalid_schema_fails_closed(tmp_path):
     path.write_text('{"schema_version": 99, "models": []}')
     with pytest.raises(ValueError, match="unsupported"):
         load_catalog(path)
+
+
+
+def test_independent_catalog_fetches_run_concurrently(monkeypatch):
+    barrier = Barrier(2)
+
+    def fake_fetch(url, *, timeout):
+        barrier.wait(timeout=2)
+        if url == discovery.OPENROUTER_MODELS_URL:
+            return {"data": [{"id": "open/model"}]}
+        return [{"modelId": "hf/model", "pipeline_tag": "text-generation"}]
+
+    monkeypatch.setattr(discovery, "fetch_json", fake_fetch)
+    rows = discovery.discover_models(timeout=3)
+    assert {row["provider"] for row in rows} == {"openrouter", "huggingface"}
