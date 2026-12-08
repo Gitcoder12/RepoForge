@@ -13,12 +13,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: repoforge-external-repo-campaign-\${{ github.ref }}
+  group: repoforge-external-repo-campaign-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   audit:
-    name: RF audit / \${{ matrix.slug }}
+    name: RF audit / ${{ matrix.slug }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -72,15 +72,15 @@ jobs:
       - name: Clone and audit target with RepoForge
         run: |
           python .github/scripts/rf_external_repo_campaign.py \
-            --repo "\${{ matrix.repo }}" \
-            --workdir "\${{ runner.temp }}/rf-targets" \
-            --output "reports/\${{ matrix.slug }}.json"
+            --repo "${{ matrix.repo }}" \
+            --workdir "${{ runner.temp }}/rf-targets" \
+            --output "reports/${{ matrix.slug }}.json"
       - name: Upload per-repository evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: rf-report-\${{ matrix.slug }}
-          path: reports/\${{ matrix.slug }}.json
+          name: rf-report-${{ matrix.slug }}
+          path: reports/${{ matrix.slug }}.json
           if-no-files-found: warn
           retention-days: 14
 
