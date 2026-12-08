@@ -333,3 +333,48 @@ def test_testforge_uses_windows_process_tree_termination(monkeypatch):
     assert captured["command"] == ["taskkill", "/PID", "321", "/T", "/F"]
     assert captured["timeout"] == 10
     assert process.killed is True
+
+def test_testforge_detects_linux_kselftest_target_without_running_make(tmp_path, monkeypatch):
+    (tmp_path / "Makefile").write_text(
+        "kselftest: headers\n\t@echo run kernel selftests\n",
+        encoding="utf-8",
+    )
+
+    def unexpected_popen(*args, **kwargs):
+        raise AssertionError("Makefiles must never be executed during discovery")
+
+    monkeypatch.setattr(subprocess, "Popen", unexpected_popen)
+    report = TestForge(tmp_path).plan()
+
+    make_commands = [item for item in report["commands"] if item["ecosystem"] == "make"]
+    assert len(make_commands) == 1
+    assert make_commands[0]["command"] == ["make", "kselftest"]
+    assert "static text inspection only" in make_commands[0]["reason"]
+
+
+def test_testforge_detects_lite_test_target_in_stress_ng_style_makefile(tmp_path):
+    (tmp_path / "Makefile").write_text(
+        ".PHONY: clean lite-test\nlite-test: all\n\t./debian/tests/lite-test\n",
+        encoding="utf-8",
+    )
+
+    report = TestForge(tmp_path).plan()
+
+    make_commands = [item for item in report["commands"] if item["ecosystem"] == "make"]
+    assert [item["command"] for item in make_commands] == [["make", "lite-test"]]
+
+
+def test_testforge_ignores_makefile_comments_phony_and_assignments(tmp_path):
+    (tmp_path / "Makefile").write_text(
+        "# kselftest: this is only a comment\n"
+        ".PHONY: test\n"
+        "test := not-a-target\n"
+        "all: build\n",
+        encoding="utf-8",
+    )
+
+    report = TestForge(tmp_path).plan()
+
+    assert not any(item["ecosystem"] == "make" for item in report["commands"])
+    assert report["status"] == "no_tests_detected"
+
