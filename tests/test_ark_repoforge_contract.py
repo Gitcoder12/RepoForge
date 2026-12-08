@@ -1,5 +1,5 @@
-import json
 from pathlib import Path
+import json
 
 
 CONTRACT_DIR = Path(__file__).parents[1] / "integrations" / "ark-x-repoforge"
