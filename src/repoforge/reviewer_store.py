@@ -84,9 +84,7 @@ class ReviewerRequestStore:
                     ("schema_version", str(self.SCHEMA_VERSION)),
                 )
             elif int(row["value"]) > self.SCHEMA_VERSION:
-                raise RuntimeError(
-                    "Reviewer database schema is newer than this RepoForge version"
-                )
+                raise RuntimeError("Reviewer database schema is newer than this RepoForge version")
 
     @staticmethod
     def _serialize(request: ReviewerRequest) -> str:
@@ -203,7 +201,4 @@ class ReviewerRequestStore:
         parameters.append(limit)
         with closing(self._connect()) as connection:
             rows = connection.execute(query, parameters).fetchall()
-        return [
-            (self._deserialize(row["payload"]), int(row["version"]))
-            for row in rows
-        ]
+        return [(self._deserialize(row["payload"]), int(row["version"])) for row in rows]
