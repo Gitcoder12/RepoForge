@@ -50,7 +50,7 @@ def create_repair_branch(repo_path: str | Path, task: str, *, base_ref: str | No
 
     status = _git(repo, "status", "--porcelain", "--untracked-files=all")
     if status:
-        raise RuntimeError("working tree is dirty; refusing to change branches or disturb user files")
+        raise RuntimeError(\n            "working tree is dirty; refusing to change branches or disturb user files"\n        )
 
     current = _git(repo, "branch", "--show-current")
     if not current:
