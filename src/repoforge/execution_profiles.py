@@ -67,7 +67,7 @@ PROFILES = {
         15,
         1,
         ("inspect", "plan", "patch", "validate", "iterate"),
-        "validate",
+        "iterate",
     ),
     "deep": ExecutionProfile(
         "deep",
@@ -133,7 +133,7 @@ class ExecutionProfilePlanner:
             if profile == "adaptive"
             else profile
         )
-        if resolved_profile == "turbo" and (complexity > 2 or is_final):
+        if profile == "turbo" and (complexity > 2 or is_final):
             raise ValueError(
                 "turbo is restricted to non-final tasks with complexity 1 or 2; use adaptive"
             )
