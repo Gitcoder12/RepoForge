@@ -15,7 +15,10 @@ from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-SENSITIVE_NAMES = {".env", ".env.local", ".env.production", "credentials", "secrets.json", "id_rsa", "id_ed25519"}
+SENSITIVE_NAMES = {
+    ".env", ".env.local", ".env.production", "credentials", "secrets.json",
+    "id_rsa", "id_ed25519",
+}
 SENSITIVE_SUFFIXES = {".pem", ".key", ".p12", ".pfx"}
 SKIP_DIRS = {
     ".git", ".hg", ".svn", ".venv", "venv", "env", "__pycache__",
@@ -241,9 +244,13 @@ def scan_repository(repo_path: str | Path, options: ScanOptions | None = None) -
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Read-only multi-mode repository scanner")
     parser.add_argument("repo", type=Path)
-    parser.add_argument("--mode", choices=("spread", "scatter", "focus", "laser", "burst"), default="spread")
+    parser.add_argument(
+        "--mode", choices=("spread", "scatter", "focus", "laser", "burst"), default="spread"
+    )
     parser.add_argument("--coverage", choices=("full", "partial"), default="full")
-    parser.add_argument("--path", action="append", default=[], help="Path, directory, or glob; repeatable")
+    parser.add_argument(
+        "--path", action="append", default=[], help="Path, directory, or glob; repeatable"
+    )
     parser.add_argument("--query", help="Case-insensitive text filter (laser mode)")
     parser.add_argument("--start-line", type=int)
     parser.add_argument("--end-line", type=int)
