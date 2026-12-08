@@ -7,17 +7,9 @@ import pytest
 
 import repoforge.model_discovery as discovery
 
-from repoforge.model_discovery import (
-    load_catalog,
-    merge_catalog,
-    parse_huggingface_catalog,
-    parse_openrouter_catalog,
-    save_catalog,
-)
-
 
 def test_openrouter_parser_deduplicates_and_marks_candidates_inactive():
-    rows = parse_openrouter_catalog(
+    rows = discovery.parse_openrouter_catalog(
         {
             "data": [
                 {
@@ -41,7 +33,7 @@ def test_openrouter_parser_deduplicates_and_marks_candidates_inactive():
 
 
 def test_huggingface_parser_only_keeps_text_generation_and_is_catalog_only():
-    rows = parse_huggingface_catalog(
+    rows = discovery.parse_huggingface_catalog(
         [
             {
                 "modelId": "org/text-model",
@@ -61,9 +53,9 @@ def test_huggingface_parser_only_keeps_text_generation_and_is_catalog_only():
 
 def test_parser_rejects_invalid_catalog_shapes():
     with pytest.raises(ValueError):
-        parse_openrouter_catalog([], discovered_at="now")
+        discovery.parse_openrouter_catalog([], discovered_at="now")
     with pytest.raises(ValueError):
-        parse_huggingface_catalog({}, discovered_at="now")
+        discovery.parse_huggingface_catalog({}, discovered_at="now")
 
 
 def test_merge_is_idempotent_and_preserves_operator_decisions():
@@ -91,21 +83,21 @@ def test_merge_is_idempotent_and_preserves_operator_decisions():
             "enabled": False,
         },
     ]
-    merged = merge_catalog(existing, incoming)
+    merged = discovery.merge_catalog(existing, incoming)
     assert len(merged) == 2
     old = next(row for row in merged if row["model_id"] == "vendor/model")
     assert old["status"] == "blocked"
     assert old["enabled"] is False
     assert old["operator_note"] == "reviewed"
     assert old["name"] == "Updated"
-    assert merge_catalog(merged, incoming) == merged
+    assert discovery.merge_catalog(merged, incoming) == merged
 
 
 def test_catalog_persistence_is_versioned_and_atomic(tmp_path):
     path = tmp_path / "models.json"
     rows = [{"provider": "openrouter", "model_id": "x"}]
-    save_catalog(path, rows)
-    assert load_catalog(path) == rows
+    discovery.save_catalog(path, rows)
+    assert discovery.load_catalog(path) == rows
     assert json.loads(path.read_text())["schema_version"] == 1
     assert not path.with_name(path.name + ".tmp").exists()
 
@@ -114,7 +106,7 @@ def test_existing_invalid_schema_fails_closed(tmp_path):
     path = tmp_path / "models.json"
     path.write_text('{"schema_version": 99, "models": []}')
     with pytest.raises(ValueError, match="unsupported"):
-        load_catalog(path)
+        discovery.load_catalog(path)
 
 
 
@@ -128,5 +120,5 @@ def test_independent_catalog_fetches_run_concurrently(monkeypatch):
         return [{"modelId": "hf/model", "pipeline_tag": "text-generation"}]
 
     monkeypatch.setattr(discovery, "fetch_json", fake_fetch)
-    rows = discovery.discover_models(timeout=3)
+    rows = discovery.discovery.discover_models(timeout=3)
     assert {row["provider"] for row in rows} == {"openrouter", "huggingface"}
