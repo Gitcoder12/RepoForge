@@ -42,6 +42,9 @@ jobs:
           repoforge version
           repoforge --help
 
+      - name: Compile campaign runner
+        run: python -m py_compile scripts/external_repo_campaign.py
+
       - name: Run the 15-repository read-only campaign
         run: |
           python scripts/external_repo_campaign.py --output-dir "$RUNNER_TEMP/repoforge-external-campaign" --clone-timeout 600
