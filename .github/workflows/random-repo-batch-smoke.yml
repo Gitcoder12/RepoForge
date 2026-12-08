@@ -74,19 +74,24 @@ jobs:
 
       - name: Static validation
         run: |
-          if repoforge validate "$TARGET_DIR" > "$RUNNER_TEMP/validation.json"; then
+          if repoforge validate "$TARGET_DIR" > "$RUNNER_TEMP/validation.txt" 2>&1; then
             VALIDATION_PASSED=true
           else
             VALIDATION_PASSED=false
           fi
-          python - "$RUNNER_TEMP/validation.json" <<'PY'
-          import json, sys
-          data = json.load(open(sys.argv[1], encoding="utf-8"))
-          print(f"validation.status={'PASS' if data.get('passed') else 'REVIEW_REQUIRED'}")
-          print(f"validation.reason={data.get('reason', 'none')}")
-          print(f"validation.files_checked={len(data.get('results', []))}")
-          findings = sum(len(item.get('threats', [])) for item in data.get('results', []))
-          print(f"validation.findings={findings}")
+          python - "$RUNNER_TEMP/validation.txt" "$VALIDATION_PASSED" <<'PY'
+          import sys
+          from pathlib import Path
+          lines = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace").splitlines()
+          passed = sys.argv[2] == "true"
+          findings = [line for line in lines if "REVIEW:" in line or "CRITICAL:" in line]
+          print(f"validation.status={'PASS' if passed else 'REVIEW_REQUIRED'}")
+          print(f"validation.files_with_findings={sum('Review-required operations in ' in line for line in lines)}")
+          print(f"validation.findings={len(findings)}")
+          for line in lines:
+              if line.startswith("Validation failed:"):
+                  print(f"validation.reason={line.split(':', 1)[1].strip()}")
+                  break
           PY
           echo "VALIDATION_PASSED=$VALIDATION_PASSED" >> "$GITHUB_ENV"
 
