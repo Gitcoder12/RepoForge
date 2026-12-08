@@ -70,11 +70,15 @@ def analyze_dependency_graph(
                 canonical = min(rotations)
                 if canonical not in reported_cycles:
                     reported_cycles.add(canonical)
-                    findings.append(StructureFinding(
-                        "dependency_cycle", GEBLens.ESCHER, cycle,
-                        "Dependency cycle found; inspect whether it is intentional "
-                        "and safely bounded.",
-                    ))
+                    findings.append(
+                        StructureFinding(
+                            "dependency_cycle",
+                            GEBLens.ESCHER,
+                            cycle,
+                            "Dependency cycle found; inspect whether it is intentional "
+                            "and safely bounded.",
+                        )
+                    )
         stack.pop()
         state[node] = 2
 
@@ -88,15 +92,23 @@ def analyze_dependency_graph(
             incoming[child] += 1
     for node, count in sorted(incoming.items()):
         if count >= 5:
-            findings.append(StructureFinding(
-                "high_fan_in", GEBLens.BACH, (node,),
-                f"Node has {count} incoming dependencies; review coupling and change impact.",
-            ))
+            findings.append(
+                StructureFinding(
+                    "high_fan_in",
+                    GEBLens.BACH,
+                    (node,),
+                    f"Node has {count} incoming dependencies; review coupling and change impact.",
+                )
+            )
 
     if not graph:
-        findings.append(StructureFinding(
-            "empty_graph", GEBLens.GODEL, (),
-            "No dependency graph was supplied; no structural conclusion can be drawn.",
-        ))
+        findings.append(
+            StructureFinding(
+                "empty_graph",
+                GEBLens.GODEL,
+                (),
+                "No dependency graph was supplied; no structural conclusion can be drawn.",
+            )
+        )
 
     return StructureReport(len(normalized), edge_count, tuple(findings))
