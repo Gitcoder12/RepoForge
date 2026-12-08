@@ -63,9 +63,23 @@ def parse_github_repository(item: Any, *, discovered_at: str) -> dict[str, Any] 
         "archived": item.get("archived") if isinstance(item.get("archived"), bool) else None,
         "fork": item.get("fork") if isinstance(item.get("fork"), bool) else None,
         "language": _text(item.get("language"), 80) or None,
-        "topics": sorted({_text(topic, 80) for topic in topics if isinstance(topic, str) and _text(topic, 80)}),
-        "stars": item.get("stargazers_count") if isinstance(item.get("stargazers_count"), int) else None,
-        "open_issues": item.get("open_issues_count") if isinstance(item.get("open_issues_count"), int) else None,
+        "topics": sorted(
+            {
+                _text(topic, 80)
+                for topic in topics
+                if isinstance(topic, str) and _text(topic, 80)
+            }
+        ),
+        "stars": (
+            item.get("stargazers_count")
+            if isinstance(item.get("stargazers_count"), int)
+            else None
+        ),
+        "open_issues": (
+            item.get("open_issues_count")
+            if isinstance(item.get("open_issues_count"), int)
+            else None
+        ),
         "updated_at": _text(item.get("updated_at"), 80) or None,
         "source": "github-search-api",
         "discovered_at": discovered_at,
@@ -93,7 +107,9 @@ def discover_github_repositories(
         raise ValueError("query must be a non-empty GitHub search expression")
     if timeout <= 0 or not 1 <= max_pages <= 10 or not 1 <= per_page <= 100:
         raise ValueError("timeout, max_pages, or per_page is outside the supported bounds")
-    timestamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
+    timestamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(
+        timespec="seconds"
+    )
     credential = token if token is not None else os.getenv("GITHUB_TOKEN")
     if credential is not None and not isinstance(credential, str):
         raise ValueError("token must be a string or None")
@@ -157,7 +173,11 @@ def merge_repository_inventory(
         if not key or "/" not in key:
             continue
         previous = merged.get(key, {})
-        preserved = {field: previous[field] for field in ("status", "enabled", "operator_note", "tags") if field in previous}
+        preserved = {
+            field: previous[field]
+            for field in ("status", "enabled", "operator_note", "tags")
+            if field in previous
+        }
         merged[key] = {**previous, **row, **preserved}
     return [merged[key] for key in sorted(merged)]
 
