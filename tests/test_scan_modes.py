@@ -31,9 +31,7 @@ def test_scatter_is_reproducible_and_partial(tmp_path: Path) -> None:
     first = scan_repository(tmp_path, options)
     second = scan_repository(tmp_path, options)
 
-    assert [item["path"] for item in first["files"]] == [
-        item["path"] for item in second["files"]
-    ]
+    assert [item["path"] for item in first["files"]] == [item["path"] for item in second["files"]]
     assert first["summary"]["scanned_files"] == 3
     assert first["summary"]["truncated"] is True
     assert first["repository_complete"] is False
@@ -104,9 +102,7 @@ def test_binary_and_oversized_files_are_reported_not_silently_counted(tmp_path: 
     )
 
     assert report["complete"] is False
-    assert {item["status"] for item in report["files"]} == {
-        "binary", "skipped_too_large"
-    }
+    assert {item["status"] for item in report["files"]} == {"binary", "skipped_too_large"}
     assert report["summary"]["skipped_files"] == 2
 
 
