@@ -798,9 +798,7 @@ def repos_command(
 
     report = {
         "query": discovered["query"],
-        "discovered_count": discovered.get(
-            "returned_count", len(discovered["repositories"])
-        ),
+        "discovered_count": discovered.get("returned_count", len(discovered["repositories"])),
         "inventory_total": len(merged),
         "pages_fetched": discovered["pages_fetched"],
         "total_count_reported": discovered["total_count_reported"],
