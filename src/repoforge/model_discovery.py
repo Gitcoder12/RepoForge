@@ -14,10 +14,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.error import URLError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models"
 HUGGINGFACE_MODELS_URL = "https://huggingface.co/api/models?sort=createdAt&direction=-1&limit=100"
+PROVIDER_DOCS = {
+    "openrouter": "https://openrouter.ai/docs",
+    "huggingface": "https://huggingface.co/docs",
+}
 SCHEMA_VERSION = 1
 TEXT_PIPELINES = {"text-generation", "conversational", "text2text-generation"}
 
@@ -26,6 +31,23 @@ def _clean_text(value: Any, *, limit: int = 240) -> str:
     if not isinstance(value, str):
         return ""
     return value.strip()[:limit]
+
+
+def _model_page_url(provider: str, model_id: str) -> str | None:
+    """Build a provider-specific public model-card URL from a validated model ID."""
+    provider_value = provider.casefold()
+    parts = model_id.split("/")
+    if (
+        provider_value not in {"openrouter", "huggingface"}
+        or not model_id
+        or model_id.startswith("/")
+        or "\\" in model_id
+        or any(part in {"", ".", ".."} for part in parts)
+        or any(char.isspace() for char in model_id)
+    ):
+        return None
+    base = "https://openrouter.ai" if provider_value == "openrouter" else "https://huggingface.co"
+    return f"{base}/{quote(model_id, safe='/')}"
 
 
 def parse_openrouter_catalog(payload: Any, *, discovered_at: str) -> list[dict[str, Any]]:
@@ -37,7 +59,8 @@ def parse_openrouter_catalog(payload: Any, *, discovered_at: str) -> list[dict[s
         if not isinstance(item, dict):
             continue
         model_id = _clean_text(item.get("id"), limit=300)
-        if not model_id or any(char.isspace() for char in model_id):
+        model_url = _model_page_url("openrouter", model_id)
+        if not model_url:
             continue
         architecture = item.get("architecture")
         architecture = architecture if isinstance(architecture, dict) else {}
@@ -50,6 +73,8 @@ def parse_openrouter_catalog(payload: Any, *, discovered_at: str) -> list[dict[s
             "name": _clean_text(item.get("name"), limit=300) or model_id,
             "source": "openrouter",
             "source_url": OPENROUTER_MODELS_URL,
+            "model_url": model_url,
+            "provider_docs_url": PROVIDER_DOCS["openrouter"],
             "discovered_at": discovered_at,
             "source_created_at": item.get("created"),
             "context_length": item.get("context_length")
@@ -82,7 +107,8 @@ def parse_huggingface_catalog(payload: Any, *, discovered_at: str) -> list[dict[
         if pipeline not in TEXT_PIPELINES:
             continue
         model_id = _clean_text(item.get("modelId") or item.get("id"), limit=300)
-        if not model_id or any(char.isspace() for char in model_id):
+        model_url = _model_page_url("huggingface", model_id)
+        if not model_url:
             continue
         models[model_id.casefold()] = {
             "provider": "huggingface",
@@ -90,6 +116,8 @@ def parse_huggingface_catalog(payload: Any, *, discovered_at: str) -> list[dict[
             "name": model_id,
             "source": "huggingface",
             "source_url": "https://huggingface.co/api/models",
+            "model_url": model_url,
+            "provider_docs_url": PROVIDER_DOCS["huggingface"],
             "discovered_at": discovered_at,
             "source_created_at": _clean_text(item.get("createdAt"), limit=80) or None,
             "pipeline": pipeline,
