@@ -296,9 +296,15 @@ def _approved_paths(paths: list[str]) -> list[str]:
         if not isinstance(value, str) or not value.strip():
             raise CampaignError("approval paths must be non-empty strings")
         path = Path(value)
-        if path.is_absolute() or ".." in path.parts or ".git" in path.parts:
+        normalized_text = value.strip().replace("\\\\", "/")
+        parts = [part for part in normalized_text.split("/") if part]
+        if (
+            normalized_text.startswith("/")
+            or re.match(r"^[A-Za-z]:", normalized_text)
+            or any(part in {".", ".."} or part.casefold() == ".git" for part in parts)
+        ):
             raise CampaignError(f"unsafe approval path: {value}")
-        normalized = path.as_posix()
+        normalized = "/".join(parts)
         if normalized not in cleaned:
             cleaned.append(normalized)
     return cleaned
@@ -324,6 +330,19 @@ def open_repair_pull_request(
     if branch_result.stdout.strip() != workspace.branch:
         raise CampaignError("checked-out branch does not match this issue workspace")
 
+    status = run_command(
+        ["git", "status", "--porcelain", "--untracked-files=all"], cwd=root
+    )
+    changed_paths = {
+        entry[3:].split(" -> ")[-1]
+        for entry in status.stdout.splitlines()
+        if len(entry) >= 4
+    }
+    unexpected = sorted(changed_paths - set(paths))
+    if unexpected:
+        raise CampaignError(
+            "workspace contains changes outside approved paths: " + ", ".join(unexpected[:20])
+        )
     run_command(["git", "add", "--", *paths], cwd=root)
     staged = run_command(["git", "diff", "--cached", "--quiet"], cwd=root, check=False)
     if staged.returncode == 0:
