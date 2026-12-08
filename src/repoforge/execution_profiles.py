@@ -1,7 +1,5 @@
 """Bounded execution speed, evolution depth, and stop-point planning."""
 
-from __future__ import annotations
-
 import dataclasses
 
 
@@ -199,10 +197,16 @@ class ExecutionProfilePlanner:
                 "overwrite_delete_permission": False,
             },
             "notes": [
-                "Adaptive selects the shortest profile permitted by declared task complexity and final-review status.",
+                (
+                    "Adaptive selects the shortest profile permitted by declared task "
+                    "complexity and final-review status."
+                ),
                 "Turbo is limited to non-final tasks with complexity 1 or 2.",
                 "Speed mode controls workflow budget, not model quality or correctness.",
-                "The profile does not override repository policy, sandbox requirements, or approval gates.",
+                (
+                    "The profile does not override repository policy, sandbox requirements, "
+                    "or approval gates."
+                ),
                 "User budgets may reduce, never expand, profile limits.",
             ],
         }
