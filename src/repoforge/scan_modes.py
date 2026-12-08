@@ -20,6 +20,8 @@ SENSITIVE_NAMES = {
     ".env",
     ".env.local",
     ".env.production",
+    ".env.development",
+    ".env.staging",
     "credentials",
     "secrets.json",
     "id_rsa",
@@ -48,6 +50,9 @@ SKIP_DIRS = {
     ".idea",
     ".vscode",
     ".repoforge",
+    ".ssh",
+    ".aws",
+    ".gnupg",
 }
 
 
@@ -174,7 +179,13 @@ def _select(paths: list[Path], root: Path, options: ScanOptions) -> tuple[list[P
 
 def _scan_one(path: Path, root: Path, options: ScanOptions) -> dict[str, Any]:
     relative = path.relative_to(root).as_posix()
-    if path.name.casefold() in SENSITIVE_NAMES or path.suffix.casefold() in SENSITIVE_SUFFIXES:
+    filename = path.name.casefold()
+    if (
+        filename in SENSITIVE_NAMES
+        or filename.startswith(".env")
+        or any(token in filename for token in ("secret", "credential", "private_key"))
+        or path.suffix.casefold() in SENSITIVE_SUFFIXES
+    ):
         return {"path": relative, "status": "sensitive_skipped"}
     try:
         stat = path.stat()
@@ -236,6 +247,9 @@ def scan_repository(repo_path: str | Path, options: ScanOptions | None = None) -
 
     discovered, walk_errors = _discover(root)
     selected, truncated = _select(discovered, root, selected_options)
+    no_matches = bool(selected_options.paths) and not any(
+        _matches(path, root, selected_options.paths) for path in discovered
+    )
     if selected_options.mode == "burst":
         with ThreadPoolExecutor(max_workers=selected_options.workers) as pool:
             records = list(
@@ -246,7 +260,7 @@ def scan_repository(repo_path: str | Path, options: ScanOptions | None = None) -
 
     scanned = sum(item["status"] == "scanned" for item in records)
     skipped = len(records) - scanned
-    complete = not truncated and not walk_errors and skipped == 0
+    complete = not truncated and not walk_errors and skipped == 0 and not no_matches
     repository_complete = complete and len(selected) == len(discovered)
     return {
         "schema_version": 1,
@@ -256,6 +270,7 @@ def scan_repository(repo_path: str | Path, options: ScanOptions | None = None) -
         "coverage": selected_options.coverage,
         "complete": complete,
         "repository_complete": repository_complete,
+        "no_matches": no_matches,
         "summary": {
             "discovered_files": len(discovered),
             "selected_files": len(selected),
@@ -263,6 +278,7 @@ def scan_repository(repo_path: str | Path, options: ScanOptions | None = None) -
             "skipped_files": skipped,
             "truncated": truncated,
             "walk_errors": len(walk_errors),
+            "no_matches": no_matches,
         },
         "walk_errors": walk_errors,
         "options": asdict(selected_options),
@@ -309,9 +325,19 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(str(exc))
     rendered = json.dumps(report, indent=2, ensure_ascii=False)
     if args.output:
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(rendered + "\n", encoding="utf-8")
-        print(f"Report written: {args.output}")
+        destination = args.output.expanduser()
+        if destination.is_symlink():
+            parser.error("report output must not be a symlink")
+        destination = destination.resolve(strict=False)
+        try:
+            destination.relative_to(Path(args.repo).expanduser().resolve())
+        except ValueError:
+            pass
+        else:
+            parser.error("report output must be outside the scanned repository")
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(rendered + "\n", encoding="utf-8")
+        print(f"Report written: {destination}")
     print(
         json.dumps(
             {
