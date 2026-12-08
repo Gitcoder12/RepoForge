@@ -59,6 +59,12 @@ Disagreement is preserved; RepoForge must not silently collapse conflicting feed
 ## Current implementation scope
 
 `repoforge.reviewer_intake` provides validated request and response data structures,
-status transitions, evidence references, and serialization. Persistent storage,
-GitHub issue/PR UI integration, notifications, identity/permission verification,
-and end-to-end workflow orchestration remain follow-up work.
+status transitions, evidence references, and serialization.
+`repoforge.reviewer_store` adds local SQLite persistence, schema-version metadata,
+duplicate protection, status filtering, and optimistic concurrency. This is local
+persistence only: GitHub issue/PR sync, notifications, identity/permission verification,
+and end-to-end workflow orchestration remain unimplemented.
+
+The shared ARK × RepoForge protocol files are maintained in
+[`integrations/ark-x-repoforge/`](../integrations/ark-x-repoforge/). Reviewer feedback
+remains advisory evidence and never authorizes code writes or merges.
