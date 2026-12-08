@@ -42,9 +42,7 @@ def test_reviewer_can_request_clarification():
     request = _request()
     request.request_clarification("reviewer-1", ("Which config versions are supported?",))
     assert request.status is ReviewStatus.CLARIFICATION_NEEDED
-    assert request.responses[0].requested_changes == (
-        "Which config versions are supported?",
-    )
+    assert request.responses[0].requested_changes == ("Which config versions are supported?",)
 
 
 def test_reviewer_feedback_preserves_change_requests_and_evidence():
