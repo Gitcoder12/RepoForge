@@ -41,10 +41,7 @@ def analyze_dependency_graph(
     graph: Mapping[str, Iterable[str]],
 ) -> StructureReport:
     """Analyze a directed dependency graph without executing repository code."""
-    normalized = {
-        str(node): tuple(dict.fromkeys(map(str, edges)))
-        for node, edges in graph.items()
-    }
+    normalized = {str(node): tuple(dict.fromkeys(map(str, edges))) for node, edges in graph.items()}
     all_nodes = set(normalized)
     for edges in normalized.values():
         all_nodes.update(edges)
