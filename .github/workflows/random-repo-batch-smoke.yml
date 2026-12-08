@@ -58,8 +58,22 @@ jobs:
         run: |
           if [[ -f "${TARGET_DIR}/uv.lock" ]]; then
             python -m pip install uv
-            uv sync --project "${TARGET_DIR}" --group tests
-            echo "target.dependency_strategy=uv_sync_tests"
+            TEST_GROUP=$(python - "${TARGET_DIR}" <<'PY'
+          import sys, tomllib
+          from pathlib import Path
+          project = tomllib.loads((Path(sys.argv[1]) / "pyproject.toml").read_text(encoding="utf-8"))
+          groups = project.get("dependency-groups", {})
+          selected = next((name for name in ("tests", "testing", "test") if name in groups), "")
+          print(selected)
+          PY
+            )
+            if [[ -n "$TEST_GROUP" ]]; then
+              uv sync --project "${TARGET_DIR}" --group "$TEST_GROUP"
+              echo "target.dependency_strategy=uv_group_$TEST_GROUP"
+            else
+              uv sync --project "${TARGET_DIR}"
+              echo "target.dependency_strategy=uv_default_groups"
+            fi
           else
             python -m pip install -e "${TARGET_DIR}"
             echo "target.dependency_strategy=base_project"
