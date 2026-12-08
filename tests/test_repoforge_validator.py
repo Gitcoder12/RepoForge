@@ -24,8 +24,7 @@ def test_network_detection_ignores_requests_types_and_session_factory() -> None:
 
 def test_network_detection_flags_actual_requests_methods() -> None:
     threats = threats_for(
-        "requests.get(url)\n"
-        "requests.post(url)\n"
+        "requests.get(url)\nrequests.post(url)\n"
         "requests.Session().request('GET', url)\n"
     )
 
