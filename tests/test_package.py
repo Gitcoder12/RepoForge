@@ -267,14 +267,11 @@ def test_validate_cli_only_reports_failed_files_and_shows_threats(tmp_path) -> N
     assert "escape.py: path escapes repository root" in result.output
 
 
-
 def test_large_static_validation_runs_concurrently_and_keeps_all_results(tmp_path):
     from repoforge.validator import Validator
 
     for index in range(12):
-        (tmp_path / f"module_{index:02}.py").write_text(
-            f"VALUE = {index}\n", encoding="utf-8"
-        )
+        (tmp_path / f"module_{index:02}.py").write_text(f"VALUE = {index}\n", encoding="utf-8")
 
     validator = Validator(str(tmp_path))
     barrier = Barrier(2)
