@@ -333,7 +333,5 @@ def test_scan_cli_file_limit_rejects_values_above_safety_bound(tmp_path) -> None
     result = CliRunner().invoke(app, ["blacksmith", str(tmp_path), "--max-files", "500001"])
 
     assert result.exit_code != 0
-    assert (
-        "--max-files" in result.output or "500000" in result.output
-    )
+    assert "--max-files" in result.output or "500000" in result.output
 
