@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -96,6 +97,11 @@ def _github_request(url: str, *, timeout: float = 20.0) -> Any:
         "X-GitHub-Api-Version": "2022-11-28",
     }
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if not token and shutil.which("gh"):
+        try:
+            token = run_command(["gh", "auth", "token"], timeout=10).stdout.strip()
+        except CampaignError:
+            token = None
     if token:
         headers["Authorization"] = f"Bearer {token}"
     request = Request(url, headers=headers)
