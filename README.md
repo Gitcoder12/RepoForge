@@ -697,3 +697,47 @@ Publish reproducible before/after metrics, exact tools and versions, test outcom
 ## Demos
 
 Run the isolated approved-write example from a disposable Git repository: [docs/DEMOS.md](docs/DEMOS.md). The current example demonstrates the local ActionRunner boundary, not the planned autonomous cross-repository hook/chain workflow.
+
+## Repository Intelligence
+
+RepoForge includes an opt-in repository catalogue and bounded inspection workflow. It is designed to study repositories at different scales without assuming that one architecture fits every project.
+
+### Import the Version Archive catalogue
+
+Clone [Version-Archive](https://github.com/Gitcoder12/Version-Archive), then import its `data/software.json` catalogue:
+
+```powershell
+git clone https://github.com/Gitcoder12/Version-Archive.git ..\\Version-Archive
+repoforge repository import-archive ..\\Version-Archive
+repoforge repository list
+```
+
+The catalogue is stored outside target repositories at `~/.repoforge/repository_catalog.json` by default. Use `--catalog <path>` to select another location.
+
+### Add, clone, inspect, and plan
+
+```powershell
+# Add one public GitHub repository
+repoforge repository add pallets/flask --category Frameworks
+
+# Clone into a dedicated workspace (destination must not already exist)
+repoforge repository clone pallets/flask ..\\repo-lab
+
+# Inspect a local checkout without executing its code
+repoforge repository inspect ..\\repo-lab\\pallets-flask
+
+# Generate a review-only improvement backlog
+repoforge repository plan ..\\repo-lab\\pallets-flask --output ..\\flask-improvement-plan.json
+```
+
+Inspection is a bounded filesystem inventory. It detects common project signals such as documentation, tests, CI configuration, licensing, and source-language distribution. These are heuristics, not correctness, security, performance, or maintainability certifications.
+
+**Safety boundary:** cloning and static inspection do not intentionally execute repository build scripts, tests, package installers, or application code. Do not run untrusted repository commands without a separately configured OS/container sandbox. The initial improvement plan is review-only; it does not patch upstream projects or claim to find every issue.
+
+### Relationship with Version-Archive
+
+- **Version-Archive** tracks software identities, upstream release history, version tags, dates, and release-note links.
+- **RepoForge Repository Intelligence** tracks the local research catalogue, clone locations, static audit reports, and proposed engineering experiments.
+- Git remains the source of truth for source history. The archive complements Git; it does not replace commits, tags, branches, or releases.
+
+The next evolution stage is evidence-backed baseline testing and isolated patch experiments, with before/after results and explicit approval before any mutation.
