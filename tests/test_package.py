@@ -334,4 +334,3 @@ def test_scan_cli_file_limit_rejects_values_above_safety_bound(tmp_path) -> None
 
     assert result.exit_code != 0
     assert "--max-files" in result.output or "500000" in result.output
-
