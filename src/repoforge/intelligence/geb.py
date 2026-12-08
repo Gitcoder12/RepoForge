@@ -8,10 +8,10 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import Enum
 
 
-class GEBLens(StrEnum):
+class GEBLens(str, Enum):
     GODEL = "formal_limits"
     ESCHER = "recursion_and_cycles"
     BACH = "repeated_structure_and_emergence"
