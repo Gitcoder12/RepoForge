@@ -38,8 +38,6 @@ class ReviewerRequestStore:
         self.database_path = (
             raw_path if raw_path == ":memory:" else str(Path(raw_path).expanduser())
         )
-            raw_path if raw_path == ":memory:" else str(Path(raw_path).expanduser())
-        )
         if self.database_path != ":memory:":
             Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
