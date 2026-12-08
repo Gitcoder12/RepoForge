@@ -5,6 +5,7 @@ from pathlib import Path
 CONTRACT_DIR = Path(__file__).parents[1] / "integrations" / "ark-x-repoforge"
 
 
+
 def test_repair_manifest_schema_is_valid_json_and_versioned():
     schema = json.loads((CONTRACT_DIR / "repair-manifest.schema.json").read_text(encoding="utf-8"))
     assert schema["$schema"].endswith("2020-12/schema")
