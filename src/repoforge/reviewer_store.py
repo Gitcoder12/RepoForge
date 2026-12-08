@@ -13,9 +13,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from repoforge.reviewer_intake import (
-    ReviewStatus,
     ReviewerRequest,
     ReviewerResponse,
+    ReviewStatus,
     RiskLevel,
 )
 
@@ -35,7 +35,7 @@ class ReviewerRequestStore:
 
     def __init__(self, database_path: str | Path) -> None:
         raw_path = str(database_path)
-        self.database_path = raw_path if raw_path == ":memory:" else str(Path(raw_path).expanduser())
+        self.database_path = (\n            raw_path if raw_path == ":memory:" else str(Path(raw_path).expanduser())\n        )
         if self.database_path != ":memory:":
             Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
