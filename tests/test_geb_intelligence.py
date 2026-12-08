@@ -17,19 +17,26 @@ def test_dependency_cycle_is_detected():
 
 
 def test_acyclic_shared_dependency_is_not_a_cycle():
-    report = analyze_dependency_graph({
-        "root": ["left", "right"],
-        "left": ["base"],
-        "right": ["base"],
-        "base": [],
-    })
+    report = analyze_dependency_graph(
+        {
+            "root": ["left", "right"],
+            "left": ["base"],
+            "right": ["base"],
+            "base": [],
+        }
+    )
     assert not report.has_cycles
 
 
 def test_high_fan_in_is_a_review_signal():
-    report = analyze_dependency_graph({
-        "a": ["core"], "b": ["core"], "c": ["core"],
-        "d": ["core"], "e": ["core"],
-    })
+    report = analyze_dependency_graph(
+        {
+            "a": ["core"],
+            "b": ["core"],
+            "c": ["core"],
+            "d": ["core"],
+            "e": ["core"],
+        }
+    )
     finding = next(item for item in report.findings if item.code == "high_fan_in")
     assert finding.nodes == ("core",)
