@@ -50,7 +50,9 @@ def test_dynamic_execution_remains_critical() -> None:
     assert all(item.startswith("CRITICAL:") for item in threats)
 
 
-def test_static_validation_does_not_execute_target_tests(tmp_path: Path, monkeypatch) -> None:
+def test_static_validation_does_not_execute_target_tests(
+    tmp_path: Path, monkeypatch
+) -> None:
     (tmp_path / "test_payload.py").write_text(
         "from pathlib import Path\n"
         "Path('executed.txt').write_text('ran')\n"
