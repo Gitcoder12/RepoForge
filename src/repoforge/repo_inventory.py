@@ -43,6 +43,9 @@ def parse_github_repository(item: Any, *, discovered_at: str) -> dict[str, Any] 
     if not owner_name or not name:
         return None
     key = canonical_repository_key(owner_name, name)
+    topics = item.get("topics", [])
+    if not isinstance(topics, list):
+        topics = []
     return {
         "key": key,
         "provider": "github",
