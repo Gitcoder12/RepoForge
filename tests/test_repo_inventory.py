@@ -2,12 +2,13 @@ import json
 
 import pytest
 
+from repoforge import repo_inventory
 from repoforge.repo_inventory import (
     canonical_repository_key,
     discover_github_repositories,
+    load_repository_inventory,
     merge_repository_inventory,
     parse_github_repository,
-    load_repository_inventory,
     save_repository_inventory,
 )
 
@@ -71,9 +72,6 @@ def test_parse_repository_ignores_malformed_topics():
 
 
 def test_discovery_paginates_and_reports_complete_result(monkeypatch):
-    import json as json_module
-    from repoforge import repo_inventory
-
     payloads = [
         {
             "total_count": 2,
@@ -105,7 +103,7 @@ def test_discovery_paginates_and_reports_complete_result(monkeypatch):
             return None
 
         def read(self):
-            return json_module.dumps(self.payload).encode("utf-8")
+            return json.dumps(self.payload).encode("utf-8")
 
     def fake_urlopen(request, timeout):
         calls.append((request.full_url, request.get_header("Authorization"), timeout))
@@ -131,10 +129,6 @@ def test_discovery_paginates_and_reports_complete_result(monkeypatch):
 
 
 def test_discovery_marks_bounded_results_partial(monkeypatch):
-    import json as json_module
-
-    from repoforge import repo_inventory
-
     class Response:
         status = 200
 
