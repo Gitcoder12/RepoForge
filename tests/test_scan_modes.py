@@ -138,7 +138,6 @@ def test_scanner_skips_obvious_secret_files(tmp_path: Path) -> None:
     assert "API_KEY" not in str(env_record)
 
 
-
 def test_missing_focus_target_is_not_reported_as_complete(tmp_path: Path) -> None:
     write(tmp_path / "app.py", "pass\n")
 
