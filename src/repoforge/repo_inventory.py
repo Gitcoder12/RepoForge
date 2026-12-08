@@ -118,6 +118,7 @@ def discover_github_repositories(
     total_count: int | None = None
     incomplete_results = False
     pages_fetched = 0
+    items_seen = 0
     for page in range(1, max_pages + 1):
         params = urlencode({"q": clean_query, "per_page": per_page, "page": page})
         headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
@@ -138,6 +139,7 @@ def discover_github_repositories(
         if isinstance(count, int):
             total_count = count
         incomplete_results = incomplete_results or payload.get("incomplete_results") is True
+        items_seen += len(payload["items"])
         for item in payload["items"]:
             record = parse_github_repository(item, discovered_at=timestamp)
             if record:
@@ -146,7 +148,7 @@ def discover_github_repositories(
             break
 
     partial = incomplete_results or (
-        total_count is not None and len(records) < total_count and pages_fetched == max_pages
+        total_count is not None and items_seen < total_count
     )
     return {
         "schema_version": SCHEMA_VERSION,
