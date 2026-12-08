@@ -109,7 +109,6 @@ def test_existing_invalid_schema_fails_closed(tmp_path):
         discovery.load_catalog(path)
 
 
-
 def test_independent_catalog_fetches_run_concurrently(monkeypatch):
     barrier = Barrier(2)
 
@@ -120,5 +119,5 @@ def test_independent_catalog_fetches_run_concurrently(monkeypatch):
         return [{"modelId": "hf/model", "pipeline_tag": "text-generation"}]
 
     monkeypatch.setattr(discovery, "fetch_json", fake_fetch)
-    rows = discovery.discovery.discover_models(timeout=3)
+    rows = discovery.discover_models(timeout=3)
     assert {row["provider"] for row in rows} == {"openrouter", "huggingface"}
