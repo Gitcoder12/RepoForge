@@ -2,7 +2,6 @@ import pytest
 
 from repoforge.reviewer_intake import (
     ReviewStatus,
-    ReviewerRequest,
     RiskLevel,
     create_reviewer_request,
 )
