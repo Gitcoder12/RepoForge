@@ -22,6 +22,11 @@ jobs:
           - pallets/itsdangerous
           - pallets/markupsafe
           - python-attrs/attrs
+          - pytest-dev/pluggy
+          - pallets/jinja
+          - pallets/werkzeug
+          - pypa/packaging
+          - python/typing_extensions
     steps:
       - name: Checkout RepoForge
         uses: actions/checkout@v4
