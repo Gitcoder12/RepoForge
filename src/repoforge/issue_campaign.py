@@ -18,7 +18,6 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-
 GITHUB_API = "https://api.github.com"
 _REPOSITORY_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _SAFE_BRANCH_RE = re.compile(r"[^a-z0-9-]+")
@@ -295,7 +294,6 @@ def _approved_paths(paths: list[str]) -> list[str]:
     for value in paths:
         if not isinstance(value, str) or not value.strip():
             raise CampaignError("approval paths must be non-empty strings")
-        path = Path(value)
         normalized_text = value.strip().replace("\\\\", "/")
         parts = [part for part in normalized_text.split("/") if part]
         if (
@@ -400,7 +398,9 @@ def run_issue_campaign(
     """Discover open issues and optionally prepare, repair and submit isolated fork proposals."""
     if not repositories:
         raise ValueError("provide at least one owner/name repository")
-    unique_repositories = list(dict.fromkeys(validate_repository_name(item) for item in repositories))
+    unique_repositories = list(
+        dict.fromkeys(validate_repository_name(item) for item in repositories)
+    )
     if provider and not prepare_forks:
         raise ValueError("model repair requires --prepare-forks")
     if apply and (not provider or not prepare_forks):

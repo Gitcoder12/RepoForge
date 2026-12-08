@@ -140,7 +140,9 @@ def test_fork_preparation_verifies_parent_and_never_clones_upstream(
     result = campaign.prepare_fork_workspace(issue, tmp_path)
     assert result.fork_repository == "repairer/project"
     assert result.branch.startswith("repoforge/issue-17-")
-    clone_command = next(command for command, _ in commands if command[:3] == ["gh", "repo", "clone"])
+    clone_command = next(
+        command for command, _ in commands if command[:3] == ["gh", "repo", "clone"]
+    )
     assert clone_command[3] == "repairer/project"
     assert "upstream/project" not in clone_command
 

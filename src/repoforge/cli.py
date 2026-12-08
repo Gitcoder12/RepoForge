@@ -769,9 +769,15 @@ def campaign_command(
     ),
     provider: str | None = typer.Option(None, "--provider"),
     model: str | None = typer.Option(None, "--model"),
-    apply: bool = typer.Option(False, "--apply", help="Apply only exact paths in the approvals file."),
+    apply: bool = typer.Option(
+        False, "--apply", help="Apply only exact paths in the approvals file."
+    ),
     approvals: Path | None = typer.Option(
-        None, "--approvals", exists=True, dir_okay=False, help="JSON map from owner/repo#issue to paths."
+        None,
+        "--approvals",
+        exists=True,
+        dir_okay=False,
+        help="JSON map from owner/repo#issue to paths.",
     ),
     run_tests: bool = typer.Option(False, "--run-tests"),
     trust_tests: bool = typer.Option(
