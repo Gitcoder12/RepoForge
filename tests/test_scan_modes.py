@@ -136,3 +136,23 @@ def test_scanner_skips_obvious_secret_files(tmp_path: Path) -> None:
     env_record = next(item for item in report["files"] if item["path"] == ".env")
     assert env_record["status"] == "sensitive_skipped"
     assert "API_KEY" not in str(env_record)
+
+
+
+def test_missing_focus_target_is_not_reported_as_complete(tmp_path: Path) -> None:
+    write(tmp_path / "app.py", "pass\n")
+
+    report = scan_repository(
+        tmp_path,
+        ScanOptions(mode="focus", paths=("missing.py",)),
+    )
+
+    assert report["no_matches"] is True
+    assert report["complete"] is False
+
+
+def test_scanner_skips_environment_variants(tmp_path: Path) -> None:
+    write(tmp_path / ".env.staging", "TOKEN=private\n")
+    report = scan_repository(tmp_path, ScanOptions(mode="spread"))
+
+    assert report["files"][0]["status"] == "sensitive_skipped"
