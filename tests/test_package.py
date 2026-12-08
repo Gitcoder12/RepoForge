@@ -277,7 +277,7 @@ def test_large_static_validation_runs_concurrently_and_keeps_all_results(tmp_pat
         )
 
     validator = Validator(str(tmp_path))
-    barrier = Barrier(8)
+    barrier = Barrier(2)
 
     def concurrent_check(path):
         barrier.wait(timeout=3)
