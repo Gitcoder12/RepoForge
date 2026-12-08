@@ -47,9 +47,7 @@ def test_issue_parser_rejects_pull_requests_and_mismatched_urls():
     assert issue.key == "owner/repo#1"
     assert issue.labels == ("bug",)
     with pytest.raises(ValueError, match="pull requests"):
-        GitHubIssue.from_payload(
-            "owner/repo", {**payload, "pull_request": {}}, "main"
-        )
+        GitHubIssue.from_payload("owner/repo", {**payload, "pull_request": {}}, "main")
     with pytest.raises(ValueError, match="URL"):
         GitHubIssue.from_payload(
             "owner/repo",
@@ -107,9 +105,7 @@ def test_issue_client_filters_pull_requests_and_obeys_limit(monkeypatch):
     assert issues[0].number == 1
 
 
-def test_fork_preparation_verifies_parent_and_never_clones_upstream(
-    tmp_path: Path, monkeypatch
-):
+def test_fork_preparation_verifies_parent_and_never_clones_upstream(tmp_path: Path, monkeypatch):
     issue = sample_issue()
     commands = []
 
@@ -122,9 +118,7 @@ def test_fork_preparation_verifies_parent_and_never_clones_upstream(
                 "fork": True,
                 "parent": {"full_name": "upstream/project"},
             }
-            return campaign.subprocess.CompletedProcess(
-                command, 0, json.dumps(payload), ""
-            )
+            return campaign.subprocess.CompletedProcess(command, 0, json.dumps(payload), "")
         if command[:3] == ["gh", "repo", "clone"]:
             Path(command[4]).mkdir()
             return campaign.subprocess.CompletedProcess(command, 0, "", "")
@@ -154,9 +148,7 @@ def test_fork_preparation_rejects_a_non_fork(tmp_path: Path, monkeypatch):
         if command[:3] == ["gh", "api", "user"]:
             return campaign.subprocess.CompletedProcess(command, 0, '{"login":"repairer"}', "")
         if command[:3] == ["gh", "api", "repos/repairer/project"]:
-            return campaign.subprocess.CompletedProcess(
-                command, 0, '{"fork":false}', ""
-            )
+            return campaign.subprocess.CompletedProcess(command, 0, '{"fork":false}', "")
         return campaign.subprocess.CompletedProcess(command, 0, "", "")
 
     monkeypatch.setattr(campaign, "run_command", fake_run)

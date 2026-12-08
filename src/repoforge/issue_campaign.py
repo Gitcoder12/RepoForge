@@ -237,12 +237,8 @@ def prepare_fork_workspace(
         ["gh", "api", f"repos/{fork_repository}"], timeout=30, check=False
     )
     if fork_check.returncode != 0:
-        run_command(
-            ["gh", "repo", "fork", issue.repository, "--clone=false"], timeout=180
-        )
-        fork_check = run_command(
-            ["gh", "api", f"repos/{fork_repository}"], timeout=30
-        )
+        run_command(["gh", "repo", "fork", issue.repository, "--clone=false"], timeout=180)
+        fork_check = run_command(["gh", "api", f"repos/{fork_repository}"], timeout=30)
     try:
         fork_data = json.loads(fork_check.stdout)
         parent_name = fork_data.get("parent", {}).get("full_name")
@@ -259,9 +255,7 @@ def prepare_fork_workspace(
     if workspace.exists():
         raise CampaignError(f"workspace already exists; refusing to reuse: {workspace}")
     run_command(["gh", "repo", "clone", fork_repository, str(workspace)], timeout=300)
-    origin_result = run_command(
-        ["git", "remote", "get-url", "origin"], cwd=workspace
-    )
+    origin_result = run_command(["git", "remote", "get-url", "origin"], cwd=workspace)
     if _remote_repository(origin_result.stdout) != fork_repository.casefold():
         raise CampaignError("clone origin does not match the verified personal fork")
     run_command(
@@ -328,13 +322,9 @@ def open_repair_pull_request(
     if branch_result.stdout.strip() != workspace.branch:
         raise CampaignError("checked-out branch does not match this issue workspace")
 
-    status = run_command(
-        ["git", "status", "--porcelain", "--untracked-files=all"], cwd=root
-    )
+    status = run_command(["git", "status", "--porcelain", "--untracked-files=all"], cwd=root)
     changed_paths = {
-        entry[3:].split(" -> ")[-1]
-        for entry in status.stdout.splitlines()
-        if len(entry) >= 4
+        entry[3:].split(" -> ")[-1] for entry in status.stdout.splitlines() if len(entry) >= 4
     }
     unexpected = sorted(changed_paths - set(paths))
     if unexpected:
@@ -364,12 +354,19 @@ def open_repair_pull_request(
     )
     result = run_command(
         [
-            "gh", "pr", "create",
-            "--repo", issue.repository,
-            "--head", f"{workspace.fork_repository.split('/', 1)[0]}:{workspace.branch}",
-            "--base", workspace.default_branch,
-            "--title", f"Fix: {issue.title[:180]}",
-            "--body", body,
+            "gh",
+            "pr",
+            "create",
+            "--repo",
+            issue.repository,
+            "--head",
+            f"{workspace.fork_repository.split('/', 1)[0]}:{workspace.branch}",
+            "--base",
+            workspace.default_branch,
+            "--title",
+            f"Fix: {issue.title[:180]}",
+            "--body",
+            body,
         ],
         cwd=root,
         timeout=180,
@@ -417,9 +414,7 @@ def run_issue_campaign(
     client = GitHubIssueClient()
     issues: list[GitHubIssue] = []
     for repository in unique_repositories:
-        issues.extend(
-            client.list_open_issues(repository, limit=max_issues_per_repo)
-        )
+        issues.extend(client.list_open_issues(repository, limit=max_issues_per_repo))
 
     rows: list[dict[str, Any]] = []
     for issue in issues:
