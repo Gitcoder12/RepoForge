@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - test/random-repo-batch-smoke
+      - fix/random-audit-diagnostics-and-validator
 
 permissions:
   contents: read
