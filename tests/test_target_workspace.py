@@ -20,9 +20,12 @@ def test_dirty_tree_is_preserved_and_denied(tmp_path):
     with pytest.raises(RuntimeError, match="dirty"):
         create_repair_branch(tmp_path, "audit")
     assert (tmp_path / "user-change.txt").read_text(encoding="utf-8") == "keep"
-    assert subprocess.run(
-        ["git", "branch", "--show-current"], cwd=tmp_path, capture_output=True, text=True
-    ).stdout.strip() == "main"
+    assert (
+        subprocess.run(
+            ["git", "branch", "--show-current"], cwd=tmp_path, capture_output=True, text=True
+        ).stdout.strip()
+        == "main"
+    )
 
 
 def test_explicit_base_creates_only_a_new_branch(tmp_path):
@@ -30,9 +33,12 @@ def test_explicit_base_creates_only_a_new_branch(tmp_path):
     branch = create_repair_branch(tmp_path, "Fix issue #42", base_ref="main")
     assert branch == "repoforge/repair/fix-issue-42"
     assert (tmp_path / "original.txt").read_text(encoding="utf-8") == "untouched"
-    assert subprocess.run(
-        ["git", "branch", "--show-current"], cwd=tmp_path, capture_output=True, text=True
-    ).stdout.strip() == branch
+    assert (
+        subprocess.run(
+            ["git", "branch", "--show-current"], cwd=tmp_path, capture_output=True, text=True
+        ).stdout.strip()
+        == branch
+    )
 
 
 def test_existing_branch_is_not_overwritten(tmp_path):
