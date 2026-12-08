@@ -6,6 +6,10 @@ RepoForge owns the cross-project inventory and repair-workspace lifecycle. ARK c
 model metadata and contributes measured reliability evidence; it does not invent model
 capabilities or treat a provider catalogue as a safety evaluation.
 
+The shared ARK × RepoForge protocol, schemas, and compatibility notes live in
+[`integrations/ark-x-repoforge/`](../integrations/ark-x-repoforge/). Keep all files
+specific to this integration in that folder in both repositories.
+
 ## Inventory domains
 
 - **Repositories:** canonical Git URL, owner, visibility, default branch, fork parent,
@@ -71,6 +75,8 @@ The helper does not clone, fetch, push, run tests, or open PRs.
 
 ## Current scope of this change
 
-This branch introduces the repair-branch namespace gate and local branch helper. The
-universal inventory UI, full provider adapters, end-to-end clone/fork orchestration,
-isolated execution sandbox, and automatic PR workflow are not claimed complete.
+The repair-branch namespace gate and local branch helper are implemented on this
+feature branch. The universal inventory UI, full provider adapters, end-to-end
+clone/fork orchestration, isolated execution sandbox, and automatic PR workflow are
+not claimed complete. The ARK × RepoForge directory currently defines a shared
+contract foundation, not a live runtime bridge.
