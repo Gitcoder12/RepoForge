@@ -128,3 +128,32 @@ def test_discovery_paginates_and_reports_complete_result(monkeypatch):
         "owner/two",
     ]
     assert all("token" not in row for row in result["repositories"])
+
+
+def test_discovery_marks_bounded_results_partial(monkeypatch):
+    import json as json_module
+
+    from repoforge import repo_inventory
+
+    class Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def read(self):
+            return json_module.dumps(
+                {
+                    "total_count": 2,
+                    "incomplete_results": False,
+                    "items": [{"name": "one", "owner": {"login": "owner"}}],
+                }
+            ).encode("utf-8")
+
+    monkeypatch.setattr(repo_inventory, "urlopen", lambda *_args, **_kwargs: Response())
+    result = discover_github_repositories("language:python", max_pages=1, per_page=1)
+    assert result["returned_count"] == 1
+    assert result["partial"] is True
