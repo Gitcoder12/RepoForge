@@ -3,6 +3,7 @@
 The scanner reads repository files as data. It never imports, executes, installs, or
 modifies target-repository code. Results distinguish complete scans from bounded samples.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -16,15 +17,37 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 SENSITIVE_NAMES = {
-    ".env", ".env.local", ".env.production", "credentials", "secrets.json",
-    "id_rsa", "id_ed25519",
+    ".env",
+    ".env.local",
+    ".env.production",
+    "credentials",
+    "secrets.json",
+    "id_rsa",
+    "id_ed25519",
 }
 SENSITIVE_SUFFIXES = {".pem", ".key", ".p12", ".pfx"}
 SKIP_DIRS = {
-    ".git", ".hg", ".svn", ".venv", "venv", "env", "__pycache__",
-    ".pytest_cache", ".mypy_cache", ".ruff_cache", ".tox", ".next",
-    ".nuxt", "node_modules", "vendor", "dist", "build", "coverage",
-    ".idea", ".vscode", ".repoforge",
+    ".git",
+    ".hg",
+    ".svn",
+    ".venv",
+    "venv",
+    "env",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    ".ruff_cache",
+    ".tox",
+    ".next",
+    ".nuxt",
+    "node_modules",
+    "vendor",
+    "dist",
+    "build",
+    "coverage",
+    ".idea",
+    ".vscode",
+    ".repoforge",
 }
 
 
@@ -85,8 +108,7 @@ def _discover(root: Path) -> tuple[list[Path], list[str]]:
     ):
         base = Path(current)
         directories[:] = [
-            name for name in directories
-            if name not in SKIP_DIRS and not (base / name).is_symlink()
+            name for name in directories if name not in SKIP_DIRS and not (base / name).is_symlink()
         ]
         for filename in filenames:
             path = base / filename
@@ -169,14 +191,15 @@ def _scan_one(path: Path, root: Path, options: ScanOptions) -> dict[str, Any]:
     first = options.start_line or 1
     last = options.end_line or len(lines)
     selected = [
-        (number, line) for number, line in enumerate(lines, start=1)
-        if first <= number <= last and (
-            options.query is None or options.query.casefold() in line.casefold()
-        )
+        (number, line)
+        for number, line in enumerate(lines, start=1)
+        if first <= number <= last
+        and (options.query is None or options.query.casefold() in line.casefold())
     ]
     if options.mode == "laser" and options.query is not None:
         selected = [
-            (number, line) for number, line in selected
+            (number, line)
+            for number, line in selected
             if options.query.casefold() in line.casefold()
         ]
     selected_content = "\n".join(line for _, line in selected)
@@ -190,10 +213,16 @@ def _scan_one(path: Path, root: Path, options: ScanOptions) -> dict[str, Any]:
         "selected_lines": [number for number, _ in selected],
     }
     if options.include_content:
-        record["content"] = selected_content if (
-            options.mode == "laser" or options.start_line is not None
-            or options.end_line is not None or options.query is not None
-        ) else source
+        record["content"] = (
+            selected_content
+            if (
+                options.mode == "laser"
+                or options.start_line is not None
+                or options.end_line is not None
+                or options.query is not None
+            )
+            else source
+        )
     return record
 
 
@@ -209,9 +238,9 @@ def scan_repository(repo_path: str | Path, options: ScanOptions | None = None) -
     selected, truncated = _select(discovered, root, selected_options)
     if selected_options.mode == "burst":
         with ThreadPoolExecutor(max_workers=selected_options.workers) as pool:
-            records = list(pool.map(
-                lambda item: _scan_one(item, root, selected_options), selected
-            ))
+            records = list(
+                pool.map(lambda item: _scan_one(item, root, selected_options), selected)
+            )
     else:
         records = [_scan_one(item, root, selected_options) for item in selected]
 
@@ -262,9 +291,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--include-content", action="store_true")
     args = parser.parse_args(argv)
     options = ScanOptions(
-        mode=args.mode, coverage=args.coverage, paths=tuple(args.path), query=args.query,
-        start_line=args.start_line, end_line=args.end_line, max_files=args.max_files,
-        max_file_bytes=args.max_file_bytes, seed=args.seed, workers=args.workers,
+        mode=args.mode,
+        coverage=args.coverage,
+        paths=tuple(args.path),
+        query=args.query,
+        start_line=args.start_line,
+        end_line=args.end_line,
+        max_files=args.max_files,
+        max_file_bytes=args.max_file_bytes,
+        seed=args.seed,
+        workers=args.workers,
         include_content=args.include_content,
     )
     try:
@@ -276,9 +312,18 @@ def main(argv: list[str] | None = None) -> int:
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(rendered + "\n", encoding="utf-8")
         print(f"Report written: {args.output}")
-    print(json.dumps({"repository": report["repository"], "mode": report["mode"],
-                      "coverage": report["coverage"], "complete": report["complete"],
-                      **report["summary"]}, indent=2))
+    print(
+        json.dumps(
+            {
+                "repository": report["repository"],
+                "mode": report["mode"],
+                "coverage": report["coverage"],
+                "complete": report["complete"],
+                **report["summary"],
+            },
+            indent=2,
+        )
+    )
     return 0
 
 
