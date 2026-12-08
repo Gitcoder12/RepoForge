@@ -3,6 +3,7 @@
 Discovery is read-only. Records describe repositories; they never authorize cloning,
 test execution, branch creation, or source mutation.
 """
+
 from __future__ import annotations
 
 import json
@@ -56,24 +57,17 @@ def parse_github_repository(item: Any, *, discovered_at: str) -> dict[str, Any] 
         "html_url": _text(item.get("html_url"), 1000),
         "clone_url": _text(item.get("clone_url"), 1000),
         "default_branch": _text(item.get("default_branch"), 200) or None,
-        "visibility": _text(item.get("visibility"), 40) or (
-            "private" if item.get("private") is True else "public"
-        ),
+        "visibility": _text(item.get("visibility"), 40)
+        or ("private" if item.get("private") is True else "public"),
         "private": item.get("private") if isinstance(item.get("private"), bool) else None,
         "archived": item.get("archived") if isinstance(item.get("archived"), bool) else None,
         "fork": item.get("fork") if isinstance(item.get("fork"), bool) else None,
         "language": _text(item.get("language"), 80) or None,
         "topics": sorted(
-            {
-                _text(topic, 80)
-                for topic in topics
-                if isinstance(topic, str) and _text(topic, 80)
-            }
+            {_text(topic, 80) for topic in topics if isinstance(topic, str) and _text(topic, 80)}
         ),
         "stars": (
-            item.get("stargazers_count")
-            if isinstance(item.get("stargazers_count"), int)
-            else None
+            item.get("stargazers_count") if isinstance(item.get("stargazers_count"), int) else None
         ),
         "open_issues": (
             item.get("open_issues_count")
@@ -107,8 +101,8 @@ def discover_github_repositories(
         raise ValueError("query must be a non-empty GitHub search expression")
     if timeout <= 0 or not 1 <= max_pages <= 10 or not 1 <= per_page <= 100:
         raise ValueError("timeout, max_pages, or per_page is outside the supported bounds")
-    timestamp = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(
-        timespec="seconds"
+    timestamp = (
+        (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
     )
     credential = token if token is not None else os.getenv("GITHUB_TOKEN")
     if credential is not None and not isinstance(credential, str):
@@ -147,9 +141,7 @@ def discover_github_repositories(
         if len(payload["items"]) < per_page or pages_fetched * per_page >= (total_count or 0):
             break
 
-    partial = incomplete_results or (
-        total_count is not None and items_seen < total_count
-    )
+    partial = incomplete_results or (total_count is not None and items_seen < total_count)
     return {
         "schema_version": SCHEMA_VERSION,
         "source": "github-search-api",
