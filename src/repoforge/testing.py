@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -165,6 +166,47 @@ class TestForge:
                     "reason": "Cargo.toml detected; run cargo test.",
                 }
             )
+
+        # Inspect the root Makefile as plain text only. Do not invoke make or
+        # expand Makefile expressions: GNU Makefiles can execute shell code.
+        root_makefile = self.repo_path / "Makefile"
+        if root_makefile.is_file() and not root_makefile.is_symlink():
+            try:
+                makefile_text = root_makefile.read_bytes()[:1_000_000].decode(
+                    "utf-8", errors="ignore"
+                )
+            except OSError:
+                makefile_text = ""
+
+            # Prefer the repo's purpose-built test entry point. A single
+            # command is selected because --execute runs every planned command.
+            make_targets = (
+                "kselftest",
+                "kunit",
+                "lite-test",
+                "fast-test-all",
+                "check",
+                "test",
+                "tests",
+                "check-local",
+                "unit-test",
+                "unit_tests",
+                "test-all",
+            )
+            for target in make_targets:
+                target_pattern = rf"(?m)^\\s*{re.escape(target)}\\s*:(?![=])"
+                if re.search(target_pattern, makefile_text):
+                    commands.append(
+                        {
+                            "ecosystem": "make",
+                            "command": ["make", target],
+                            "reason": (
+                                f"The root Makefile declares the '{target}' test target. "
+                                "The target was identified by static text inspection only."
+                            ),
+                        }
+                    )
+                    break
 
         java_test_roots = set()
         for item in files:
