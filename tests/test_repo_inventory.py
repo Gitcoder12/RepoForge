@@ -59,3 +59,74 @@ def test_inventory_round_trip_is_atomic_metadata(tmp_path):
     assert not path.with_name(path.name + ".tmp").exists()
     payload = json.loads(path.read_text(encoding="utf-8"))
     assert "token" not in payload
+
+
+
+def test_parse_repository_ignores_malformed_topics():
+    row = parse_github_repository(
+        {"name": "Repo", "owner": {"login": "Owner"}, "topics": None},
+        discovered_at="2026-12-08T00:00:00+00:00",
+    )
+    assert row["topics"] == []
+
+
+def test_discovery_paginates_and_reports_complete_result(monkeypatch):
+    import json as json_module
+    from io import BytesIO
+
+    from repoforge import repo_inventory
+
+    payloads = [
+        {
+            "total_count": 2,
+            "incomplete_results": False,
+            "items": [
+                {"name": "one", "owner": {"login": "owner"}, "topics": ["python"]}
+            ],
+        },
+        {
+            "total_count": 2,
+            "incomplete_results": False,
+            "items": [
+                {"name": "two", "owner": {"login": "owner"}, "topics": []}
+            ],
+        },
+    ]
+    calls = []
+
+    class Response:
+        status = 200
+
+        def __init__(self, payload):
+            self.payload = payload
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def read(self):
+            return json_module.dumps(self.payload).encode("utf-8")
+
+    def fake_urlopen(request, timeout):
+        calls.append((request.full_url, request.get_header("Authorization"), timeout))
+        return Response(payloads[len(calls) - 1])
+
+    monkeypatch.setattr(repo_inventory, "urlopen", fake_urlopen)
+    result = discover_github_repositories(
+        "language:python",
+        token="test-token",
+        timeout=2,
+        max_pages=2,
+        per_page=1,
+    )
+    assert len(calls) == 2
+    assert all(call[1] == "Bearer test-token" for call in calls)
+    assert result["returned_count"] == 2
+    assert result["partial"] is False
+    assert [row["key"] for row in result["repositories"]] == [
+        "owner/one",
+        "owner/two",
+    ]
+    assert all("token" not in row for row in result["repositories"])
