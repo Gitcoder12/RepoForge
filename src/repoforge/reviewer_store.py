@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from contextlib import closing
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Iterable
 
 from repoforge.reviewer_intake import (
     ReviewStatus,
@@ -52,7 +53,7 @@ class ReviewerRequestStore:
         return connection
 
     def _initialize(self) -> None:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             connection.execute("PRAGMA journal_mode = WAL")
             connection.execute(
                 """
@@ -152,9 +153,7 @@ class ReviewerRequestStore:
         if expected_version < 1:
             raise ValueError("expected_version must be at least 1")
         payload = self._serialize(request)
-        updated_at = __import__("datetime").datetime.now(
-            __import__("datetime").timezone.utc
-        ).isoformat()
+        updated_at = datetime.now(timezone.utc).isoformat()
         with self._connect() as connection:
             try:
                 connection.execute("BEGIN IMMEDIATE")
