@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from concurrent.futures import ThreadPoolExecutor
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -129,14 +130,22 @@ def discover_models(*, timeout: float = 15.0, now: datetime | None = None) -> li
     )
     found: list[dict[str, Any]] = []
     errors: list[str] = []
-    for url, parser in (
+    sources = (
         (OPENROUTER_MODELS_URL, parse_openrouter_catalog),
         (HUGGINGFACE_MODELS_URL, parse_huggingface_catalog),
-    ):
-        try:
-            found.extend(parser(fetch_json(url, timeout=timeout), discovered_at=timestamp))
-        except (RuntimeError, ValueError) as exc:
-            errors.append(f"{url}: {exc}")
+    )
+    # The catalog endpoints are independent network calls. Fetch them concurrently,
+    # while preserving deterministic parser/merge order and bounded resource use.
+    with ThreadPoolExecutor(max_workers=len(sources), thread_name_prefix="model-catalog") as pool:
+        pending = [
+            (url, parser, pool.submit(fetch_json, url, timeout=timeout))
+            for url, parser in sources
+        ]
+        for url, parser, future in pending:
+            try:
+                found.extend(parser(future.result(), discovered_at=timestamp))
+            except (RuntimeError, ValueError) as exc:
+                errors.append(f"{url}: {exc}")
     if not found:
         raise RuntimeError("No model catalog could be read. " + " | ".join(errors))
     return found
