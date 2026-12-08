@@ -252,9 +252,7 @@ def scan_repository(repo_path: str | Path, options: ScanOptions | None = None) -
     )
     if selected_options.mode == "burst":
         with ThreadPoolExecutor(max_workers=selected_options.workers) as pool:
-            records = list(
-                pool.map(lambda item: _scan_one(item, root, selected_options), selected)
-            )
+            records = list(pool.map(lambda item: _scan_one(item, root, selected_options), selected))
     else:
         records = [_scan_one(item, root, selected_options) for item in selected]
 
