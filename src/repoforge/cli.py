@@ -816,7 +816,7 @@ def models_command(
     refresh: bool = typer.Option(
         False,
         "--refresh",
-        help="Fetch public provider catalogues; without this flag the command is offline/read-only.",
+        help="Fetch public provider catalogues; offline unless --refresh is set.",
     ),
     output: Path = typer.Option(
         Path("data/discovered_models.json"),
