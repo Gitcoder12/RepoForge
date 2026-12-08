@@ -30,6 +30,8 @@ def test_openrouter_parser_deduplicates_and_marks_candidates_inactive():
     assert rows[0]["enabled"] is False
     assert rows[0]["catalog_only"] is False
     assert rows[0]["context_length"] == 128000
+    assert rows[0]["model_url"] == "https://openrouter.ai/vendor/model-x"
+    assert rows[0]["provider_docs_url"] == "https://openrouter.ai/docs"
 
 
 def test_huggingface_parser_only_keeps_text_generation_and_is_catalog_only():
@@ -49,6 +51,13 @@ def test_huggingface_parser_only_keeps_text_generation_and_is_catalog_only():
     assert [row["model_id"] for row in rows] == ["org/text-model"]
     assert rows[0]["catalog_only"] is True
     assert rows[0]["enabled"] is False
+    assert rows[0]["model_url"] == "https://huggingface.co/org/text-model"
+    assert rows[0]["provider_docs_url"] == "https://huggingface.co/docs"
+
+
+def test_model_page_url_rejects_untrusted_path_segments():
+    assert discovery._model_page_url("openrouter", "../other/model") is None
+    assert discovery._model_page_url("unknown", "org/model") is None
 
 
 def test_parser_rejects_invalid_catalog_shapes():
