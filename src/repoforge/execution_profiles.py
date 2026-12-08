@@ -1,6 +1,6 @@
 """Bounded execution speed, evolution depth, and stop-point planning."""
 
-import dataclasses
+import dataclasses  # noqa: I001
 
 
 STAGES = ("inspect", "plan", "patch", "validate", "iterate", "release_ready")
