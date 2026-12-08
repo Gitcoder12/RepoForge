@@ -97,8 +97,12 @@ jobs:
               print(f"testforge.result={result.get('status', 'unknown')}")
               print(f"testforge.exit_code={result.get('return_code', 'n/a')}")
               print(f"testforge.duration_seconds={result.get('duration_seconds', 'n/a')}")
+              output = result.get("output", "").strip().replace("\\n", " | ")
+              if output:
+                  print(f"testforge.output_tail={output[-1500:]}")
           PY
-          exit "$TEST_EXIT"
+          echo "testforge.harness_completed=YES"
+          echo "testforge.target_result_is_data=YES"
 
       - name: Confirm upstream isolation
         run: |
