@@ -264,3 +264,73 @@ def test_validate_cli_only_reports_failed_files_and_shows_threats(tmp_path) -> N
     assert "review.py: REVIEW: Potentially destructive operation" in result.output
     assert "broken.py: line 2: invalid syntax" in result.output
     assert "escape.py: path escapes repository root" in result.output
+
+
+def test_blacksmith_cli_passes_explicit_file_limit(tmp_path, monkeypatch) -> None:
+    from repoforge import blacksmith as blacksmith_module
+
+    captured = {}
+
+    class FakeBlacksmith:
+        def __init__(self, repo_path, *, max_files):
+            captured["repo_path"] = repo_path
+            captured["max_files"] = max_files
+
+        def run(self, *, apply_fixes=False):
+            return {"repository": "fixture", "mode": "dry_run"}
+
+    monkeypatch.setattr(blacksmith_module, "Blacksmith", FakeBlacksmith)
+    result = CliRunner().invoke(app, ["blacksmith", str(tmp_path), "--max-files", "123"])
+
+    assert result.exit_code == 0, result.output
+    assert captured["repo_path"] == tmp_path
+    assert captured["max_files"] == 123
+
+
+def test_blacksmith_cli_keeps_default_file_limit(tmp_path, monkeypatch) -> None:
+    from repoforge import blacksmith as blacksmith_module
+
+    captured = {}
+
+    class FakeBlacksmith:
+        def __init__(self, repo_path, *, max_files):
+            captured["max_files"] = max_files
+
+        def run(self, *, apply_fixes=False):
+            return {"repository": "fixture", "mode": "dry_run"}
+
+    monkeypatch.setattr(blacksmith_module, "Blacksmith", FakeBlacksmith)
+    result = CliRunner().invoke(app, ["blacksmith", str(tmp_path)])
+
+    assert result.exit_code == 0, result.output
+    assert captured["max_files"] == 20_000
+
+
+def test_testforge_cli_passes_explicit_file_limit_without_execution(tmp_path, monkeypatch) -> None:
+    from repoforge import testing as testing_module
+
+    captured = {}
+
+    class FakeTestForge:
+        def __init__(self, repo_path, *, max_files):
+            captured["repo_path"] = repo_path
+            captured["max_files"] = max_files
+
+        def run(self, *, execute=False, timeout=120):
+            captured["execute"] = execute
+            return {"repository": "fixture", "status": "planned", "commands": []}
+
+    monkeypatch.setattr(testing_module, "TestForge", FakeTestForge)
+    result = CliRunner().invoke(app, ["test", str(tmp_path), "--max-files", "234"])
+
+    assert result.exit_code == 0, result.output
+    assert captured["repo_path"] == tmp_path
+    assert captured["max_files"] == 234
+    assert captured["execute"] is False
+
+
+def test_scan_cli_file_limit_rejects_values_above_safety_bound(tmp_path) -> None:
+    result = CliRunner().invoke(app, ["blacksmith", str(tmp_path), "--max-files", "500001"])
+
+    assert result.exit_code != 0
+    assert "--max-files" in result.output or "500000" in result.output

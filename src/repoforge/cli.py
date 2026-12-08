@@ -290,6 +290,13 @@ def blacksmith_command(
         readable=True,
         help="Local repository to inspect.",
     ),
+    max_files: int = typer.Option(
+        20_000,
+        "--max-files",
+        min=1,
+        max=500_000,
+        help="Maximum number of repository files to inspect (1–500,000).",
+    ),
     apply_fixes: bool = typer.Option(
         False,
         "--apply",
@@ -300,7 +307,7 @@ def blacksmith_command(
     from repoforge.blacksmith import Blacksmith
 
     try:
-        result = Blacksmith(repo_path).run(apply_fixes=apply_fixes)
+        result = Blacksmith(repo_path, max_files=max_files).run(apply_fixes=apply_fixes)
     except ValueError as exc:
         typer.echo(f"Blacksmith error: {exc}", err=True)
         raise typer.Exit(code=2) from exc
@@ -376,6 +383,13 @@ def test_command(
         readable=True,
         help="Local repository to inspect or test.",
     ),
+    max_files: int = typer.Option(
+        20_000,
+        "--max-files",
+        min=1,
+        max=500_000,
+        help="Maximum number of repository files to inspect (1–500,000).",
+    ),
     execute: bool = typer.Option(
         False,
         "--execute",
@@ -387,7 +401,7 @@ def test_command(
     from repoforge.testing import TestForge
 
     try:
-        result = TestForge(repo_path).run(execute=execute, timeout=timeout)
+        result = TestForge(repo_path, max_files=max_files).run(execute=execute, timeout=timeout)
     except ValueError as exc:
         typer.echo(f"TestForge error: {exc}", err=True)
         raise typer.Exit(code=2) from exc
