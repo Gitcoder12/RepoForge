@@ -6,7 +6,7 @@ from repoforge.safe_rsi import safe_rsi_step
 
 def _git_repo(path):
     subprocess.run(
-        ["git", "init", "-b", "feature/safe-rsi"],
+        ["git", "init", "-b", "repoforge/repair/safe-rsi-tests"],
         cwd=path,
         check=True,
         capture_output=True,
