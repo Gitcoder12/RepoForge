@@ -24,8 +24,7 @@ def test_network_detection_ignores_requests_types_and_session_factory() -> None:
 
 def test_network_detection_flags_actual_requests_methods() -> None:
     threats = threats_for(
-        "requests.get(url)\nrequests.post(url)\n"
-        "requests.Session().request('GET', url)\n"
+        "requests.get(url)\nrequests.post(url)\nrequests.Session().request('GET', url)\n"
     )
 
     assert len(threats) == 3
@@ -49,9 +48,7 @@ def test_dynamic_execution_remains_critical() -> None:
     assert all(item.startswith("CRITICAL:") for item in threats)
 
 
-def test_static_validation_does_not_execute_target_tests(
-    tmp_path: Path, monkeypatch
-) -> None:
+def test_static_validation_does_not_execute_target_tests(tmp_path: Path, monkeypatch) -> None:
     (tmp_path / "test_payload.py").write_text(
         "from pathlib import Path\n"
         "Path('executed.txt').write_text('ran')\n"
