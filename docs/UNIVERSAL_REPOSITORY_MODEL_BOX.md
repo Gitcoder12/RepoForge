@@ -35,7 +35,17 @@ specific to this integration in that folder in both repositories.
 
 ## Repos Box implementation
 
-The current RepoForge branch includes `src/repoforge/repo_inventory.py` with bounded,
+CLI examples:
+
+```bash
+repoforge repos "language:python" --max-pages 3
+repoforge models
+repoforge models --refresh
+```
+
+The current RepoForge branch exposes both inventories through `repoforge repos QUERY`
+and `repoforge models` (use `--refresh` to fetch public model catalogues). It includes
+`src/repoforge/repo_inventory.py` with bounded,
 read-only GitHub Search API discovery, canonical owner/name deduplication, source
 provenance, explicit partial-result reporting, operator-state preservation, and
 atomic local metadata persistence. The access token is read from an explicit argument
