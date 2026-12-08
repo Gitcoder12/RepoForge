@@ -265,6 +265,7 @@ def test_validate_cli_only_reports_failed_files_and_shows_threats(tmp_path) -> N
     assert "broken.py: line 2: invalid syntax" in result.output
     assert "escape.py: path escapes repository root" in result.output
 
+
 def test_blacksmith_cli_passes_explicit_file_limit(tmp_path, monkeypatch) -> None:
     from repoforge import blacksmith as blacksmith_module
 
@@ -332,5 +333,7 @@ def test_scan_cli_file_limit_rejects_values_above_safety_bound(tmp_path) -> None
     result = CliRunner().invoke(app, ["blacksmith", str(tmp_path), "--max-files", "500001"])
 
     assert result.exit_code != 0
-    assert "--max-files" in result.output or "500000" in result.output
+    assert (
+        "--max-files" in result.output or "500000" in result.output
+    )
 
