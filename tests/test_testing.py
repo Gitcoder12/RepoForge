@@ -367,10 +367,7 @@ def test_testforge_detects_lite_test_target_in_stress_ng_style_makefile(tmp_path
 
 def test_testforge_ignores_makefile_comments_phony_and_assignments(tmp_path):
     (tmp_path / "Makefile").write_text(
-        "# kselftest: this is only a comment\n"
-        ".PHONY: test\n"
-        "test := not-a-target\n"
-        "all: build\n",
+        "# kselftest: this is only a comment\n.PHONY: test\ntest := not-a-target\nall: build\n",
         encoding="utf-8",
     )
 
