@@ -18,9 +18,11 @@ from repoforge.repo_inventory import (
 def test_canonical_key_is_case_insensitive():
     assert canonical_repository_key("GitCoder12", "RepoForge") == "gitcoder12/repoforge"
 
+
 def test_canonical_key_rejects_path_injection():
     with pytest.raises(ValueError):
         canonical_repository_key("../owner", "repo")
+
 
 def test_parse_repository_keeps_provenance_and_unknowns():
     row = parse_github_repository(
@@ -34,24 +36,23 @@ def test_parse_repository_keeps_provenance_and_unknowns():
     assert row["default_branch"] is None
     assert row["stars"] is None
 
+
 def test_merge_preserves_operator_state():
-    old = [
-        {"key": "owner/repo", "status": "blocked", "enabled": False, "operator_note": "review"}
-    ]
-    new = [
-        {"key": "owner/repo", "status": "discovered", "enabled": True, "description": "fresh"}
-    ]
+    old = [{"key": "owner/repo", "status": "blocked", "enabled": False, "operator_note": "review"}]
+    new = [{"key": "owner/repo", "status": "discovered", "enabled": True, "description": "fresh"}]
     result = merge_repository_inventory(old, new)
     assert result[0]["status"] == "blocked"
     assert result[0]["enabled"] is False
     assert result[0]["operator_note"] == "review"
     assert result[0]["description"] == "fresh"
 
+
 def test_discovery_validates_bounds_before_network():
     with pytest.raises(ValueError):
         discover_github_repositories("python", max_pages=11)
     with pytest.raises(ValueError):
         discover_github_repositories("")
+
 
 def test_inventory_round_trip_is_atomic_metadata(tmp_path):
     path = tmp_path / "inventory.json"
@@ -62,12 +63,14 @@ def test_inventory_round_trip_is_atomic_metadata(tmp_path):
     payload = json.loads(path.read_text(encoding="utf-8"))
     assert "token" not in payload
 
+
 def test_parse_repository_ignores_malformed_topics():
     row = parse_github_repository(
         {"name": "Repo", "owner": {"login": "Owner"}, "topics": None},
         discovered_at="2026-12-08T00:00:00+00:00",
     )
     assert row["topics"] == []
+
 
 def test_discovery_paginates_and_reports_complete_result(monkeypatch):
     payloads = [
@@ -121,6 +124,7 @@ def test_discovery_paginates_and_reports_complete_result(monkeypatch):
     ]
     assert all("token" not in row for row in result["repositories"])
 
+
 def test_discovery_marks_bounded_results_partial(monkeypatch):
     class Response:
         status = 200
@@ -145,6 +149,7 @@ def test_discovery_marks_bounded_results_partial(monkeypatch):
     assert result["returned_count"] == 1
     assert result["partial"] is True
 
+
 def test_repos_box_cli_persists_inventory(tmp_path, monkeypatch):
     monkeypatch.setattr(
         repo_inventory,
@@ -165,6 +170,7 @@ def test_repos_box_cli_persists_inventory(tmp_path, monkeypatch):
     assert result.exit_code == 0, result.output
     assert load_repository_inventory(destination)[0]["key"] == "owner/repo"
     assert '"partial": false' in result.output
+
 
 def test_models_box_cli_reads_catalog_without_network(tmp_path):
     destination = tmp_path / "models.json"
