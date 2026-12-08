@@ -333,3 +333,18 @@ def test_testforge_uses_windows_process_tree_termination(monkeypatch):
     assert captured["command"] == ["taskkill", "/PID", "321", "/T", "/F"]
     assert captured["timeout"] == 10
     assert process.killed is True
+
+
+def test_testforge_explains_nonzero_exit_without_captured_output(tmp_path: Path, monkeypatch):
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "test_sample.py").write_text("def test_ok():\\n    assert True\\n", encoding="utf-8")
+    fake_process = FakeProcess(["python", "-m", "pytest"], return_code=2, output=b"")
+
+    monkeypatch.setattr(subprocess, "Popen", lambda *args, **kwargs: fake_process)
+    report = TestForge(tmp_path).run(execute=True)
+
+    result = report["results"][0]
+    assert result["status"] == "failed"
+    assert result["diagnostic_code"] == "empty_failure_output"
+    assert "No stdout/stderr was captured" in result["output"]
