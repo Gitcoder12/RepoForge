@@ -3,6 +3,7 @@
 Deterministic and read-only. Accepts an already extracted module dependency
 graph; it does not scan files, import target code, or modify a repository.
 """
+
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
