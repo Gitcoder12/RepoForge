@@ -60,7 +60,7 @@ def parse_github_repository(item: Any, *, discovered_at: str) -> dict[str, Any] 
         "archived": item.get("archived") if isinstance(item.get("archived"), bool) else None,
         "fork": item.get("fork") if isinstance(item.get("fork"), bool) else None,
         "language": _text(item.get("language"), 80) or None,
-        "topics": sorted({_text(topic, 80) for topic in item.get("topics", []) if isinstance(topic, str)}),
+        "topics": sorted({_text(topic, 80) for topic in topics if isinstance(topic, str) and _text(topic, 80)}),
         "stars": item.get("stargazers_count") if isinstance(item.get("stargazers_count"), int) else None,
         "open_issues": item.get("open_issues_count") if isinstance(item.get("open_issues_count"), int) else None,
         "updated_at": _text(item.get("updated_at"), 80) or None,
