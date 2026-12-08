@@ -4,7 +4,10 @@ from repoforge.intelligence.geb import GEBLens, analyze_dependency_graph
 def test_empty_graph_is_explicitly_limited():
     report = analyze_dependency_graph({})
     assert report.node_count == 0
-    assert any(item.code == "empty_graph" and item.lens == GEBLens.GODEL for item in report.findings)
+    assert any(
+        item.code == "empty_graph" and item.lens == GEBLens.GODEL
+        for item in report.findings
+    )
 
 
 def test_dependency_cycle_is_detected():
