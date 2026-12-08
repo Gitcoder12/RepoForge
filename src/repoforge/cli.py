@@ -816,10 +816,7 @@ def models_command(
     refresh: bool = typer.Option(
         False,
         "--refresh",
-        help=(
-            "Fetch public provider catalogues; without this flag the command is "
-            "offline/read-only."
-        ),
+        help="Fetch public provider catalogues; without this flag the command is offline/read-only.",
     ),
     output: Path = typer.Option(
         Path("data/discovered_models.json"),
@@ -846,8 +843,7 @@ def models_command(
                 not query_value
                 or query_value
                 in " ".join(
-                    str(row.get(field, ""))
-                    for field in ("provider", "model_id", "name")
+                    str(row.get(field, "")) for field in ("provider", "model_id", "name")
                 ).casefold()
             )
         ]
