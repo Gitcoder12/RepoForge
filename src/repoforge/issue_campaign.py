@@ -59,11 +59,15 @@ class GitHubIssue:
         ):
             raise ValueError("issue URL does not match the requested GitHub repository")
         raw_labels = payload.get("labels", [])
-        labels = tuple(
-            item["name"]
-            for item in raw_labels
-            if isinstance(item, dict) and isinstance(item.get("name"), str)
-        ) if isinstance(raw_labels, list) else ()
+        labels = (
+            tuple(
+                item["name"]
+                for item in raw_labels
+                if isinstance(item, dict) and isinstance(item.get("name"), str)
+            )
+            if isinstance(raw_labels, list)
+            else ()
+        )
         body = payload.get("body")
         return cls(
             repository=repository,
@@ -115,9 +119,7 @@ class GitHubIssueClient:
             raise ValueError("timeout must be positive")
         self.timeout = timeout
 
-    def list_open_issues(
-        self, repository: str, *, limit: int = 50
-    ) -> list[GitHubIssue]:
+    def list_open_issues(self, repository: str, *, limit: int = 50) -> list[GitHubIssue]:
         repository = validate_repository_name(repository)
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
             raise ValueError("limit must be between 1 and 500")
@@ -132,10 +134,7 @@ class GitHubIssueClient:
         issues: list[GitHubIssue] = []
         page = 1
         while len(issues) < limit:
-            url = (
-                f"{GITHUB_API}/repos/{repository}/issues"
-                f"?state=open&per_page=100&page={page}"
-            )
+            url = f"{GITHUB_API}/repos/{repository}/issues?state=open&per_page=100&page={page}"
             payload = _github_request(url, timeout=self.timeout)
             if not isinstance(payload, list):
                 raise CampaignError(f"invalid issue response for {repository}")
@@ -176,9 +175,7 @@ def run_command(
         ) from exc
     if check and result.returncode != 0:
         detail = (result.stderr or result.stdout).strip()[-1200:]
-        raise CampaignError(
-            f"command {Path(command[0]).name} exited {result.returncode}: {detail}"
-        )
+        raise CampaignError(f"command {Path(command[0]).name} exited {result.returncode}: {detail}")
     return result
 
 
@@ -233,9 +230,7 @@ def prepare_fork_workspace(
             "upstream belongs to the authenticated user; a separate repair fork is required"
         )
 
-    fork_check = run_command(
-        ["gh", "api", f"repos/{fork_repository}"], timeout=30, check=False
-    )
+    fork_check = run_command(["gh", "api", f"repos/{fork_repository}"], timeout=30, check=False)
     if fork_check.returncode != 0:
         run_command(["gh", "repo", "fork", issue.repository, "--clone=false"], timeout=180)
         fork_check = run_command(["gh", "api", f"repos/{fork_repository}"], timeout=30)
@@ -264,8 +259,13 @@ def prepare_fork_workspace(
         ],
         cwd=workspace,
     )
+    run_command(
+        ["git", "fetch", "--no-tags", "upstream", issue.default_branch],
+        cwd=workspace,
+        timeout=180,
+    )
     branch = f"repoforge/issue-{issue.number}-{_slug(issue.title)}"
-    run_command(["git", "checkout", "-b", branch], cwd=workspace)
+    run_command(["git", "checkout", "-b", branch, "FETCH_HEAD"], cwd=workspace)
     status = run_command(["git", "status", "--porcelain"], cwd=workspace)
     if status.stdout.strip():
         raise CampaignError("new fork workspace is not clean; refusing repair")

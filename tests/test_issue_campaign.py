@@ -137,8 +137,16 @@ def test_fork_preparation_verifies_parent_and_never_clones_upstream(tmp_path: Pa
     clone_command = next(
         command for command, _ in commands if command[:3] == ["gh", "repo", "clone"]
     )
+    fetch_command = next(
+        command for command, _ in commands if command[:3] == ["git", "fetch", "--no-tags"]
+    )
+    checkout_command = next(
+        command for command, _ in commands if command[:3] == ["git", "checkout", "-b"]
+    )
     assert clone_command[3] == "repairer/project"
     assert "upstream/project" not in clone_command
+    assert fetch_command[-2:] == ["upstream", "main"]
+    assert checkout_command[-1] == "FETCH_HEAD"
 
 
 def test_fork_preparation_rejects_a_non_fork(tmp_path: Path, monkeypatch):
