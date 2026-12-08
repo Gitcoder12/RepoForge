@@ -29,10 +29,9 @@ def sample_issue():
 
 def test_repository_names_require_owner_name_format():
     assert validate_repository_name("owner/repo") == "owner/repo"
-    with pytest.raises(ValueError):
-        validate_repository_name("../repo")
-    with pytest.raises(ValueError):
-        validate_repository_name("https://github.com/owner/repo")
+    for invalid in ("../repo", "./repo", "owner/..", "owner/.", "https://github.com/owner/repo"):
+        with pytest.raises(ValueError):
+            validate_repository_name(invalid)
 
 
 def test_issue_parser_rejects_pull_requests_and_mismatched_urls():

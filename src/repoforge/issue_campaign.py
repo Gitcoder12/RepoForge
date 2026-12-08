@@ -83,8 +83,13 @@ class GitHubIssue:
 
 def validate_repository_name(repository: str) -> str:
     value = repository.strip()
-    if not _REPOSITORY_RE.fullmatch(value):
-        raise ValueError("repository must use owner/name format")
+    parts = value.split("/")
+    if (
+        len(parts) != 2
+        or any(part in {"", ".", ".."} for part in parts)
+        or not _REPOSITORY_RE.fullmatch(value)
+    ):
+        raise ValueError("repository must use a safe owner/name format")
     return value
 
 
