@@ -72,8 +72,6 @@ def test_parse_repository_ignores_malformed_topics():
 
 def test_discovery_paginates_and_reports_complete_result(monkeypatch):
     import json as json_module
-    from io import BytesIO
-
     from repoforge import repo_inventory
 
     payloads = [
