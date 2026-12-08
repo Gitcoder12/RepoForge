@@ -33,6 +33,31 @@ specific to this integration in that folder in both repositories.
 5. Paginate until the source says complete; expose partial/inaccessible results and
    timestamps instead of presenting a partial search as "all repositories/models".
 
+## Repos Box implementation
+
+The current RepoForge branch includes `src/repoforge/repo_inventory.py` with bounded,
+read-only GitHub Search API discovery, canonical owner/name deduplication, source
+provenance, explicit partial-result reporting, operator-state preservation, and
+atomic local metadata persistence. The access token is read from an explicit argument
+or `GITHUB_TOKEN` and is never written to inventory records. Discovery does not clone,
+execute, or mutate repositories.
+
+The API search is bounded to at most 10 pages of at most 100 records each. A result
+includes the reported total, pages fetched, and a `partial` flag. It is not a claim
+that every GitHub repository has been indexed. The first test suite covers parsing,
+canonical identity, state preservation, bounds, and persistence; live API pagination
+and rate-limit behaviour still require integration tests.
+
+## Models Box implementation
+
+RepoForge already contains the model discovery, registry merge, model selector,
+Model Lab, Laser, and explicit provider failover paths. Public catalog discovery
+currently reads OpenRouter and a bounded Hugging Face listing. Model selection
+requires empirical task benchmarks; catalog discovery alone never qualifies a model.
+ARK's current Models Box separately discovers local Ollama models and stores
+evidence-backed stress-audit records. Hosted provider catalogue entries are not
+ARK safety verdicts.
+
 ## Repair branch invariant — mandatory
 
 **No target's original/default branch may be modified.** This applies to owned,
