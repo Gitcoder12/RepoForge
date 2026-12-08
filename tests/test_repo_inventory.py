@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 import json
 
 import pytest
@@ -8,8 +7,8 @@ from repoforge.repo_inventory import (
     discover_github_repositories,
     merge_repository_inventory,
     parse_github_repository,
-    save_repository_inventory,
     load_repository_inventory,
+    save_repository_inventory,
 )
 
 
