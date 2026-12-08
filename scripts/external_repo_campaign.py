@@ -214,7 +214,7 @@ def main() -> int:
     }
 
     report_path = out / "repoforge-15-repository-results.json"
-    report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+    report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     md = [
         "# RepoForge external repository campaign", "",
         f"- Requested: {report['summary']['requested']}",
@@ -245,12 +245,12 @@ def main() -> int:
            "- No target dependency installs, builds, generators, or benchmarks were run.",
            "- RepoRank is a hygiene heuristic, not a code-quality or security certification."]
     md_path = out / "repoforge-15-repository-results.md"
-    md_path.write_text("\\n".join(md) + "\\n", encoding="utf-8")
+    md_path.write_text("\n".join(md) + "\n", encoding="utf-8")
 
     summary_file = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_file:
         with open(summary_file, "a", encoding="utf-8") as handle:
-            handle.write("\\n".join(md) + "\\n")
+            handle.write("\n".join(md) + "\n")
 
     print(json.dumps(report["summary"], indent=2), flush=True)
     return 1 if report["summary"]["component_errors"] else 0
