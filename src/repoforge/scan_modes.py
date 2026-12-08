@@ -210,7 +210,8 @@ def scan_repository(repo_path: str | Path, options: ScanOptions | None = None) -
 
     scanned = sum(item["status"] == "scanned" for item in records)
     skipped = len(records) - scanned
-    complete = not truncated and not walk_errors and skipped == 0 and len(selected) == len(discovered)
+    complete = not truncated and not walk_errors and skipped == 0
+    repository_complete = complete and len(selected) == len(discovered)
     return {
         "schema_version": 1,
         "repository": root.name,
@@ -218,6 +219,7 @@ def scan_repository(repo_path: str | Path, options: ScanOptions | None = None) -
         "mode": selected_options.mode,
         "coverage": selected_options.coverage,
         "complete": complete,
+        "repository_complete": repository_complete,
         "summary": {
             "discovered_files": len(discovered),
             "selected_files": len(selected),
