@@ -5,12 +5,12 @@ graph; it does not scan files, import target code, or modify a repository.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from enum import Enum
-from typing import Iterable, Mapping
+from enum import StrEnum
 
 
-class GEBLens(str, Enum):
+class GEBLens(StrEnum):
     GODEL = "formal_limits"
     ESCHER = "recursion_and_cycles"
     BACH = "repeated_structure_and_emergence"
@@ -72,7 +72,8 @@ def analyze_dependency_graph(
                     reported_cycles.add(canonical)
                     findings.append(StructureFinding(
                         "dependency_cycle", GEBLens.ESCHER, cycle,
-                        "Dependency cycle found; inspect whether it is intentional and safely bounded.",
+                        "Dependency cycle found; inspect whether it is intentional "
+                        "and safely bounded.",
                     ))
         stack.pop()
         state[node] = 2
