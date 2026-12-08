@@ -816,7 +816,10 @@ def models_command(
     refresh: bool = typer.Option(
         False,
         "--refresh",
-        help="Fetch public provider catalogues; without this flag the command is offline/read-only.",
+        help=(
+            "Fetch public provider catalogues; without this flag the command is "
+            "offline/read-only."
+        ),
     ),
     output: Path = typer.Option(
         Path("data/discovered_models.json"),
@@ -826,7 +829,7 @@ def models_command(
     timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
 ) -> None:
     """Search the local model catalogue; refresh from public sources only when requested."""
-    from repoforge.model_discovery import load_catalog, merge_catalog, save_catalog, discover_models
+    from repoforge.model_discovery import discover_models, load_catalog, merge_catalog, save_catalog
 
     try:
         records = load_catalog(output)
