@@ -753,3 +753,109 @@ def favorite_remove(
         typer.echo(f"Could not remove favourite: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo("Favourite removed." if removed else "Favourite not found.")
+
+
+@app.command("repos")
+def repos_command(
+    query: str = typer.Argument(..., help="GitHub repository search expression."),
+    output: Path = typer.Option(
+        Path.home() / ".repoforge" / "repositories.json",
+        "--output",
+        help="Local metadata inventory destination.",
+    ),
+    token: str | None = typer.Option(
+        None,
+        "--token",
+        envvar="GITHUB_TOKEN",
+        help="Optional GitHub token; never written to the inventory.",
+    ),
+    max_pages: int = typer.Option(3, "--max-pages", min=1, max=10),
+    per_page: int = typer.Option(100, "--per-page", min=1, max=100),
+    timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
+) -> None:
+    """Discover public GitHub repositories and merge metadata into the local Repos Box."""
+    from repoforge.repo_inventory import (
+        discover_github_repositories,
+        load_repository_inventory,
+        merge_repository_inventory,
+        save_repository_inventory,
+    )
+
+    try:
+        discovered = discover_github_repositories(
+            query,
+            token=token,
+            timeout=timeout,
+            max_pages=max_pages,
+            per_page=per_page,
+        )
+        existing = load_repository_inventory(output)
+        merged = merge_repository_inventory(existing, discovered["repositories"])
+        save_repository_inventory(output, merged)
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Repository discovery failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    report = {
+        "query": discovered["query"],
+        "discovered_count": discovered["returned_count"],
+        "inventory_total": len(merged),
+        "pages_fetched": discovered["pages_fetched"],
+        "total_count_reported": discovered["total_count_reported"],
+        "partial": discovered["partial"],
+        "output": str(output.expanduser()),
+        "repositories": merged,
+    }
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
+@app.command("models")
+def models_command(
+    query: str = typer.Argument("", help="Optional model ID/name search text."),
+    provider: str | None = typer.Option(None, "--provider", help="Filter by provider."),
+    refresh: bool = typer.Option(
+        False,
+        "--refresh",
+        help="Fetch public provider catalogues; without this flag the command is offline/read-only.",
+    ),
+    output: Path = typer.Option(
+        Path("data/discovered_models.json"),
+        "--output",
+        help="Local model catalogue path.",
+    ),
+    timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
+) -> None:
+    """Search the local model catalogue; refresh from public sources only when requested."""
+    from repoforge.model_discovery import load_catalog, merge_catalog, save_catalog, discover_models
+
+    try:
+        records = load_catalog(output)
+        if refresh:
+            records = merge_catalog(records, discover_models(timeout=timeout))
+            save_catalog(output, records)
+        query_value = query.casefold().strip()
+        provider_value = provider.casefold().strip() if provider else ""
+        matches = [
+            row
+            for row in records
+            if (not provider_value or str(row.get("provider", "")).casefold() == provider_value)
+            and (
+                not query_value
+                or query_value
+                in " ".join(
+                    str(row.get(field, ""))
+                    for field in ("provider", "model_id", "name")
+                ).casefold()
+            )
+        ]
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Model catalogue operation failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    report = {
+        "catalog_total": len(records),
+        "matching_count": len(matches),
+        "refreshed": refresh,
+        "models": matches,
+    }
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
