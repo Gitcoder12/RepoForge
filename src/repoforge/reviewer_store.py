@@ -34,11 +34,10 @@ class ReviewerRequestStore:
     SCHEMA_VERSION = 1
 
     def __init__(self, database_path: str | Path) -> None:
-        self.database_path = str(database_path)
+        raw_path = str(database_path)
+        self.database_path = raw_path if raw_path == ":memory:" else str(Path(raw_path).expanduser())
         if self.database_path != ":memory:":
-            Path(self.database_path).expanduser().parent.mkdir(
-                parents=True, exist_ok=True
-            )
+            Path(self.database_path).parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
     def _connect(self) -> sqlite3.Connection:
@@ -116,7 +115,7 @@ class ReviewerRequestStore:
     def create(self, request: ReviewerRequest) -> int:
         """Insert a new request. Duplicate IDs are rejected, never overwritten."""
         payload = self._serialize(request)
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             try:
                 connection.execute("BEGIN IMMEDIATE")
                 connection.execute(
@@ -139,7 +138,7 @@ class ReviewerRequestStore:
         return 1
 
     def get(self, request_id: str) -> tuple[ReviewerRequest, int]:
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             row = connection.execute(
                 "SELECT payload, version FROM reviewer_requests WHERE request_id = ?",
                 (request_id,),
@@ -154,7 +153,7 @@ class ReviewerRequestStore:
             raise ValueError("expected_version must be at least 1")
         payload = self._serialize(request)
         updated_at = datetime.now(timezone.utc).isoformat()
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             try:
                 connection.execute("BEGIN IMMEDIATE")
                 cursor = connection.execute(
@@ -200,7 +199,7 @@ class ReviewerRequestStore:
             parameters.append(parsed_status.value)
         query += " ORDER BY created_at DESC, request_id LIMIT ?"
         parameters.append(limit)
-        with self._connect() as connection:
+        with closing(self._connect()) as connection:
             rows = connection.execute(query, parameters).fetchall()
         return [
             (self._deserialize(row["payload"]), int(row["version"]))
