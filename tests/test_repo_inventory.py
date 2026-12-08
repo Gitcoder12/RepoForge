@@ -1,8 +1,10 @@
 import json
 
 import pytest
+from typer.testing import CliRunner
 
 from repoforge import repo_inventory
+from repoforge.cli import app
 from repoforge.repo_inventory import (
     canonical_repository_key,
     discover_github_repositories,
@@ -150,3 +152,35 @@ def test_discovery_marks_bounded_results_partial(monkeypatch):
     result = discover_github_repositories("language:python", max_pages=1, per_page=1)
     assert result["returned_count"] == 1
     assert result["partial"] is True
+
+
+
+def test_repos_box_cli_persists_inventory(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        repo_inventory,
+        "discover_github_repositories",
+        lambda *_args, **_kwargs: {
+            "query": "language:python",
+            "repositories": [
+                {"key": "owner/repo", "status": "discovered", "enabled": False}
+            ],
+            "pages_fetched": 1,
+            "total_count_reported": 1,
+            "partial": False,
+        },
+    )
+    destination = tmp_path / "repos.json"
+    result = CliRunner().invoke(
+        app,
+        ["repos", "language:python", "--output", str(destination)],
+    )
+    assert result.exit_code == 0, result.output
+    assert load_repository_inventory(destination)[0]["key"] == "owner/repo"
+    assert '"partial": false' in result.output
+
+
+def test_models_box_cli_reads_catalog_without_network(tmp_path):
+    destination = tmp_path / "models.json"
+    result = CliRunner().invoke(app, ["models", "--output", str(destination)])
+    assert result.exit_code == 0, result.output
+    assert '"catalog_total": 0' in result.output
