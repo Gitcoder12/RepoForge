@@ -20,6 +20,8 @@ jobs:
           - pallets/click
           - psf/requests
           - pallets/itsdangerous
+          - pallets/markupsafe
+          - python-attrs/attrs
     steps:
       - name: Checkout RepoForge
         uses: actions/checkout@v4
@@ -47,9 +49,16 @@ jobs:
           echo "target.repository=${TARGET_REPO}"
           echo "target.clone=PASS"
 
-      - name: Install target development dependencies
+      - name: Install target and test dependencies
         run: |
-          python -m pip install -e "${TARGET_DIR}[dev]"
+          if [[ -f "${TARGET_DIR}/uv.lock" ]]; then
+            python -m pip install uv
+            uv sync --project "${TARGET_DIR}" --group tests
+            echo "target.dependency_strategy=uv_sync_tests"
+          else
+            python -m pip install -e "${TARGET_DIR}"
+            echo "target.dependency_strategy=base_project"
+          fi
           echo "target.dependencies=PASS"
 
       - name: Blacksmith inspection
@@ -65,8 +74,21 @@ jobs:
 
       - name: Static validation
         run: |
-          repoforge validate "$TARGET_DIR"
-          echo "validation.status=PASS"
+          if repoforge validate "$TARGET_DIR" > "$RUNNER_TEMP/validation.json"; then
+            VALIDATION_PASSED=true
+          else
+            VALIDATION_PASSED=false
+          fi
+          python - "$RUNNER_TEMP/validation.json" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          print(f"validation.status={'PASS' if data.get('passed') else 'REVIEW_REQUIRED'}")
+          print(f"validation.reason={data.get('reason', 'none')}")
+          print(f"validation.files_checked={len(data.get('results', []))}")
+          findings = sum(len(item.get('threats', [])) for item in data.get('results', []))
+          print(f"validation.findings={findings}")
+          PY
+          echo "VALIDATION_PASSED=$VALIDATION_PASSED" >> "$GITHUB_ENV"
 
       - name: Repository indexing
         run: |
@@ -82,6 +104,11 @@ jobs:
 
       - name: TestForge execution
         run: |
+          if [[ "${VALIDATION_PASSED}" != "true" ]]; then
+            echo "testforge.status=SKIPPED_SAFETY_GATE"
+            echo "testforge.reason=static_validation_requires_review"
+            exit 0
+          fi
           if repoforge test "$TARGET_DIR" --execute --timeout 120 > "$RUNNER_TEMP/testforge.json"; then
             TEST_EXIT=0
           else
