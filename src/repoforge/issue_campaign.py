@@ -245,13 +245,9 @@ def prepare_fork_workspace(
     except (json.JSONDecodeError, AttributeError) as exc:
         raise CampaignError("could not verify the newly-created fork") from exc
     if fork_data.get("fork") is not True or parent_name != issue.repository:
-        raise CampaignError(
-            f"{fork_repository} is not a verified fork of {issue.repository}"
-        )
+        raise CampaignError(f"{fork_repository} is not a verified fork of {issue.repository}")
 
-    workspace = root / (
-        f"{repo_owner}--{repo_name}--issue-{issue.number}"
-    )
+    workspace = root / (f"{repo_owner}--{repo_name}--issue-{issue.number}")
     if workspace.exists():
         raise CampaignError(f"workspace already exists; refusing to reuse: {workspace}")
     run_command(["gh", "repo", "clone", fork_repository, str(workspace)], timeout=300)
