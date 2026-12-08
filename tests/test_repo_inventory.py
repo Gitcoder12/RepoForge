@@ -34,8 +34,12 @@ def test_parse_repository_keeps_provenance_and_unknowns():
     assert row["stars"] is None
 
 def test_merge_preserves_operator_state():
-    old = [{"key": "owner/repo", "status": "blocked", "enabled": False, "operator_note": "review"}]
-    new = [{"key": "owner/repo", "status": "discovered", "enabled": True, "description": "fresh"}]
+    old = [
+        {"key": "owner/repo", "status": "blocked", "enabled": False, "operator_note": "review"}
+    ]
+    new = [
+        {"key": "owner/repo", "status": "discovered", "enabled": True, "description": "fresh"}
+    ]
     result = merge_repository_inventory(old, new)
     assert result[0]["status"] == "blocked"
     assert result[0]["enabled"] is False
@@ -69,16 +73,12 @@ def test_discovery_paginates_and_reports_complete_result(monkeypatch):
         {
             "total_count": 2,
             "incomplete_results": False,
-            "items": [
-                {"name": "one", "owner": {"login": "owner"}, "topics": ["python"]}
-            ],
+            "items": [{"name": "one", "owner": {"login": "owner"}, "topics": ["python"]}],
         },
         {
             "total_count": 2,
             "incomplete_results": False,
-            "items": [
-                {"name": "two", "owner": {"login": "owner"}, "topics": []}
-            ],
+            "items": [{"name": "two", "owner": {"login": "owner"}, "topics": []}],
         },
     ]
     calls = []
@@ -150,9 +150,7 @@ def test_repos_box_cli_persists_inventory(tmp_path, monkeypatch):
         "discover_github_repositories",
         lambda *_args, **_kwargs: {
             "query": "language:python",
-            "repositories": [
-                {"key": "owner/repo", "status": "discovered", "enabled": False}
-            ],
+            "repositories": [{"key": "owner/repo", "status": "discovered", "enabled": False}],
             "pages_fetched": 1,
             "total_count_reported": 1,
             "partial": False,
