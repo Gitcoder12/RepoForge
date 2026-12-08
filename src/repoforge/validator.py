@@ -1,5 +1,7 @@
 import ast
 import asyncio
+import os
+from concurrent.futures import ThreadPoolExecutor
 import logging
 from pathlib import Path
 from typing import Any
@@ -173,8 +175,17 @@ class Validator:
                     continue
                 candidates.append(resolved)
 
-        for file_path in candidates:
-            results.append(self._check_syntax(file_path))
+        # AST parsing and file reads are independent. Keep tiny validations
+        # sequential to avoid executor overhead; fan out larger scans with a
+        # bounded worker count and executor.map's stable input ordering.
+        if len(candidates) >= 8:
+            workers = min(32, (os.cpu_count() or 1) + 4, len(candidates))
+            with ThreadPoolExecutor(
+                max_workers=workers, thread_name_prefix="repoforge-validate"
+            ) as pool:
+                results.extend(pool.map(self._check_syntax, candidates))
+        else:
+            results.extend(self._check_syntax(path) for path in candidates)
 
         failed = [item for item in results if not item["passed"]]
         if invalid_paths or failed:
