@@ -14,6 +14,7 @@ from repoforge.repo_inventory import (
     save_repository_inventory,
 )
 
+
 def test_canonical_key_is_case_insensitive():
     assert canonical_repository_key("GitCoder12", "RepoForge") == "gitcoder12/repoforge"
 
