@@ -267,7 +267,6 @@ def test_validate_cli_only_reports_failed_files_and_shows_threats(tmp_path) -> N
     assert "escape.py: path escapes repository root" in result.output
 
 
-
 def test_project_recall_cli_finds_pipeweb_by_purpose():
     result = CliRunner().invoke(app, ["find", "global network flow explorer"])
 
