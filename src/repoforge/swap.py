@@ -98,8 +98,13 @@ class SwapEngine:
         with self._lock:
             if resource_id not in self._active:
                 request = SwapRequest(resource_id, None, replacement)
-                audit_id = self._record(request, "rejected", "resource is not registered")
-                return SwapResult(False, "rejected", resource_id, "resource is not registered", audit_id)
+                audit_id = self._record(
+                    request, "rejected", "resource is not registered"
+                )
+                return SwapResult(
+                    False, "rejected", resource_id,
+                    "resource is not registered", audit_id
+                )
 
             current = self._active[resource_id]
             request = SwapRequest(resource_id, current, replacement)
@@ -123,19 +128,30 @@ class SwapEngine:
                     raise _SwapRejected("replacement health check failed")
 
                 self._active[resource_id] = replacement
-                audit_id = self._record(request, "committed", "swap validated and committed")
-                return SwapResult(True, "committed", resource_id, "swap validated and committed", audit_id)
+                audit_id = self._record(
+                    request, "committed", "swap validated and committed"
+                )
+                return SwapResult(
+                    True, "committed", resource_id,
+                    "swap validated and committed", audit_id
+                )
             except Exception as exc:
                 rollback_error: str | None = None
                 if activation_started and rollback is not None:
                     try:
                         rollback(current, replacement, token)
-                    except Exception as rollback_exc:  # keep original failure in the result
+                    except Exception as rollback_exc:  # keep original failure in result
                         rollback_error = type(rollback_exc).__name__
-                reason = str(exc) if isinstance(exc, _SwapRejected) else f"callback failed: {type(exc).__name__}"
+                if isinstance(exc, _SwapRejected):
+                    reason = str(exc)
+                else:
+                    reason = f"callback failed: {type(exc).__name__}"
                 if rollback_error:
                     reason = f"{reason}; rollback callback failed: {rollback_error}"
-                status = "rejected" if isinstance(exc, _SwapRejected) and not activation_started else "rolled_back"
+                if isinstance(exc, _SwapRejected) and not activation_started:
+                    status = "rejected"
+                else:
+                    status = "rolled_back"
                 audit_id = self._record(request, status, reason)
                 return SwapResult(False, status, resource_id, reason, audit_id)
 
