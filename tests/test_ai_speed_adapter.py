@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 from collections.abc import AsyncGenerator
-from itertools import count
-
 import pytest
 
 from repoforge.ai_speed_adapter import AISpeedAdapter, SpeedRouteExhaustedError
