@@ -8,8 +8,9 @@ model selector.
 1. The existing selector first filters candidates by task tier, benchmark sample count,
    minimum quality, minimum reliability, safety-monitor compatibility and independent
    final-review requirements.
-2. Only eligible endpoints are ranked by observed runtime EWMA latency. Endpoints
-   without runtime observations use their benchmark p95 latency.
+2. Realtime tasks rank eligible endpoints by observed runtime EWMA latency. Endpoints
+   without runtime observations use benchmark p95 latency. Batch and background tasks
+   preserve quality-first, reliability-second ordering; runtime latency breaks ties.
 3. The chosen endpoint is called. Connection, timeout and unusable-response failures
    may advance to the next explicitly configured, still-qualified endpoint.
 4. Authentication, configuration and request errors stop immediately. Rate-limit
