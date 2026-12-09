@@ -2,7 +2,12 @@ from __future__ import annotations
 
 import pytest
 
-from repoforge.project_recall import PROJECTS, format_project_results, resolve_project, search_projects
+from repoforge.project_recall import (
+    PROJECTS,
+    format_project_results,
+    resolve_project,
+    search_projects,
+)
 
 
 def test_catalog_contains_the_three_canonical_project_identities():
