@@ -43,7 +43,8 @@ PROJECTS: tuple[dict[str, Any], ...] = (
         "repository_url": "https://github.com/Gitcoder12/RepoForge",
         "summary": (
             "Repository engineering toolkit for codebase indexing, repository audits, test "
-            "discovery, validation, model-assisted repair proposals and controlled software changes."
+            "discovery, validation, model-assisted repair proposals and controlled "
+            "software changes."
         ),
         "aliases": (
             "RepoForge", "Repo Forge", "RepoForge Omega", "Repository Engineering Forge",
@@ -59,7 +60,10 @@ PROJECTS: tuple[dict[str, Any], ...] = (
             "repository quality audit", "AI software engineering agent", "multi repository tooling",
             "model routing", "AI speed routing", "model latency",
         ),
-        "remember_as": "the AI tool that inspects codebases, discovers tests and proposes controlled improvements",
+        "remember_as": (
+            "the AI tool that inspects codebases, discovers tests and proposes "
+            "controlled improvements"
+        ),
         "distinguish_from": (
             "not an autonomous-agent alignment certification system",
             "not primarily a geographic infrastructure map",
@@ -182,7 +186,11 @@ def resolve_project(
     query: str, *, minimum_score: int = 88, margin: int = 8
 ) -> dict[str, Any] | None:
     """Return one confident unique match; return None when the query is ambiguous."""
-    if isinstance(minimum_score, bool) or not isinstance(minimum_score, int) or not 1 <= minimum_score <= 100:
+    if (
+        isinstance(minimum_score, bool)
+        or not isinstance(minimum_score, int)
+        or not 1 <= minimum_score <= 100
+    ):
         raise ValueError("minimum_score must be an integer from 1 to 100")
     if isinstance(margin, bool) or not isinstance(margin, int) or margin < 0:
         raise ValueError("margin must be a non-negative integer")
@@ -200,8 +208,9 @@ def format_project_results(query: str, results: list[dict[str, Any]]) -> str:
         return f"No project matched {query!r}. Try a project name, capability or remembered phrase."
     lines = [f"Project recall: {query}"]
     for number, result in enumerate(results, start=1):
+        label = f"{number}. {result['display_name']} ({result['repository_name']})"
         lines.extend((
-            f"{number}. {result['display_name']} ({result['repository_name']}) — score {result['score']}/100",
+            f"{label} — score {result['score']}/100",
             f"   {result['repository_url']}",
             f"   Remember it as: {result['remember_as']}",
             f"   Matched: {', '.join(result['matched_on']) or 'related keywords'}",
