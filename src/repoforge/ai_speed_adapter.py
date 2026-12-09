@@ -154,16 +154,28 @@ class AISpeedAdapter:
         if not available:
             raise SpeedRouteExhaustedError(())
 
-        # Latency is optimized only after all benchmark-based eligibility gates pass.
-        available.sort(
-            key=lambda item: (
-                item[2],
-                -item[0].benchmark.quality,
-                -item[0].benchmark.reliability,
-                item[0].profile.provider,
-                item[0].profile.model,
+        # Realtime optimizes tail latency after quality/reliability gates.
+        # Batch/background preserve the selector's quality-first policy.
+        if task.urgency == "realtime":
+            available.sort(
+                key=lambda item: (
+                    item[2],
+                    -item[0].benchmark.quality,
+                    -item[0].benchmark.reliability,
+                    item[0].profile.provider,
+                    item[0].profile.model,
+                )
             )
-        )
+        else:
+            available.sort(
+                key=lambda item: (
+                    -item[0].benchmark.quality,
+                    -item[0].benchmark.reliability,
+                    item[2],
+                    item[0].profile.provider,
+                    item[0].profile.model,
+                )
+            )
         return [(selection, key) for selection, key, _ in available]
 
     @staticmethod
