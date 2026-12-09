@@ -237,7 +237,6 @@ class AISpeedAdapter:
             started = self._clock()
             try:
                 response = provider.generate(prompt, system_prompt=system_prompt, **kwargs)
-                elapsed_ms = max(0.0, (self._clock() - started) * 1000)
                 if not isinstance(response, str) or not response.strip():
                     raise ProviderResponseError("Provider returned an empty or unusable response.")
             except ProviderError as exc:
@@ -269,6 +268,7 @@ class AISpeedAdapter:
                 )
                 raise
 
+            elapsed_ms = max(0.0, (self._clock() - started) * 1000)
             self._record_success(key, elapsed_ms)
             attempts.append(
                 SpeedAttempt(
