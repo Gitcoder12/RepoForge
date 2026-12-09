@@ -290,8 +290,11 @@ class AISpeedAdapter:
                 latency_ms=round(elapsed_ms, 3),
                 attempts=tuple(attempts),
                 reason=(
-                    "fastest runtime EWMA among benchmark-qualified endpoints; "
-                    "quality and reliability thresholds remained mandatory"
+                    "lowest runtime EWMA among benchmark-qualified endpoints after "
+                    "quality/reliability gates"
+                    if task.urgency == "realtime"
+                    else "highest benchmarked quality, then reliability; "
+                    "runtime latency is the tie-breaker"
                 ),
             )
 
