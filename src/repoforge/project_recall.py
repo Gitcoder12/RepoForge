@@ -1,4 +1,5 @@
 """Offline project-name and purpose recall for the Gitcoder12 project family."""
+
 from __future__ import annotations
 
 import re
@@ -18,16 +19,31 @@ PROJECTS: tuple[dict[str, Any], ...] = (
             "goal adherence, reward hacking and safety under controlled GridWorld perturbations."
         ),
         "aliases": (
-            "ARK", "ARK Alpha", "Alignment and Reliability Kit",
-            "Autonomous AI Reliability Research", "AI Agent Safety Evaluator",
-            "Agent Alignment Testbed", "AI Alignment Research Sandbox",
-            "Goal Drift and Reward Hacking Testbed", "AI Safety Monitor and Evaluation Suite",
+            "ARK",
+            "ARK Alpha",
+            "Alignment and Reliability Kit",
+            "Autonomous AI Reliability Research",
+            "AI Agent Safety Evaluator",
+            "Agent Alignment Testbed",
+            "AI Alignment Research Sandbox",
+            "Goal Drift and Reward Hacking Testbed",
+            "AI Safety Monitor and Evaluation Suite",
         ),
         "search_terms": (
-            "autonomous agents", "agent behaviour evaluation", "goal adherence", "goal drift",
-            "reward conflict", "reward hacking", "false goals", "observation noise",
-            "action delay", "adversarial perturbations", "safety monitoring",
-            "alignment robustness", "robotics simulation", "AI safety research",
+            "autonomous agents",
+            "agent behaviour evaluation",
+            "goal adherence",
+            "goal drift",
+            "reward conflict",
+            "reward hacking",
+            "false goals",
+            "observation noise",
+            "action delay",
+            "adversarial perturbations",
+            "safety monitoring",
+            "alignment robustness",
+            "robotics simulation",
+            "AI safety research",
             "model latency instrumentation",
         ),
         "remember_as": "the autonomous-agent alignment and safety-testing repository",
