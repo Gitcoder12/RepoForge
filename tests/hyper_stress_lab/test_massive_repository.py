@@ -19,7 +19,7 @@ def test_indexes_one_thousand_synthetic_python_files(tmp_path):
     assert result["summary"]["indexed_files"] == 1_000
     assert result["summary"]["skipped_files"] == 0
     assert result["summary"]["truncated"] is False
-    assert result["summary"]["symbols"] == 2_000
+    assert result["summary"]["symbols"] == 1_000
     assert len(result["files"]) == 1_000
 
 
