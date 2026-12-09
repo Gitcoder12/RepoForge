@@ -1,4 +1,5 @@
 """Hyper Stress Lab tests for the transactional swap engine."""
+
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
