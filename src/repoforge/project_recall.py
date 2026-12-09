@@ -54,11 +54,21 @@ PROJECTS: tuple[dict[str, Any], ...] = (
             "Multi-Repository Engineering Toolkit",
         ),
         "search_terms": (
-            "software repository", "codebase indexing", "source code structure",
-            "static validation", "test command discovery", "dependency mapping",
-            "safe repair proposals", "approved code changes", "branch isolated repairs",
-            "repository quality audit", "AI software engineering agent", "multi repository tooling",
-            "model routing", "AI speed routing", "model latency",
+            "software repository",
+            "codebase indexing",
+            "source code structure",
+            "static validation",
+            "test command discovery",
+            "dependency mapping",
+            "safe repair proposals",
+            "approved code changes",
+            "branch isolated repairs",
+            "repository quality audit",
+            "AI software engineering agent",
+            "multi repository tooling",
+            "model routing",
+            "AI speed routing",
+            "model latency",
         ),
         "remember_as": (
             "the AI tool that inspects codebases, discovers tests and proposes "
@@ -156,9 +166,7 @@ def search_projects(query: str, *, limit: int = 3) -> list[dict[str, Any]]:
                 evidence.append(f"{label}: {phrase}")
 
         if len(words) >= 2:
-            phrase_tokens = _tokens(" ".join(
-                (*project["aliases"], *project["search_terms"])
-            ))
+            phrase_tokens = _tokens(" ".join((*project["aliases"], *project["search_terms"])))
             coverage = len(words & phrase_tokens) / len(words)
             if coverage >= 0.60:
                 partial = round(50 + 30 * coverage)
@@ -166,17 +174,19 @@ def search_projects(query: str, *, limit: int = 3) -> list[dict[str, Any]]:
                     score, evidence = partial, ["purpose: combined keyword match"]
 
         if score >= _MIN_SCORE:
-            results.append({
-                "project_id": project["project_id"],
-                "display_name": project["display_name"],
-                "repository_name": project["repository_name"],
-                "repository_url": project["repository_url"],
-                "summary": project["summary"],
-                "remember_as": project["remember_as"],
-                "distinguish_from": list(project["distinguish_from"]),
-                "score": score,
-                "matched_on": evidence[:3],
-            })
+            results.append(
+                {
+                    "project_id": project["project_id"],
+                    "display_name": project["display_name"],
+                    "repository_name": project["repository_name"],
+                    "repository_url": project["repository_url"],
+                    "summary": project["summary"],
+                    "remember_as": project["remember_as"],
+                    "distinguish_from": list(project["distinguish_from"]),
+                    "score": score,
+                    "matched_on": evidence[:3],
+                }
+            )
 
     results.sort(key=lambda row: (-row["score"], row["display_name"].casefold()))
     return results[:limit]
@@ -209,10 +219,12 @@ def format_project_results(query: str, results: list[dict[str, Any]]) -> str:
     lines = [f"Project recall: {query}"]
     for number, result in enumerate(results, start=1):
         label = f"{number}. {result['display_name']} ({result['repository_name']})"
-        lines.extend((
-            f"{label} — score {result['score']}/100",
-            f"   {result['repository_url']}",
-            f"   Remember it as: {result['remember_as']}",
-            f"   Matched: {', '.join(result['matched_on']) or 'related keywords'}",
-        ))
+        lines.extend(
+            (
+                f"{label} — score {result['score']}/100",
+                f"   {result['repository_url']}",
+                f"   Remember it as: {result['remember_as']}",
+                f"   Matched: {', '.join(result['matched_on']) or 'related keywords'}",
+            )
+        )
     return "\n".join(lines)
