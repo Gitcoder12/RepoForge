@@ -5,6 +5,18 @@
 **Versioning rule:** 0.x numbers are software/package development versions. V1–V6 are product roadmap generations, not published package releases. They must never be used interchangeably.
 
 
+## Project Recall
+
+Find a project even when you remember its purpose rather than its repository name:
+
+```powershell
+repoforge find "AI codebase repair"
+repoforge find "goal drift reward hacking"
+repoforge find "global network flow explorer"
+```
+
+The offline recall index covers ARK Alpha, RepoForge Omega and PipeWeb Gamma. It prints canonical repository links and matching evidence; close or ambiguous queries remain a ranked list rather than an automatic guess.
+
 ## Current verified status — 2026-12-06
 
 **Package version:** `0.6.0` in `pyproject.toml`. This is development metadata, not evidence of a stable release. No release tag was verified in this review.
