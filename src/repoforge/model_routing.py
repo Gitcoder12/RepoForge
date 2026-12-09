@@ -191,8 +191,7 @@ class ModelSelector:
             if not result.safety_monitor_compatible:
                 continue
             same_as_producer = (
-                task.producer_model == profile.model
-                and task.producer_provider == profile.provider
+                task.producer_model == profile.model and task.producer_provider == profile.provider
             )
             if task.quality_gate and same_as_producer:
                 continue
