@@ -37,8 +37,7 @@ class SpeedRouteExhaustedError(RuntimeError):
     def __init__(self, attempts: tuple["SpeedAttempt", ...]) -> None:
         self.attempts = attempts
         summary = ", ".join(
-            f"{item.provider}/{item.model}:{item.error_type or item.status}"
-            for item in attempts
+            f"{item.provider}/{item.model}:{item.error_type or item.status}" for item in attempts
         )
         super().__init__(f"AI speed route exhausted ({summary or 'all candidates unavailable'}).")
 
@@ -133,18 +132,14 @@ class AISpeedAdapter:
                 raise ValueError(f"Missing provider endpoint for {key[0]}/{key[1]}.")
             advertised = self.providers[key].models
             if advertised and profile.model not in advertised:
-                raise ValueError(
-                    f"Endpoint {key[0]} does not advertise configured model {key[1]}."
-                )
+                raise ValueError(f"Endpoint {key[0]} does not advertise configured model {key[1]}.")
 
     @staticmethod
     def _key(selection: ModelSelection, task: TaskSpec) -> tuple[str, str, str]:
         profile = selection.profile
         return (profile.provider, profile.model, task.task_type)
 
-    def _rank(
-        self, task: TaskSpec
-    ) -> list[tuple[ModelSelection, tuple[str, str, str]]]:
+    def _rank(self, task: TaskSpec) -> list[tuple[ModelSelection, tuple[str, str, str]]]:
         qualified = self.selector.rank(task, self.models, self.benchmarks)
         available = []
         for selection in qualified:
@@ -179,9 +174,7 @@ class AISpeedAdapter:
         index = max(0, ceil(percentile * len(ordered)) - 1)
         return round(ordered[index], 3)
 
-    def _record_success(
-        self, key: tuple[str, str, str], latency_ms: float
-    ) -> None:
+    def _record_success(self, key: tuple[str, str, str], latency_ms: float) -> None:
         stats = self._stats.setdefault(key, _RuntimeStats())
         stats.calls += 1
         stats.successes += 1
@@ -315,12 +308,8 @@ class AISpeedAdapter:
                         if stats.ewma_latency_ms is not None
                         else None
                     ),
-                    "observed_p95_latency_ms": self._percentile(
-                        stats.latency_samples_ms, 0.95
-                    ),
-                    "circuit_open": (
-                        stats.consecutive_failures >= self.circuit_breaker_failures
-                    ),
+                    "observed_p95_latency_ms": self._percentile(stats.latency_samples_ms, 0.95),
+                    "circuit_open": (stats.consecutive_failures >= self.circuit_breaker_failures),
                 }
             )
         return records
