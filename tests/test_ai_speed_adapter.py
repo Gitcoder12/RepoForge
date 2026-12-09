@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from collections.abc import AsyncGenerator
+
 import pytest
 
 from repoforge.ai_speed_adapter import AISpeedAdapter, SpeedRouteExhaustedError
 from repoforge.base import BaseProvider
-from repoforge.model_routing import ModelBenchmark, ModelProfile, TaskSpec
+from repoforge.model_routing import ModelBenchmark, ModelProfile, NoQualifiedModelError, TaskSpec
 from repoforge.providers.errors import ProviderAuthenticationError, ProviderTimeoutError
 
 
@@ -155,7 +156,7 @@ def test_no_qualified_benchmark_remains_a_hard_gate():
         }
     )
     speed.benchmarks = {}
-    with pytest.raises(Exception, match="No benchmark-qualified"):
+    with pytest.raises(NoQualifiedModelError, match="No benchmark-qualified"):
         speed.generate(TaskSpec("interactive", urgency="realtime"), "hello")
 
 
