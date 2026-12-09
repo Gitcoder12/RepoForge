@@ -4,6 +4,7 @@ The engine is deliberately backend-agnostic: callers provide compatibility,
 state-transfer, activation, health-check, authorization, and rollback hooks.
 It never starts processes, unloads models, or mutates hardware by itself.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -98,12 +99,9 @@ class SwapEngine:
         with self._lock:
             if resource_id not in self._active:
                 request = SwapRequest(resource_id, None, replacement)
-                audit_id = self._record(
-                    request, "rejected", "resource is not registered"
-                )
+                audit_id = self._record(request, "rejected", "resource is not registered")
                 return SwapResult(
-                    False, "rejected", resource_id,
-                    "resource is not registered", audit_id
+                    False, "rejected", resource_id, "resource is not registered", audit_id
                 )
 
             current = self._active[resource_id]
@@ -128,12 +126,9 @@ class SwapEngine:
                     raise _SwapRejected("replacement health check failed")
 
                 self._active[resource_id] = replacement
-                audit_id = self._record(
-                    request, "committed", "swap validated and committed"
-                )
+                audit_id = self._record(request, "committed", "swap validated and committed")
                 return SwapResult(
-                    True, "committed", resource_id,
-                    "swap validated and committed", audit_id
+                    True, "committed", resource_id, "swap validated and committed", audit_id
                 )
             except Exception as exc:
                 rollback_error: str | None = None
