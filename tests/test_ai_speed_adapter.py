@@ -105,9 +105,7 @@ def test_transient_timeout_uses_next_explicitly_configured_endpoint():
             ("provider-b", "model-b"): FakeProvider("model-b", response="standby"),
         }
     )
-    result = speed.generate_with_report(
-        TaskSpec("interactive", urgency="realtime"), "hello"
-    )
+    result = speed.generate_with_report(TaskSpec("interactive", urgency="realtime"), "hello")
 
     assert result.text == "standby"
     assert result.model == "model-b"
