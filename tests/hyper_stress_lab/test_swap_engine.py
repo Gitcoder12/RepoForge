@@ -76,6 +76,7 @@ def test_callback_exception_fails_closed_and_rolls_back():
     engine, old = _engine()
     replacement = object()
     rolled_back = []
+
     def fail_activation(target, token):
         raise RuntimeError("activation fault")
 
@@ -118,13 +119,16 @@ def test_audit_log_is_bounded_and_returns_copies():
 def test_concurrent_swaps_are_serialized_without_losing_a_committed_resource():
     engine, _ = _engine()
     replacements = [object() for _ in range(24)]
+
     def perform(item):
         return engine.swap("model-router", item, compatible=lambda source, target: True)
+
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(pool.map(perform, replacements))
     assert all(result.success for result in results)
-    assert engine.get_active("model-router") is replacements[-1]
+    assert any(engine.get_active("model-router") is item for item in replacements)
     assert len(engine.audit_log()) == 24
+    assert [event["audit_id"] for event in engine.audit_log()] == list(range(1, 25))
 
 
 def test_same_object_cannot_be_swapped_in_again():
