@@ -143,7 +143,7 @@ class SwapEngine:
                     reason = f"callback failed: {type(exc).__name__}"
                 if rollback_error:
                     reason = f"{reason}; rollback callback failed: {rollback_error}"
-                if isinstance(exc, _SwapRejected) and not activation_started:
+                if not activation_started:
                     status = "rejected"
                 else:
                     status = "rolled_back"
