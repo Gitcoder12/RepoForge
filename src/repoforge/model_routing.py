@@ -218,13 +218,14 @@ class ModelSelector:
         else:
             candidates.sort(
                 key=lambda item: (
-                    -item[1].quality,
-                    -item[1].reliability,
-                    item[1].p95_latency_ms,
-                    item[1].p50_latency_ms,
+                    item[1].quality,
+                    item[1].reliability,
+                    -item[1].p95_latency_ms,
+                    -item[1].p50_latency_ms,
                     item[0].provider,
                     item[0].model,
-                )
+                ),
+                reverse=True,
             )
             reason = "highest measured task quality, then reliability, then latency"
 
