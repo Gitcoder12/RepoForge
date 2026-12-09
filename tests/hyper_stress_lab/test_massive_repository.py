@@ -32,9 +32,7 @@ def test_large_repository_limit_is_explicit_and_deterministic(tmp_path):
     assert first["summary"]["indexed_files"] == 128
     assert first["summary"]["skipped_files"] == 128
     assert first["summary"]["truncated"] is True
-    assert [item["path"] for item in first["files"]] == [
-        item["path"] for item in second["files"]
-    ]
+    assert [item["path"] for item in first["files"]] == [item["path"] for item in second["files"]]
     assert first["files"][0]["path"] == "module_00000.py"
     assert first["files"][-1]["path"] == "module_00127.py"
 
