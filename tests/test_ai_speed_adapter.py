@@ -96,6 +96,33 @@ def test_runtime_latency_changes_next_model_selection():
     assert telemetry[1]["success_rate"] == 1.0
 
 
+def test_batch_task_preserves_quality_priority_over_raw_speed():
+    models = {
+        "deep": ModelProfile("deep", "provider-a", "quality-model"),
+        "mid": ModelProfile("mid", "provider-b", "fast-model"),
+    }
+    benchmarks = {
+        ("provider-a", "quality-model", "architecture"): benchmark(
+            p95=600, quality=0.97, reliability=0.99
+        ),
+        ("provider-b", "fast-model", "architecture"): benchmark(
+            p95=120, quality=0.90, reliability=0.99
+        ),
+    }
+    speed = AISpeedAdapter(
+        models=models,
+        benchmarks=benchmarks,
+        providers={
+            ("provider-a", "quality-model"): FakeProvider("quality-model"),
+            ("provider-b", "fast-model"): FakeProvider("fast-model"),
+        },
+    )
+
+    result = speed.generate_with_report(TaskSpec("architecture", urgency="batch"), "design")
+
+    assert result.model == "quality-model"
+
+
 def test_transient_timeout_uses_next_explicitly_configured_endpoint():
     speed = adapter(
         {
