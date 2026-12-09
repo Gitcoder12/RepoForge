@@ -168,43 +168,43 @@ class ModelSelector:
             return ("mid", "deep") if task.complexity <= 3 else ("deep", "mid")
         return ("mid", "deep")
 
-    def pick(
+    def rank(
         self,
         task: TaskSpec,
         models: Mapping[str, ModelProfile],
         benchmarks: Mapping[tuple[str, str, str], ModelBenchmark],
-    ) -> ModelSelection:
+    ) -> list[ModelSelection]:
+        """Return every eligible candidate in the established deterministic order."""
         tiers = self._allowed_tiers(task)
         candidates: list[tuple[ModelProfile, ModelBenchmark]] = []
-        for tier in tiers:
-            for profile in models.values():
-                if profile.tier != tier:
-                    continue
-                result = benchmarks.get((profile.provider, profile.model, task.task_type))
-                if result is None or result.sample_count < self.minimum_samples:
-                    continue
-                if (
-                    result.quality < task.minimum_quality
-                    or result.reliability < task.minimum_reliability
-                ):
-                    continue
-                if not result.safety_monitor_compatible:
-                    continue
-                same_as_producer = (
-                    task.producer_model == profile.model
-                    and task.producer_provider == profile.provider
-                )
-                if task.quality_gate and same_as_producer:
-                    continue
-                candidates.append((profile, result))
+        for profile in models.values():
+            if profile.tier not in tiers:
+                continue
+            result = benchmarks.get((profile.provider, profile.model, task.task_type))
+            if result is None or result.sample_count < self.minimum_samples:
+                continue
+            if (
+                result.quality < task.minimum_quality
+                or result.reliability < task.minimum_reliability
+            ):
+                continue
+            if not result.safety_monitor_compatible:
+                continue
+            same_as_producer = (
+                task.producer_model == profile.model
+                and task.producer_provider == profile.provider
+            )
+            if task.quality_gate and same_as_producer:
+                continue
+            candidates.append((profile, result))
 
         if not candidates:
             raise NoQualifiedModelError(
                 f"No benchmark-qualified model for task={task.task_type!r}, tiers={tiers!r}"
             )
+
         if task.urgency == "realtime" or tiers == ("fast",):
-            chosen = min(
-                candidates,
+            candidates.sort(
                 key=lambda item: (
                     item[1].p95_latency_ms,
                     item[1].p50_latency_ms,
@@ -212,20 +212,32 @@ class ModelSelector:
                     -item[1].reliability,
                     item[0].provider,
                     item[0].model,
-                ),
+                )
             )
             reason = "meets quality/reliability thresholds; lowest measured p95 latency"
         else:
-            chosen = max(
-                candidates,
+            candidates.sort(
                 key=lambda item: (
-                    item[1].quality,
-                    item[1].reliability,
-                    -item[1].p95_latency_ms,
-                    -item[1].p50_latency_ms,
+                    -item[1].quality,
+                    -item[1].reliability,
+                    item[1].p95_latency_ms,
+                    item[1].p50_latency_ms,
                     item[0].provider,
                     item[0].model,
-                ),
+                )
             )
             reason = "highest measured task quality, then reliability, then latency"
-        return ModelSelection(profile=chosen[0], benchmark=chosen[1], reason=reason)
+
+        return [
+            ModelSelection(profile=profile, benchmark=benchmark, reason=reason)
+            for profile, benchmark in candidates
+        ]
+
+    def pick(
+        self,
+        task: TaskSpec,
+        models: Mapping[str, ModelProfile],
+        benchmarks: Mapping[tuple[str, str, str], ModelBenchmark],
+    ) -> ModelSelection:
+        """Return the best eligible candidate under the original routing policy."""
+        return self.rank(task, models, benchmarks)[0]
