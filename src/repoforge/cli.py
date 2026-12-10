@@ -753,3 +753,69 @@ def favorite_remove(
         typer.echo(f"Could not remove favourite: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo("Favourite removed." if removed else "Favourite not found.")
+
+
+loadout_app = typer.Typer(name="loadout", help="Manage validated ecosystem loadout profiles.", no_args_is_help=True)
+app.add_typer(loadout_app, name="loadout")
+
+
+def _loadout_path(name: str) -> Path:
+    candidate = Path(name).expanduser()
+    if candidate.exists():
+        return candidate
+    return Path.cwd() / "configs" / "loadouts" / (name if name.endswith(".json") else name + ".json")
+
+
+@loadout_app.command("list")
+def loadout_list() -> None:
+    from repoforge.loadouts import list_loadouts
+    profiles = list_loadouts()
+    for profile in profiles:
+        typer.echo(profile.stem)
+    if not profiles:
+        typer.echo("No loadouts found in configs/loadouts.")
+
+
+@loadout_app.command("show")
+def loadout_show(name: str) -> None:
+    from repoforge.loadouts import load_file
+    try:
+        typer.echo(json.dumps(load_file(_loadout_path(name)), indent=2, ensure_ascii=False))
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Loadout rejected: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+
+@loadout_app.command("validate")
+def loadout_validate(name: str) -> None:
+    from repoforge.loadouts import load_file, canonical_hash
+    try:
+        data = load_file(_loadout_path(name))
+    except (OSError, ValueError) as exc:
+        typer.echo(f"INVALID: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(f"VALID: {data['name']} sha256={canonical_hash(data)}")
+
+
+@loadout_app.command("diff")
+def loadout_diff(first: str, second: str) -> None:
+    import difflib
+    from repoforge.loadouts import load_file
+    try:
+        left = json.dumps(load_file(_loadout_path(first)), indent=2, sort_keys=True).splitlines()
+        right = json.dumps(load_file(_loadout_path(second)), indent=2, sort_keys=True).splitlines()
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Diff rejected: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo("\n".join(difflib.unified_diff(left, right, fromfile=first, tofile=second)) or "Profiles are identical.")
+
+
+@loadout_app.command("activate")
+def loadout_activate(name: str) -> None:
+    from repoforge.loadouts import activate
+    try:
+        result = activate(_loadout_path(name))
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Activation blocked: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2))
