@@ -10,6 +10,7 @@ from typing import Any, Callable
 from repoforge.providers.errors import ProviderError
 from repoforge.providers.failover import (
     GenerationResult,
+    ProviderAttempt,
     ProviderFailoverExhaustedError,
     StandbyProviderPool,
 )
@@ -36,9 +37,9 @@ class CircuitBreaker:
     ) -> None:
         if not provider_name.strip():
             raise ValueError("provider_name must not be empty")
-        if isinstance(failure_threshold, bool) or failure_threshold < 1:
+        if isinstance(failure_threshold, bool) or not isinstance(failure_threshold, int) or failure_threshold < 1:
             raise ValueError("failure_threshold must be a positive integer")
-        if isinstance(recovery_timeout, bool) or recovery_timeout <= 0:
+        if isinstance(recovery_timeout, bool) or not isinstance(recovery_timeout, (int, float)) or recovery_timeout <= 0:
             raise ValueError("recovery_timeout must be positive")
         self.provider_name = provider_name
         self.failure_threshold = int(failure_threshold)
@@ -60,6 +61,11 @@ class CircuitBreaker:
                 return False
             self._probe_in_flight = True
             return True
+
+    def release_probe(self) -> None:
+        """Release a reserved half-open probe when routing never reached it."""
+        with self._lock:
+            self._probe_in_flight = False
 
     def record_success(self) -> None:
         with self._lock:
@@ -134,7 +140,7 @@ class ResilientStandbyProviderPool:
             for name in route
         }
 
-    def _record_attempts(self, attempts: tuple[Any, ...]) -> None:
+    def _record_attempts(self, attempts: tuple[Any, ...], eligible: list[str]) -> None:
         retryable = {
             "ProviderConnectionError",
             "ProviderTimeoutError",
@@ -143,6 +149,10 @@ class ResilientStandbyProviderPool:
         }
         if self.allow_rate_limit_fallback:
             retryable.add("ProviderRateLimitError")
+        attempted = {attempt.provider_name for attempt in attempts}
+        for name in eligible:
+            if name not in attempted:
+                self.breakers[name].release_probe()
         for attempt in attempts:
             breaker = self.breakers[attempt.provider_name]
             if attempt.status == "success":
@@ -161,13 +171,9 @@ class ResilientStandbyProviderPool:
         ]
         if not eligible:
             snapshots = [self.breakers[name].snapshot() for name in self.route]
-            retry_after = min(item.retry_after_seconds for item in snapshots)
             raise ProviderFailoverExhaustedError(
                 tuple(
-                    # Keep the public attempt shape and avoid exposing provider errors.
-                    __import__(
-                        "repoforge.providers.failover", fromlist=["ProviderAttempt"]
-                    ).ProviderAttempt(
+                    ProviderAttempt(
                         provider_name=item.provider_name,
                         model="unknown",
                         status="skipped",
@@ -186,12 +192,14 @@ class ResilientStandbyProviderPool:
         try:
             result = pool.generate_with_report(prompt, system_prompt, **kwargs)
         except ProviderFailoverExhaustedError as exc:
-            self._record_attempts(exc.attempts)
+            self._record_attempts(exc.attempts, eligible)
             raise
         except ProviderError:
             # Non-retryable errors intentionally do not open a circuit.
+            for name in eligible:
+                self.breakers[name].release_probe()
             raise
-        self._record_attempts(result.attempts)
+        self._record_attempts(result.attempts, eligible)
         return result
 
     def generate(self, prompt: str, system_prompt: str = "", **kwargs: Any) -> str:
