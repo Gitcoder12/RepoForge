@@ -755,7 +755,7 @@ def favorite_remove(
     typer.echo("Favourite removed." if removed else "Favourite not found.")
 
 
-loadout_app = typer.Typer(name="loadout", help="Manage validated ecosystem loadout profiles.", no_args_is_help=True)
+loadout_app = typer.Typer(\n    name="loadout",\n    help="Manage validated ecosystem loadout profiles.",\n    no_args_is_help=True,\n)
 app.add_typer(loadout_app, name="loadout")
 
 
@@ -763,7 +763,7 @@ def _loadout_path(name: str) -> Path:
     candidate = Path(name).expanduser()
     if candidate.exists():
         return candidate
-    return Path.cwd() / "configs" / "loadouts" / (name if name.endswith(".json") else name + ".json")
+    filename = name if name.endswith(".json") else name + ".json"\n    return Path.cwd() / "configs" / "loadouts" / filename
 
 
 @loadout_app.command("list")
@@ -788,7 +788,7 @@ def loadout_show(name: str) -> None:
 
 @loadout_app.command("validate")
 def loadout_validate(name: str) -> None:
-    from repoforge.loadouts import load_file, canonical_hash
+    from repoforge.loadouts import canonical_hash, load_file
     try:
         data = load_file(_loadout_path(name))
     except (OSError, ValueError) as exc:
