@@ -2,6 +2,7 @@
 
 Activation records a selected profile; it never grants permissions or starts tools.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -13,8 +14,16 @@ from typing import Any
 
 SCHEMA_VERSION = "ecosystem-loadout/v1"
 REQUIRED_SLOTS = {
-    "mission", "models", "routing", "languages", "scope",
-    "tools", "safety", "measurements", "evidence", "hardware",
+    "mission",
+    "models",
+    "routing",
+    "languages",
+    "scope",
+    "tools",
+    "safety",
+    "measurements",
+    "evidence",
+    "hardware",
 }
 SAFETY_FLOOR = {
     "models_cannot_approve": True,
@@ -55,9 +64,7 @@ def validate_loadout(data: Any) -> list[str]:
         errors.append("slots must be an object")
         slots = {}
     if set(slots) != REQUIRED_SLOTS:
-        errors.append(
-            "slots must contain exactly: " + ", ".join(sorted(REQUIRED_SLOTS))
-        )
+        errors.append("slots must contain exactly: " + ", ".join(sorted(REQUIRED_SLOTS)))
     for key in REQUIRED_SLOTS:
         if not isinstance(slots.get(key), dict):
             errors.append(f"slots.{key} must be an object")
@@ -73,8 +80,12 @@ def validate_loadout(data: Any) -> list[str]:
     if isinstance(slots.get("mission"), dict):
         mission = slots["mission"]
         if mission.get("mode") not in {
-            "inspect", "research", "repair_preview", "repair_approved",
-            "simulation", "hardware_in_loop",
+            "inspect",
+            "research",
+            "repair_preview",
+            "repair_approved",
+            "simulation",
+            "hardware_in_loop",
         }:
             errors.append("slots.mission.mode is invalid")
         if not isinstance(mission.get("goal"), str) or not mission["goal"].strip():
@@ -90,9 +101,8 @@ def validate_loadout(data: Any) -> list[str]:
     if isinstance(slots.get("hardware"), dict):
         hardware = slots["hardware"]
         if hardware.get("enabled") is True and not all(
-            hardware.get(key) is True for key in (
-                "interlocks_verified", "emergency_stop_verified", "operator_supervised"
-            )
+            hardware.get(key) is True
+            for key in ("interlocks_verified", "emergency_stop_verified", "operator_supervised")
         ):
             errors.append("hardware mode requires verified interlocks, E-stop, and operator")
         if (
