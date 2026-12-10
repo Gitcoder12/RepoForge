@@ -1,0 +1,112 @@
+{
+  "schema": "ecosystem-loadout/v1",
+  "name": "RepoForge Safe Review",
+  "description": "Read-only repository inventory, multi-model review proposals and isolated validation planning.",
+  "slots": {
+    "mission": {
+      "goal": "Understand repository structure and produce a reviewable improvement plan",
+      "mode": "inspect"
+    },
+    "models": {
+      "primary": null,
+      "reviewers": [],
+      "min_independent_reviews": 1
+    },
+    "routing": {
+      "strategy": "quality_first",
+      "fallbacks": [],
+      "timeout_seconds": 60,
+      "retry_limit": 1
+    },
+    "languages": {
+      "enabled": [
+        "python",
+        "rust",
+        "typescript",
+        "javascript",
+        "java",
+        "go",
+        "c",
+        "cpp",
+        "sql"
+      ],
+      "auto_detect": true,
+      "ambiguity_policy": "ask"
+    },
+    "scope": {
+      "repositories": [
+        "Gitcoder12/RepoForge"
+      ],
+      "include": [
+        "src/**",
+        "tests/**",
+        "docs/**"
+      ],
+      "exclude": [
+        "**/.git/**",
+        "**/.venv/**",
+        "**/secrets/**"
+      ],
+      "max_files": 50000
+    },
+    "tools": {
+      "enabled": [
+        "inventory",
+        "search",
+        "static_analysis",
+        "plan",
+        "diff_preview"
+      ],
+      "network": false,
+      "execute_target_code": false,
+      "write_files": false
+    },
+    "safety": {
+      "profile": "strict",
+      "approval": "read_only",
+      "on_warning": "pause",
+      "on_stop": "immediate_pause",
+      "rollback": "path_scoped"
+    },
+    "measurements": {
+      "owner": "user",
+      "proposed_by_models": true,
+      "metrics": [
+        {
+          "name": "files_catalogued",
+          "unit": "files",
+          "direction": "maximize",
+          "threshold": null,
+          "rationale": "Measure coverage of the requested scope."
+        },
+        {
+          "name": "unreviewed_mutations",
+          "unit": "count",
+          "direction": "minimize",
+          "threshold": 0,
+          "rationale": "No file changes occur in read-only review mode."
+        }
+      ]
+    },
+    "evidence": {
+      "record_passes": true,
+      "record_failures": true,
+      "record_skips": true,
+      "redact_secrets": true,
+      "publish": false
+    },
+    "hardware": {
+      "enabled": false,
+      "profile": null,
+      "interlocks_verified": false,
+      "emergency_stop_verified": false,
+      "operator_supervised": false
+    }
+  },
+  "safety_floor": {
+    "models_cannot_approve": true,
+    "stop_is_veto": true,
+    "preview_default": true,
+    "no_implicit_permission_expansion": true
+  }
+}

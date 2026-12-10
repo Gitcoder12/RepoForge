@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827"><title>RepoForge — Start here</title>
+<style>
+:root{color-scheme:light;--ink:#172033;--muted:#536176;--paper:#f5f7fb;--card:#fff;--line:#dce3ed;--accent:#2459c4;--soft:#eaf0ff}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+main{width:min(980px,92vw);margin:0 auto;padding:32px 0 64px}header{padding:32px;border-radius:24px;background:#101827;color:white}
+header p{color:#d5deed;max-width:650px}.eyebrow{font-size:.78rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#a9c2ff}
+h1{font-size:clamp(2rem,6vw,3.5rem);line-height:1.08;margin:.4rem 0}h2{font-size:1.4rem;margin:0 0 8px}h3{font-size:1.05rem;margin:0 0 6px}
+section{margin-top:24px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+p{margin:.35rem 0 .8rem}.muted{color:var(--muted)}a{color:var(--accent);font-weight:650}
+a:focus-visible,button:focus-visible{outline:3px solid #f4b942;outline-offset:3px}
+code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;background:#edf1f7;padding:2px 5px;border-radius:5px;overflow-wrap:anywhere}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#111c2d;color:#f2f5fb;padding:14px;border-radius:12px;font-size:.9rem}pre code{background:transparent;padding:0;color:inherit}
+button{border:0;border-radius:9px;background:var(--accent);color:white;padding:9px 13px;font:inherit;font-weight:650;cursor:pointer}
+.pill{display:inline-block;background:var(--soft);color:#244b9a;border-radius:999px;padding:3px 10px;font-size:.8rem;font-weight:700}
+.notice{border-left:4px solid #d79a25;background:#fff8e8;padding:14px 16px;border-radius:8px}
+footer{margin-top:32px;color:var(--muted);font-size:.9rem}
+@media(prefers-reduced-motion:no-preference){.card{transition:transform .15s ease}.card:hover{transform:translateY(-2px)}}
+</style></head>
+<body><main>
+<header><div class="eyebrow">A friendly first step</div><h1>RepoForge</h1>
+<p>RepoForge helps you inspect a software project, map its code and understand possible improvements before approving changes.</p>
+<p><span class="pill">Beginner friendly</span> <span class="pill">No paid AI account needed</span></p></header>
+<section aria-labelledby="path"><h2 id="path">Choose your next step</h2><div class="grid">
+<article class="card"><h3>1 · Start</h3><p class="muted">Get the project onto your computer and install it.</p><a href="../START_HERE.md">Read the setup steps</a></article>
+<article class="card"><h3>2 · Try</h3><p class="muted">Inspect a project and create a code map.</p><a href="BEGINNER_GUIDE.md">Open the 5-minute guide</a></article>
+<article class="card"><h3>3 · Understand</h3><p class="muted">Learn the terms and understand what can change files.</p><a href="BEGINNER_GUIDE.md#what-do-the-words-mean">Learn the terms</a></article>
+<article class="card"><h3>4 · Explore</h3><p class="muted">Go deeper into architecture and advanced workflows.</p><a href="../README.md">Explore the project</a></article>
+</div></section>
+<section><h2>Copy the download command</h2><div class="card"><p>Open a terminal, then paste:</p><pre><code>git clone https://github.com/Gitcoder12/RepoForge.git
+cd RepoForge</code></pre><button type="button" id="copy">Copy command</button> <span id="copy-status" role="status" aria-live="polite"></span></div></section>
+<section><h2>What will happen?</h2><div class="grid">
+<article class="card"><h3>1. Install</h3><p class="muted">Create a private Python environment and install RepoForge.</p></article>
+<article class="card"><h3>2. Inspect</h3><p class="muted">Run Blacksmith to see a basic project health report.</p></article>
+<article class="card"><h3>3. Map</h3><p class="muted">Create a JSON map of files and code relationships.</p></article>
+<article class="card"><h3>4. Explore</h3><p class="muted">Review suggestions before deciding whether to apply changes.</p></article>
+</div></section>
+<section><h2>Plain-language guide</h2><div class="card"><p>A repository is a project folder tracked by Git. An index is a structured map of code. A dry run previews work without applying it.</p><p class="notice">Running tests can execute code from the target repository. Applying repairs can change files. Start with inspection, review every proposed action, and keep a clean Git state.</p></div></section>
+<footer>Keep learning at your own pace. This page is a local static guide, not a hosted service or a promise that every repository is safe to execute.</footer>
+</main><script>
+const button=document.getElementById('copy'),status=document.getElementById('copy-status');
+button.addEventListener('click',async()=>{try{await navigator.clipboard.writeText("git clone https://github.com/Gitcoder12/RepoForge.git\ncd RepoForge");status.textContent='Copied. Paste it into your terminal.'}catch(e){status.textContent='Copy unavailable here. Select the command above and copy it manually.'}});
+</script></body></html>
