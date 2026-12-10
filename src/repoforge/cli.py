@@ -281,7 +281,6 @@ def generate(
     typer.echo(response)
 
 
-
 @app.command("scan")
 def scan_command(
     repo_path: Path = typer.Argument(
