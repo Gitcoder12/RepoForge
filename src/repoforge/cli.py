@@ -323,11 +323,16 @@ def scan_command(
     rank = report["rank"]
     typer.echo(f"RepoForge scan: {report['name']}")
     typer.echo(f"Files inspected: {report['files_scanned']}")
-    typer.echo(f"Languages: {', '.join(f'{name} ({count})' for name, count in report['languages'].items()) or 'None detected'}")
+    language_summary = ", ".join(
+        f"{name} ({count})" for name, count in report["languages"].items()
+    ) or "None detected"
+    typer.echo(f"Languages: {language_summary}")
     typer.echo(
         f"Repository hygiene: {rank['score']}/{rank['maximum']} ({rank['grade']})"
     )
-    typer.echo("Note: this is a repository-hygiene heuristic, not a code-quality or security certification.")
+    typer.echo(
+        "Note: this is a repository-hygiene heuristic, not a code-quality or security certification."
+    )
     if report["scan_incomplete"]:
         typer.echo("WARNING: scan incomplete; findings may be missing.", err=True)
     if report["findings"]:
