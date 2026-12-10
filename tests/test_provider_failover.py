@@ -21,6 +21,7 @@ from repoforge.providers.failover import (
     StandbyProviderPool,
 )
 from repoforge.providers.mock import MockProvider
+from repoforge.providers.resilience import ResilientStandbyProviderPool
 
 
 class ResultProvider(MockProvider):
@@ -214,7 +215,11 @@ def test_generate_cli_loads_an_explicit_route_config(tmp_path, monkeypatch):
         captured.update(kwargs)
         return FakeRoute()
 
-    monkeypatch.setattr(StandbyProviderPool, "from_factory", classmethod(fake_from_factory))
+    monkeypatch.setattr(
+        ResilientStandbyProviderPool,
+        "from_factory",
+        classmethod(fake_from_factory),
+    )
     result = CliRunner().invoke(
         app,
         ["generate", "test prompt", "--route-config", str(config)],

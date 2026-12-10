@@ -19,6 +19,11 @@ from repoforge.providers.failover import (
     StandbyProviderPool,
 )
 from repoforge.providers.mock import MockProvider
+from repoforge.providers.resilience import (
+    CircuitBreaker,
+    CircuitSnapshot,
+    ResilientStandbyProviderPool,
+)
 
 __all__ = [
     "MockProvider",
@@ -37,4 +42,7 @@ __all__ = [
     "GenerationResult",
     "ProviderFailoverExhaustedError",
     "StandbyProviderPool",
+    "CircuitBreaker",
+    "CircuitSnapshot",
+    "ResilientStandbyProviderPool",
 ]
