@@ -95,7 +95,10 @@ def validate_loadout(data: Any) -> list[str]:
             )
         ):
             errors.append("hardware mode requires verified interlocks, E-stop, and operator")
-        if (\n            hardware.get("enabled") is True\n            and slots.get("mission", {}).get("mode") != "hardware_in_loop"\n        ):
+        if (
+            hardware.get("enabled") is True
+            and slots.get("mission", {}).get("mode") != "hardware_in_loop"
+        ):
             errors.append("hardware.enabled requires mission.mode=hardware_in_loop")
     return errors
 
