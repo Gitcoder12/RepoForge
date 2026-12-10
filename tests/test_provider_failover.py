@@ -215,7 +215,11 @@ def test_generate_cli_loads_an_explicit_route_config(tmp_path, monkeypatch):
         captured.update(kwargs)
         return FakeRoute()
 
-    monkeypatch.setattr(ResilientStandbyProviderPool, "from_factory", classmethod(fake_from_factory))
+    monkeypatch.setattr(
+        ResilientStandbyProviderPool,
+        "from_factory",
+        classmethod(fake_from_factory),
+    )
     result = CliRunner().invoke(
         app,
         ["generate", "test prompt", "--route-config", str(config)],
