@@ -1,0 +1,201 @@
+"""Circuit-breaker protection for explicit model-provider standby routes."""
+
+from __future__ import annotations
+
+import threading
+import time
+from dataclasses import dataclass
+from typing import Any, Callable
+
+from repoforge.providers.errors import ProviderError
+from repoforge.providers.failover import (
+    GenerationResult,
+    ProviderFailoverExhaustedError,
+    StandbyProviderPool,
+)
+
+
+@dataclass(frozen=True)
+class CircuitSnapshot:
+    provider_name: str
+    state: str
+    consecutive_failures: int
+    retry_after_seconds: float
+
+
+class CircuitBreaker:
+    """Thread-safe per-provider breaker with a single half-open probe."""
+
+    def __init__(
+        self,
+        provider_name: str,
+        *,
+        failure_threshold: int = 2,
+        recovery_timeout: float = 30.0,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        if not provider_name.strip():
+            raise ValueError("provider_name must not be empty")
+        if isinstance(failure_threshold, bool) or failure_threshold < 1:
+            raise ValueError("failure_threshold must be a positive integer")
+        if isinstance(recovery_timeout, bool) or recovery_timeout <= 0:
+            raise ValueError("recovery_timeout must be positive")
+        self.provider_name = provider_name
+        self.failure_threshold = int(failure_threshold)
+        self.recovery_timeout = float(recovery_timeout)
+        self._clock = clock
+        self._failures = 0
+        self._opened_at: float | None = None
+        self._probe_in_flight = False
+        self._lock = threading.Lock()
+
+    def try_acquire(self) -> bool:
+        """Allow normal calls while closed and one probe after cooldown."""
+        with self._lock:
+            if self._opened_at is None:
+                return True
+            if self._clock() - self._opened_at < self.recovery_timeout:
+                return False
+            if self._probe_in_flight:
+                return False
+            self._probe_in_flight = True
+            return True
+
+    def record_success(self) -> None:
+        with self._lock:
+            self._failures = 0
+            self._opened_at = None
+            self._probe_in_flight = False
+
+    def record_failure(self) -> None:
+        with self._lock:
+            self._failures += 1
+            if self._failures >= self.failure_threshold or self._probe_in_flight:
+                self._opened_at = self._clock()
+            self._probe_in_flight = False
+
+    def snapshot(self) -> CircuitSnapshot:
+        with self._lock:
+            if self._opened_at is None:
+                state, retry_after = "closed", 0.0
+            else:
+                retry_after = max(
+                    0.0,
+                    self.recovery_timeout - (self._clock() - self._opened_at),
+                )
+                state = "open" if retry_after > 0 else "half-open"
+            return CircuitSnapshot(
+                provider_name=self.provider_name,
+                state=state,
+                consecutive_failures=self._failures,
+                retry_after_seconds=retry_after,
+            )
+
+
+class ResilientStandbyProviderPool:
+    """Standby routing that temporarily removes repeatedly failing providers.
+
+    The wrapped StandbyProviderPool remains responsible for classifying errors:
+    authentication/configuration/request errors do not trigger provider fallback.
+    This layer adds cooldown and one-at-a-time recovery probes.
+    """
+
+    def __init__(
+        self,
+        *,
+        primary_name: str,
+        providers: dict[str, Any],
+        standby_names: tuple[str, ...] = (),
+        allow_rate_limit_fallback: bool = False,
+        failure_threshold: int = 2,
+        recovery_timeout: float = 30.0,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        route = (primary_name,) + tuple(standby_names)
+        if len(route) != len(set(route)):
+            raise ValueError("provider route cannot contain duplicates")
+        missing = [name for name in route if name not in providers]
+        if missing:
+            raise ValueError(
+                "provider route references unregistered providers: " + ", ".join(missing)
+            )
+        if not route:
+            raise ValueError("at least one provider is required")
+        self.route = route
+        self.providers = {name: providers[name] for name in route}
+        self.allow_rate_limit_fallback = allow_rate_limit_fallback
+        self.breakers = {
+            name: CircuitBreaker(
+                name,
+                failure_threshold=failure_threshold,
+                recovery_timeout=recovery_timeout,
+                clock=clock,
+            )
+            for name in route
+        }
+
+    def _record_attempts(self, attempts: tuple[Any, ...]) -> None:
+        retryable = {
+            "ProviderConnectionError",
+            "ProviderTimeoutError",
+            "ProviderResponseError",
+            "InvalidProviderResponse",
+        }
+        if self.allow_rate_limit_fallback:
+            retryable.add("ProviderRateLimitError")
+        for attempt in attempts:
+            breaker = self.breakers[attempt.provider_name]
+            if attempt.status == "success":
+                breaker.record_success()
+            elif attempt.error_type in retryable:
+                breaker.record_failure()
+
+    def generate_with_report(
+        self,
+        prompt: str,
+        system_prompt: str = "",
+        **kwargs: Any,
+    ) -> GenerationResult:
+        eligible = [
+            name for name in self.route if self.breakers[name].try_acquire()
+        ]
+        if not eligible:
+            snapshots = [self.breakers[name].snapshot() for name in self.route]
+            retry_after = min(item.retry_after_seconds for item in snapshots)
+            raise ProviderFailoverExhaustedError(
+                tuple(
+                    # Keep the public attempt shape and avoid exposing provider errors.
+                    __import__(
+                        "repoforge.providers.failover", fromlist=["ProviderAttempt"]
+                    ).ProviderAttempt(
+                        provider_name=item.provider_name,
+                        model="unknown",
+                        status="skipped",
+                        error_type="CircuitOpen",
+                    )
+                    for item in snapshots
+                )
+            ) from None
+
+        pool = StandbyProviderPool(
+            primary_name=eligible[0],
+            providers=self.providers,
+            standby_names=tuple(eligible[1:]),
+            allow_rate_limit_fallback=self.allow_rate_limit_fallback,
+        )
+        try:
+            result = pool.generate_with_report(prompt, system_prompt, **kwargs)
+        except ProviderFailoverExhaustedError as exc:
+            self._record_attempts(exc.attempts)
+            raise
+        except ProviderError:
+            # Non-retryable errors intentionally do not open a circuit.
+            raise
+        self._record_attempts(result.attempts)
+        return result
+
+    def generate(self, prompt: str, system_prompt: str = "", **kwargs: Any) -> str:
+        return self.generate_with_report(prompt, system_prompt, **kwargs).text
+
+    def health(self) -> list[CircuitSnapshot]:
+        return [self.breakers[name].snapshot() for name in self.route]
