@@ -41,5 +41,19 @@ jobs:
           assert "summary" in report
           print("repo-map.json OK", report["summary"])
           PY
+      - name: Validate beginner launch page
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          page = Path("docs/index.html").read_text(encoding="utf-8")
+          start = Path("START_HERE.md").read_text(encoding="utf-8")
+          guide = Path("docs/BEGINNER_GUIDE.md").read_text(encoding="utf-8")
+          for label in ("Start", "Try", "Understand", "Explore"):
+              assert label in page, f"missing beginner step: {label}"
+          assert "BEGINNER_GUIDE.md" in page
+          assert "docs/index.html" in start
+          assert "repoforge --help" in guide
+          print("RepoForge beginner launch page and guide: OK")
+          PY
       - name: Run RepoForge test suite
         run: pytest -q
