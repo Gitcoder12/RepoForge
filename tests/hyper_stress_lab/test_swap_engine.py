@@ -182,7 +182,6 @@ def test_same_object_cannot_be_swapped_in_again():
     assert engine.get_active("model-router") is old
 
 
-
 def test_activation_rejection_with_failing_rollback_reports_rollback_failure():
     engine, old = _engine()
     replacement = object()
