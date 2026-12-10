@@ -816,7 +816,8 @@ def loadout_diff(first: str, second: str) -> None:
     except (OSError, ValueError) as exc:
         typer.echo(f"Diff rejected: {exc}", err=True)
         raise typer.Exit(code=2) from exc
-    typer.echo("\n".join(difflib.unified_diff(left, right, fromfile=first, tofile=second)) or "Profiles are identical.")
+    diff = difflib.unified_diff(left, right, fromfile=first, tofile=second)
+    typer.echo("\n".join(diff) or "Profiles are identical.")
 
 
 @loadout_app.command("activate")
