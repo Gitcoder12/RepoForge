@@ -37,9 +37,17 @@ class CircuitBreaker:
     ) -> None:
         if not provider_name.strip():
             raise ValueError("provider_name must not be empty")
-        if isinstance(failure_threshold, bool) or not isinstance(failure_threshold, int) or failure_threshold < 1:
+        if (
+            isinstance(failure_threshold, bool)
+            or not isinstance(failure_threshold, int)
+            or failure_threshold < 1
+        ):
             raise ValueError("failure_threshold must be a positive integer")
-        if isinstance(recovery_timeout, bool) or not isinstance(recovery_timeout, (int, float)) or recovery_timeout <= 0:
+        if (
+            isinstance(recovery_timeout, bool)
+            or not isinstance(recovery_timeout, (int, float))
+            or recovery_timeout <= 0
+        ):
             raise ValueError("recovery_timeout must be positive")
         self.provider_name = provider_name
         self.failure_threshold = int(failure_threshold)
@@ -199,9 +207,7 @@ class ResilientStandbyProviderPool:
         system_prompt: str = "",
         **kwargs: Any,
     ) -> GenerationResult:
-        eligible = [
-            name for name in self.route if self.breakers[name].try_acquire()
-        ]
+        eligible = [name for name in self.route if self.breakers[name].try_acquire()]
         if not eligible:
             snapshots = [self.breakers[name].snapshot() for name in self.route]
             raise ProviderFailoverExhaustedError(
