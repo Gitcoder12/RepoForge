@@ -323,13 +323,12 @@ def scan_command(
     rank = report["rank"]
     typer.echo(f"RepoForge scan: {report['name']}")
     typer.echo(f"Files inspected: {report['files_scanned']}")
-    language_summary = ", ".join(
-        f"{name} ({count})" for name, count in report["languages"].items()
-    ) or "None detected"
-    typer.echo(f"Languages: {language_summary}")
-    typer.echo(
-        f"Repository hygiene: {rank['score']}/{rank['maximum']} ({rank['grade']})"
+    language_summary = (
+        ", ".join(f"{name} ({count})" for name, count in report["languages"].items())
+        or "None detected"
     )
+    typer.echo(f"Languages: {language_summary}")
+    typer.echo(f"Repository hygiene: {rank['score']}/{rank['maximum']} ({rank['grade']})")
     typer.echo(
         "Note: this is a repository-hygiene heuristic, not a code-quality "
         "or security certification."
