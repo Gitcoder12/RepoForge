@@ -95,6 +95,49 @@ def test_callback_exception_fails_closed_and_rolls_back():
     assert engine.get_active("model-router") is old
 
 
+def test_failed_activation_without_rollback_is_not_reported_as_rolled_back():
+    engine, old = _engine()
+    replacement = object()
+    external_effects = []
+
+    result = engine.swap(
+        "model-router",
+        replacement,
+        compatible=lambda source, target: True,
+        activate=lambda target, token: external_effects.append("activation-started") or False,
+    )
+
+    assert result.success is False
+    assert result.status == "rollback_unavailable"
+    assert "no rollback callback" in result.reason
+    assert external_effects == ["activation-started"]
+    assert engine.get_active("model-router") is old
+    assert engine.audit_log()[-1]["status"] == "rollback_unavailable"
+
+
+def test_failed_rollback_is_not_reported_as_successful_rollback():
+    engine, old = _engine()
+    replacement = object()
+
+    def fail_rollback(source, target, token):
+        raise OSError("rollback unavailable")
+
+    result = engine.swap(
+        "model-router",
+        replacement,
+        compatible=lambda source, target: True,
+        activate=lambda target, token: True,
+        healthy=lambda target: False,
+        rollback=fail_rollback,
+    )
+
+    assert result.success is False
+    assert result.status == "rollback_failed"
+    assert "rollback callback failed: OSError" in result.reason
+    assert engine.get_active("model-router") is old
+    assert engine.audit_log()[-1]["status"] == "rollback_failed"
+
+
 def test_missing_resource_and_duplicate_registration_are_rejected():
     engine, old = _engine()
     with pytest.raises(ValueError):
