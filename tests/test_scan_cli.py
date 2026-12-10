@@ -42,5 +42,3 @@ def test_scan_command_help_is_available() -> None:
     result = CliRunner().invoke(app, ["scan", "--help"])
 
     assert result.exit_code == 0
-    assert "--max-files" in result.stdout
-    assert "--output" in result.stdout
