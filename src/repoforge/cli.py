@@ -774,6 +774,7 @@ def _loadout_path(name: str) -> Path:
 @loadout_app.command("list")
 def loadout_list() -> None:
     from repoforge.loadouts import list_loadouts
+
     profiles = list_loadouts()
     for profile in profiles:
         typer.echo(profile.stem)
@@ -784,6 +785,7 @@ def loadout_list() -> None:
 @loadout_app.command("show")
 def loadout_show(name: str) -> None:
     from repoforge.loadouts import load_file
+
     try:
         data = load_file(_loadout_path(name))
         typer.echo(json.dumps(data, indent=2, ensure_ascii=False))
@@ -795,6 +797,7 @@ def loadout_show(name: str) -> None:
 @loadout_app.command("validate")
 def loadout_validate(name: str) -> None:
     from repoforge.loadouts import canonical_hash, load_file
+
     try:
         data = load_file(_loadout_path(name))
     except (OSError, ValueError) as exc:
@@ -808,6 +811,7 @@ def loadout_diff(first: str, second: str) -> None:
     import difflib
 
     from repoforge.loadouts import load_file
+
     try:
         left_data = load_file(_loadout_path(first))
         right_data = load_file(_loadout_path(second))
@@ -823,6 +827,7 @@ def loadout_diff(first: str, second: str) -> None:
 @loadout_app.command("activate")
 def loadout_activate(name: str) -> None:
     from repoforge.loadouts import activate
+
     try:
         result = activate(_loadout_path(name))
     except (OSError, ValueError) as exc:
