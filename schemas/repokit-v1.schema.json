@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gitcoder12.github.io/repokit/v1/schema.json",
+  "title": "RepoKit v1 manifest",
+  "type": "object",
+  "required": [
+    "schema",
+    "id",
+    "version",
+    "summary",
+    "source",
+    "compatibility",
+    "interfaces",
+    "risk",
+    "safety",
+    "validation",
+    "evidence"
+  ],
+  "properties": {
+    "schema": {
+      "const": "repokit/v1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9.-]+$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "repository",
+        "revision"
+      ],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "format": "uri"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "compatibility": {
+      "type": "object",
+      "properties": {
+        "languages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "platforms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "minimum_versions": {
+          "type": "object"
+        }
+      },
+      "additionalProperties": false
+    },
+    "interfaces": {
+      "type": "object",
+      "required": [
+        "inputs",
+        "outputs"
+      ],
+      "properties": {
+        "inputs": {
+          "type": "array"
+        },
+        "outputs": {
+          "type": "array"
+        }
+      },
+      "additionalProperties": false
+    },
+    "risk": {
+      "type": "object",
+      "required": [
+        "class",
+        "permissions",
+        "network",
+        "executes_target_code"
+      ],
+      "properties": {
+        "class": {
+          "enum": [
+            "informational",
+            "read_only",
+            "mutation",
+            "execution",
+            "safety_critical"
+          ]
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "network": {
+          "type": "boolean"
+        },
+        "executes_target_code": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "safety": {
+      "type": "object",
+      "required": [
+        "default_mode",
+        "requires_human_approval",
+        "stop_conditions"
+      ],
+      "properties": {
+        "default_mode": {
+          "enum": [
+            "preview",
+            "read_only"
+          ]
+        },
+        "requires_human_approval": {
+          "type": "boolean",
+          "const": true
+        },
+        "stop_conditions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "validation": {
+      "type": "object",
+      "required": [
+        "commands",
+        "expected"
+      ],
+      "properties": {
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "expected": {
+          "type": "array"
+        }
+      },
+      "additionalProperties": false
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "report",
+        "limitations"
+      ],
+      "properties": {
+        "report": {
+          "type": "string"
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}
