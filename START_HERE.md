@@ -12,6 +12,7 @@ production readiness from roadmap text or example output.
 
 - [Tracked file catalogue snapshot](docs/FILE_CATALOGUE_SNAPSHOT.md) — canonical package, legacy trees and actual module roles.
 - [File catalogue rules](docs/FILE_CATALOGUE.md) — how the map is maintained.
+- [Ecosystem loadouts](docs/ECOSYSTEM_LOADOUTS.md) — customizable mission, model, routing, language, scope, tool, safety, measurement, evidence and hardware slots, with a starter profile.
 - [RepoKit v1 exchange protocol](docs/REPOKIT_PROTOCOL.md) and [manifest schema](schemas/repokit-v1.schema.json) — reusable kits shared across repositories.
 - [Operation warning and stop contract](docs/OPERATION_GATES.md) — model WARN/STOP signals and fail-closed policy.
 - [LangFix integration contract](docs/LANGFIX_INTEGRATION.md) — language detection, validators and reviewable repair proposals.
