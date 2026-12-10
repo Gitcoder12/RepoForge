@@ -27,6 +27,8 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
       - name: Run 50k and 100k synthetic repository benchmarks
+        env:
+          GITHUB_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           python scripts/hyper_stress_lab/benchmark_massive_repo.py --sizes 50000 100000 > hyper-stress-results.json
           cat hyper-stress-results.json
