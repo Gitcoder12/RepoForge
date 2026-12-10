@@ -180,3 +180,32 @@ def test_same_object_cannot_be_swapped_in_again():
     result = engine.swap("model-router", old, compatible=lambda source, target: True)
     assert result.success is False
     assert engine.get_active("model-router") is old
+
+
+
+def test_activation_rejection_with_failing_rollback_reports_rollback_failure():
+    engine, old = _engine()
+    replacement = object()
+    external_effects = []
+
+    def reject_after_side_effect(target, token):
+        external_effects.append("activation-started")
+        return False
+
+    def fail_rollback(source, target, token):
+        raise OSError("cannot restore external state")
+
+    result = engine.swap(
+        "model-router",
+        replacement,
+        compatible=lambda source, target: True,
+        activate=reject_after_side_effect,
+        rollback=fail_rollback,
+    )
+
+    assert result.success is False
+    assert result.status == "rollback_failed"
+    assert "rollback callback failed: OSError" in result.reason
+    assert external_effects == ["activation-started"]
+    assert engine.get_active("model-router") is old
+    assert engine.audit_log()[-1]["status"] == "rollback_failed"
