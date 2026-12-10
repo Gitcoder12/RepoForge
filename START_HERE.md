@@ -1,3 +1,7 @@
+> **New to RepoForge?** Begin with the visual [Start page](docs/index.html), then follow the [5-minute beginner inspection](docs/BEGINNER_GUIDE.md). You can inspect and map a repository without connecting a paid model provider.
+>
+> **Four steps:** Start → Try → Understand → Explore. The visual page is a local static page; open it in a browser after cloning the repository.
+
 # RepoForge — Start Here
 
 RepoForge is a repository-analysis and engineering-assistance project. Start
