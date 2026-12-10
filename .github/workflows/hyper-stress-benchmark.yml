@@ -30,13 +30,15 @@ jobs:
         env:
           GITHUB_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          python scripts/hyper_stress_lab/benchmark_massive_repo.py --sizes 50000 100000 > hyper-stress-results.json
-          cat hyper-stress-results.json
+          python scripts/hyper_stress_lab/benchmark_massive_repo.py --sizes 50000 > hyper-stress-50k.json
+          python scripts/hyper_stress_lab/benchmark_massive_repo.py --sizes 100000 > hyper-stress-100k.json
+          cat hyper-stress-50k.json
+          cat hyper-stress-100k.json
       - name: Upload raw benchmark report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: repoforge-hyper-stress-${{ github.sha }}
-          path: hyper-stress-results.json
+          path: hyper-stress-*.json
           if-no-files-found: warn
           retention-days: 30
