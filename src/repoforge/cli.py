@@ -755,7 +755,11 @@ def favorite_remove(
     typer.echo("Favourite removed." if removed else "Favourite not found.")
 
 
-loadout_app = typer.Typer(\n    name="loadout",\n    help="Manage validated ecosystem loadout profiles.",\n    no_args_is_help=True,\n)
+loadout_app = typer.Typer(
+    name="loadout",
+    help="Manage validated ecosystem loadout profiles.",
+    no_args_is_help=True,
+)
 app.add_typer(loadout_app, name="loadout")
 
 
@@ -763,7 +767,8 @@ def _loadout_path(name: str) -> Path:
     candidate = Path(name).expanduser()
     if candidate.exists():
         return candidate
-    filename = name if name.endswith(".json") else name + ".json"\n    return Path.cwd() / "configs" / "loadouts" / filename
+    filename = name if name.endswith(".json") else name + ".json"
+    return Path.cwd() / "configs" / "loadouts" / filename
 
 
 @loadout_app.command("list")
