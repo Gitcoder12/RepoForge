@@ -140,6 +140,39 @@ class ResilientStandbyProviderPool:
             for name in route
         }
 
+    @classmethod
+    def from_factory(
+        cls,
+        *,
+        primary_name: str,
+        standby_names: tuple[str, ...] = (),
+        model_overrides: dict[str, str] | None = None,
+        timeout: float = 45.0,
+        allow_rate_limit_fallback: bool = False,
+        failure_threshold: int = 2,
+        recovery_timeout: float = 30.0,
+        factory: Any = None,
+    ) -> "ResilientStandbyProviderPool":
+        """Build only explicitly named providers from the configured factory."""
+        if factory is None:
+            from repoforge.providers.factory import ProviderFactory
+
+            factory = ProviderFactory()
+        overrides = model_overrides or {}
+        names = (primary_name,) + tuple(standby_names)
+        providers = {
+            name: factory.get(name, model=overrides.get(name), timeout=timeout)
+            for name in names
+        }
+        return cls(
+            primary_name=primary_name,
+            providers=providers,
+            standby_names=standby_names,
+            allow_rate_limit_fallback=allow_rate_limit_fallback,
+            failure_threshold=failure_threshold,
+            recovery_timeout=recovery_timeout,
+        )
+
     def _record_attempts(self, attempts: tuple[Any, ...], eligible: list[str]) -> None:
         retryable = {
             "ProviderConnectionError",
