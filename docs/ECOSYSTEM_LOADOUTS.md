@@ -46,5 +46,27 @@ The user/research owner sets objectives, context and unacceptable risks. Models 
 - Schema: `schemas/ecosystem-loadout-v1.schema.json`
 - Example profiles: `configs/loadouts/`
 - UI target: visual slot board with per-slot description, current selection, compatibility warnings, risk preview, save/clone/export/import and a read-only effective-permissions panel.
-- CLI target: `ark loadout list|show|validate|diff|activate` and `repoforge loadout list|show|validate|diff|activate`.
+- Working CLI: `ark loadout list|show|validate|diff|activate` and `repoforge loadout list|show|validate|diff|activate`. `activate` writes a hash-pinned active-profile record under `~/.config/ecosystem/`; it does not grant permissions or start tools.
 - A shared UI may be delivered as a RepoKit later; each repo must still enforce its own policy.
+
+
+## Use the loadout manager
+
+From the repository root:
+
+```bash
+# List bundled profiles
+repoforge loadout list
+
+# Validate a profile against the runtime safety floor
+repoforge loadout validate PROFILE
+
+# Inspect or compare two profiles
+repoforge loadout show PROFILE
+repoforge loadout diff PROFILE_A PROFILE_B
+
+# Explicitly select a profile (selection only; no permissions are granted)
+repoforge loadout activate PROFILE
+```
+
+Replace `CLI` with `ark` in ARK or `repoforge` in RepoForge. The selected profile is recorded with a SHA-256 hash. Runtime consumers must revalidate that hash and still obtain separate permission approval before any write, execution, network access or hardware operation.
