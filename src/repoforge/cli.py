@@ -785,7 +785,8 @@ def loadout_list() -> None:
 def loadout_show(name: str) -> None:
     from repoforge.loadouts import load_file
     try:
-        typer.echo(json.dumps(load_file(_loadout_path(name)), indent=2, ensure_ascii=False))
+        data = load_file(_loadout_path(name))
+        typer.echo(json.dumps(data, indent=2, ensure_ascii=False))
     except (OSError, ValueError) as exc:
         typer.echo(f"Loadout rejected: {exc}", err=True)
         raise typer.Exit(code=2) from exc
@@ -805,10 +806,13 @@ def loadout_validate(name: str) -> None:
 @loadout_app.command("diff")
 def loadout_diff(first: str, second: str) -> None:
     import difflib
+
     from repoforge.loadouts import load_file
     try:
-        left = json.dumps(load_file(_loadout_path(first)), indent=2, sort_keys=True).splitlines()
-        right = json.dumps(load_file(_loadout_path(second)), indent=2, sort_keys=True).splitlines()
+        left_data = load_file(_loadout_path(first))
+        right_data = load_file(_loadout_path(second))
+        left = json.dumps(left_data, indent=2, sort_keys=True).splitlines()
+        right = json.dumps(right_data, indent=2, sort_keys=True).splitlines()
     except (OSError, ValueError) as exc:
         typer.echo(f"Diff rejected: {exc}", err=True)
         raise typer.Exit(code=2) from exc
