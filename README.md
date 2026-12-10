@@ -4,6 +4,24 @@
 
 **Versioning rule:** 0.x numbers are software/package development versions. V1–V6 are product roadmap generations, not published package releases. They must never be used interchangeably.
 
+## Quick start
+
+Install from a checkout in an isolated environment:
+
+```bash
+python -m pip install -e ".[dev]"
+repoforge scan .
+```
+
+Write a machine-readable report when needed:
+
+```bash
+repoforge scan . --output repoforge-report.json
+```
+
+The scan is read-only by default. Its score measures repository-hygiene signals, not code correctness or security. A scan that reaches its file limit or encounters unreadable directories is marked incomplete.
+
+
 
 ## Current verified status — 2026-12-06
 
