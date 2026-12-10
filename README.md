@@ -1,5 +1,8 @@
 # RepoForge Omega
 
+
+> **New here?** Start with the [5-minute beginner guide](docs/BEGINNER_GUIDE.md). It gets you from download to your first safe repository inspection without API keys.
+
 **Project identity:** RepoForge Omega — Autonomous AI Repository Engineering Platform.
 
 **Versioning rule:** 0.x numbers are software/package development versions. V1–V6 are product roadmap generations, not published package releases. They must never be used interchangeably.
