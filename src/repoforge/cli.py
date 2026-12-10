@@ -194,7 +194,7 @@ def generate(
                 raise ValueError(
                     "Use either --route-config or explicit --provider/--standby options, not both"
                 )
-            from repoforge.providers.failover import StandbyProviderPool
+            from repoforge.providers.resilience import ResilientStandbyProviderPool as StandbyProviderPool
 
             config = json.loads(route_config.read_text(encoding="utf-8"))
             primary = config.get("primary")
@@ -245,7 +245,7 @@ def generate(
                 )
         elif provider is not None:
             if standby:
-                from repoforge.providers.failover import StandbyProviderPool
+                from repoforge.providers.resilience import ResilientStandbyProviderPool as StandbyProviderPool
 
                 route = StandbyProviderPool.from_factory(
                     primary_name=provider.strip().lower(),
