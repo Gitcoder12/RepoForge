@@ -29,9 +29,10 @@ run 50k and 100k only on a machine with sufficient resources. Each run uses a
 temporary directory and cleans it up afterward.
 
 The `Hyper Stress Benchmarks` GitHub Actions workflow runs the 50k/100k synthetic
-scales on relevant pull-request changes and uploads the raw JSON report as an
-artifact. The workflow is a measurement job, not a release gate or a production
-capacity guarantee.
+scales on relevant pull-request changes. Each scale runs in a separate Python
+process so retained allocator memory from the smaller run does not contaminate the
+larger run's baseline. Both raw JSON reports are uploaded as one artifact. The
+workflow is a measurement job, not a release gate or a production capacity guarantee.
 
 ## Metrics and limitations
 The JSON report records:
