@@ -1,6 +1,8 @@
-# RepoForge Omega
+# RepoForge
 
-**Project identity:** RepoForge Omega — Autonomous AI Repository Engineering Platform.
+**AI-powered repository auditor and improver.** RepoForge inspects codebases, maps their structure, identifies repository-hygiene gaps, and prepares reviewable improvement plans. Changes remain behind explicit approval.
+
+[GitHub Action setup](docs/GITHUB_ACTION.md) · [Command guide](START_HERE.md) · [Project status](PROJECT_STATUS.md)
 
 **Versioning rule:** 0.x numbers are software/package development versions. V1–V6 are product roadmap generations, not published package releases. They must never be used interchangeably.
 
