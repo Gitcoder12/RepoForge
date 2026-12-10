@@ -331,7 +331,8 @@ def scan_command(
         f"Repository hygiene: {rank['score']}/{rank['maximum']} ({rank['grade']})"
     )
     typer.echo(
-        "Note: this is a repository-hygiene heuristic, not a code-quality or security certification."
+        "Note: this is a repository-hygiene heuristic, not a code-quality "
+        "or security certification."
     )
     if report["scan_incomplete"]:
         typer.echo("WARNING: scan incomplete; findings may be missing.", err=True)
