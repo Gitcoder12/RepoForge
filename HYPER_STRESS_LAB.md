@@ -20,8 +20,10 @@ python -m pytest tests/hyper_stress_lab -q
 
 ## Run scale benchmarks locally
 ```powershell
-python scripts/hyper_stress_lab/benchmark_massive_repo.py --sizes 1000 10000
-python scripts/hyper_stress_lab/benchmark_massive_repo.py --sizes 50000 100000
+python scripts/hyper_stress_lab/benchmark_massive_repo.py --sizes 1000
+python scripts/hyper_stress_lab/benchmark_massive_repo.py --sizes 10000
+python scripts/hyper_stress_lab/benchmark_massive_repo.py --sizes 50000
+python scripts/hyper_stress_lab/benchmark_massive_repo.py --sizes 100000
 ```
 
 Large runs can consume substantial disk, time, and memory. Start with 1k and 10k;
