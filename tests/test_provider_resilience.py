@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from repoforge.providers.errors import ProviderConnectionError
-from repoforge.providers.resilience import CircuitBreaker, ResilientStandbyProviderPool
 from repoforge.providers.mock import MockProvider
+from repoforge.providers.resilience import CircuitBreaker, ResilientStandbyProviderPool
 
 
 class FlakyProvider(MockProvider):
