@@ -131,22 +131,28 @@ class SwapEngine:
                     True, "committed", resource_id, "swap validated and committed", audit_id
                 )
             except Exception as exc:
+                rollback_status: str | None = None
                 rollback_error: str | None = None
-                if activation_started and rollback is not None:
-                    try:
-                        rollback(current, replacement, token)
-                    except Exception as rollback_exc:  # keep original failure in result
-                        rollback_error = type(rollback_exc).__name__
+                if activation_started:
+                    if rollback is None:
+                        rollback_status = "rollback_unavailable"
+                    else:
+                        try:
+                            rollback(current, replacement, token)
+                        except Exception as rollback_exc:  # preserve original failure
+                            rollback_error = type(rollback_exc).__name__
+                            rollback_status = "rollback_failed"
+                        else:
+                            rollback_status = "rolled_back"
                 if isinstance(exc, _SwapRejected):
                     reason = str(exc)
                 else:
                     reason = f"callback failed: {type(exc).__name__}"
-                if rollback_error:
+                if rollback_status == "rollback_unavailable":
+                    reason = f"{reason}; no rollback callback was provided"
+                elif rollback_error:
                     reason = f"{reason}; rollback callback failed: {rollback_error}"
-                if not activation_started:
-                    status = "rejected"
-                else:
-                    status = "rolled_back"
+                status = "rejected" if not activation_started else rollback_status
                 audit_id = self._record(request, status, reason)
                 return SwapResult(False, status, resource_id, reason, audit_id)
 
