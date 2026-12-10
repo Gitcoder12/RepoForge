@@ -105,9 +105,7 @@ def test_hardware_requires_all_interlocks():
     data = sample()
     data["slots"]["mission"]["mode"] = "hardware_in_loop"
     data["slots"]["hardware"]["enabled"] = True
-    assert any(
-        "hardware mode requires" in error for error in validate_loadout(data)
-    )
+    assert any("hardware mode requires" in error for error in validate_loadout(data))
 
 
 def test_activation_is_explicit_and_does_not_grant_permissions(tmp_path: Path):
