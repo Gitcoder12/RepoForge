@@ -198,7 +198,7 @@ class PolicyEngine:
             return self._record(
                 PolicyResult(
                     False,
-                    "RF-07",
+                    "RF-13",
                     "sensitive, credential, Git metadata, or workflow path denied",
                     path,
                 ),
