@@ -1,6 +1,5 @@
-from pathlib import Path
-
 import yaml
+from pathlib import Path
 
 
 def test_github_action_is_composite_and_read_only():
