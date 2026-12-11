@@ -31,7 +31,7 @@ def test_mutation_policy_denies_sensitive_paths(path: str) -> None:
     )
 
     assert not result.allowed
-    assert result.rule_id == "RF-07"
+    assert result.rule_id == "RF-13"
     assert result.path == path
 
 
