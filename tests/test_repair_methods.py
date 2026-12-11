@@ -12,7 +12,9 @@ from repoforge.repair_methods import (
 
 
 def test_selects_precision_for_small_bug() -> None:
-    plan = RepairPlanner().plan([Defect("D1", "bug", "Incorrect boundary condition", ("src/math.py",))])
+    plan = RepairPlanner().plan(
+        [Defect("D1", "bug", "Incorrect boundary condition", ("src/math.py",))]
+    )
     assert plan.ready
     assert [item.method_id for item in plan.candidates] == ["precision"]
     assert plan.mode is RepairMode.SEQUENTIAL
@@ -65,7 +67,9 @@ def test_overlapping_or_unknown_scopes_are_sequential() -> None:
 def test_alternative_methods_are_independent() -> None:
     registry = RepairRegistry([
         RepairMethod("a", "A", frozenset({"bug"}), "low", "A strategy", ("test A",), priority=80),
-        RepairMethod("b", "B", frozenset({"bug"}), "medium", "B strategy", ("test B",), priority=70),
+        RepairMethod(
+            "b", "B", frozenset({"bug"}), "medium", "B strategy", ("test B",), priority=70
+        ),
     ])
     plan = RepairPlanner(registry).plan(
         [Defect("D1", "bug", "Wrong result")],
