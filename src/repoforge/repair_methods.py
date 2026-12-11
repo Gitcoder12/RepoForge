@@ -228,7 +228,8 @@ class RepairPlanner:
         if allow_hybrid and disjoint:
             return (
                 RepairMode.HYBRID,
-                "Explicitly disjoint file scopes permit isolated parallel work followed by integration.",
+                "Explicitly disjoint file scopes permit isolated parallel work "
+                "followed by integration.",
             )
         return (
             RepairMode.SEQUENTIAL,
