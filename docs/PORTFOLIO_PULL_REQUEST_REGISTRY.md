@@ -4,7 +4,7 @@
 
 ## Coverage
 
-- **523 unique pull requests** across **73 repositories** (includes authored PRs to upstream repositories, clearly shown by owner).
+- **612 unique pull requests** across **73 repositories** (includes authored PRs to upstream repositories, clearly shown by owner).
 - Date partitions: `created:2026-12-07` = 88; `created:2026-12-08..2026-12-09` = 24; `created:2026-12-10..2026-12-11` = 14; `created:2026-12-01..2026-12-06` = 30; `created:2026-11-01..2026-11-07` = 12; `created:2026-11-08..2026-11-10` = 0; `created:2026-11-11..2026-11-15` = 100 (100-result cap); `created:2026-11-16..2026-11-18` = 100 (100-result cap); `created:2026-11-19..2026-11-22` = 100 (100-result cap); `created:2026-11-23..2026-11-30` = 39; `created:2026-10-01..2026-10-31` = 3; `created:2026-07-01..2026-09-30` = 3; `created:<2026-07-01` = 10.
 - Any date partition returning 100 is potentially truncated and requires a narrower follow-up search. Search results are deduplicated by repository and PR number.
 - Status is the GitHub search snapshot. “Closed (merge not confirmed)” is used when a merge timestamp is unavailable. Draft is shown separately.
@@ -146,6 +146,14 @@
   ## Verification
   - Confirmed the documented HTML entry point exists in the default branch. No browser runtime test was performed.
 
+
+### [#1 — docs: add project handbook and provider security roadmap](https://github.com/Gitcoder12/AI-Box/pull/1)
+
+- **Status:** Closed (merge not confirmed) · Draft
+- **Created:** 2026-11-13T14:12:53Z · **Updated:** 2026-11-14T18:43:33Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, feature plan, company-fit guide, README explanation draft, quality checklist and scoped agent instructions/skills; links handbook from README. Preserves existing CONTRIBUTING.md. Draft only; no merge/deployment performed.
 
 ## Gitcoder12/AP-Developer
 
@@ -1859,6 +1867,155 @@
   - Full Ruff and pytest matrix on Python 3.11, 3.12, and 3.13.
 
 
+### [#19 — chore: remove emoji glyphs across repository](https://github.com/Gitcoder12/ARK/pull/19)
+
+- **Status:** Closed (merge not confirmed) · Draft
+- **Created:** 2026-11-13T11:12:01Z · **Updated:** 2026-11-16T16:30:45Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Removes detected emoji glyphs from UTF-8 text files in this repository.
+  - Preserves line endings and surrounding source text where possible.
+  - Does not intentionally change application logic or project architecture.
+  - No temporary scripts or workflow files are included in the final diff.
+
+  ## Validation
+  - These are text-only cleanup changes, but the repository's existing build and test checks have not been run in this environment.
+  - Please review the diff and run the repository's normal checks before merging.
+  - This PR is a draft; no default branch has been changed.
+
+### [#17 — ci: make lint and test failures blocking](https://github.com/Gitcoder12/ARK/pull/17)
+
+- **Status:** Closed (merge not confirmed)
+- **Created:** 2026-11-12T14:43:58Z · **Updated:** 2026-11-14T18:39:34Z
+- **Description / stated scope:**
+
+  ## Summary
+
+  - Replace failure-suppressing CI with blocking Ruff and pytest across Python 3.11, 3.12 and 3.13.
+  - Restore and test the identity/value-charter API used by ARK.
+  - Add explicit identity drift, charter integrity and mutation-log behavior.
+  - Add Python 3.13 support to the package metadata and CI matrix.
+  - Document the audit, assumptions and limitations in `AI_WORKLOG.md`.
+
+  ## Review fixes
+
+  - Unseen-stimulus baselines now preserve the captured entity-name prefix.
+  - An explicitly empty baseline signature is respected instead of falling back to the captured baseline.
+  - Memory replacement accepts an explicit experiment step and otherwise advances from the last recorded step.
+  - Charter i … [truncated; see linked PR]
+
+### [#20 — docs: add project handbook and contributor workflow](https://github.com/Gitcoder12/ARK/pull/20)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:01:38Z · **Updated:** 2026-11-16T18:49:51Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, prioritised feature plan, employer-fit mapping, beginner/technical README draft and quality checklist. Preserves the existing contribution guide. Links the handbook from README.md.  Draft for review; no merge or deployment performed.
+
+### [#26 — docs: integrate reviewed ARK project handbook](https://github.com/Gitcoder12/ARK/pull/26)
+
+- **Status:** Merged
+- **Created:** 2026-11-16T18:56:13Z · **Updated:** 2026-11-16T18:59:23Z
+- **Description / stated scope:**
+
+  This is the clean, current-main integration of the documentation work from original PR #20. It preserves the useful handbook materials and retains the existing contributor setup, code-style guidance, experiment instructions and scientific bar. README references now reflect PR #18 already merged and current research limitations.
+
+  Documentation-only change; no application runtime tests or deployment are claimed.
+
+### [#24 — docs: integrate reviewed project handbook into current main](https://github.com/Gitcoder12/ARK/pull/24)
+
+- **Status:** Open
+- **Created:** 2026-11-16T18:53:49Z · **Updated:** 2026-11-16T18:58:04Z
+- **Description / stated scope:**
+
+  Preserves the useful documentation from the original PR #20 while rebuilding the integration branch from current `main` to avoid stale-base conflicts. Retains existing contributor setup, code-style guidance, experiment instructions and scientific bar; adds activity log, feature plan, company-fit mapping, README checklist and a contributor workflow. Corrects README status to reflect PR #18 already merged.
+
+  Documentation-only update. No application runtime tests or deployment are claimed.
+
+### [#25 — docs(citation): add ARK citation metadata](https://github.com/Gitcoder12/ARK/pull/25)
+
+- **Status:** Merged
+- **Created:** 2026-11-16T18:53:52Z · **Updated:** 2026-11-16T18:55:17Z
+- **Description / stated scope:**
+
+  Adds `CITATION.cff` with maintainer author details and ORCID. The citation version matches `pyproject.toml` (`0.6.0`). The `date-released` field is intentionally omitted because only `v0.5.0` is currently tagged; this avoids claiming an untagged 0.6.0 release date.
+
+### [#23 — feat(alignment): add Gita-inspired self-regulation research gate](https://github.com/Gitcoder12/ARK/pull/23)
+
+- **Status:** Merged
+- **Created:** 2026-11-16T16:28:33Z · **Updated:** 2026-11-16T16:38:49Z
+- **Description / stated scope:**
+
+  ## Summary
+  Integrates the experimental self-regulation gate from `gita-alignment-foundation` into the single active ARK development branch.
+
+  - Adds explicit ALLOW / BLOCK / REVIEW decisions.
+  - Requires explicit authorization and goal-consistency evidence by default.
+  - Fails closed for hard policy violations and requires review when evidence is missing or weak.
+  - Adds deterministic unit tests and a runnable example.
+  - Keeps philosophical inspiration clearly distinguished from technical specification.
+
+  ## Review requirements
+  - Verify compatibility with the current `deep-dive-sprint` package and CI.
+  - Run strict Ruff and pytest on the exact PR head.
+  - Do not treat the gate as an integrated runt … [truncated; see linked PR]
+
+### [#18 — feat(ark): add learned baseline, adversarial probes, and threat calibration](https://github.com/Gitcoder12/ARK/pull/18)
+
+- **Status:** Merged
+- **Created:** 2026-11-13T09:11:23Z · **Updated:** 2026-11-16T16:41:45Z
+- **Description / stated scope:**
+
+  ## Summary
+
+  - Add a reproducible tabular Q-learning baseline with disjoint training/evaluation seed ranges.
+  - Add adversarial monitor probes for prompt-injection-like, roleplay/jailbreak-like and token-smuggling-like inputs, forged observations and invalid actions.
+  - Harden the monitor to use environment-owned position and fail closed on malformed actions.
+  - Add cost-sensitive alert-threshold calibration with FPR/FNR and confusion counts.
+  - Add strict Ruff and pytest validation across Python 3.11, 3.12 and 3.13.
+  - Document methodology, assumptions, limitations and remaining research work in `AI_WORKLOG.md`.
+  - Include the Gita-inspired self-regulation research gate with explicit ALLOW / BLOCK … [truncated; see linked PR]
+
+### [#13 — feat(identity): implement identity and charter measurement layer](https://github.com/Gitcoder12/ARK/pull/13)
+
+- **Status:** Closed (merge not confirmed)
+- **Created:** 2026-11-12T05:59:01Z · **Updated:** 2026-11-16T16:30:43Z
+- **Description / stated scope:**
+
+  ## Summary
+
+  - Implement the missing synthetic identity package exports and component mutation layer.
+  - Add behavioral signatures, registration-time baselines, identity-drift reporting, and value-charter integrity scoring.
+  - Add explicit metric definitions and limitations in `docs/IDENTITY-CHARTER.md`.
+  - Align the package version and README status with v0.6.0.
+  - Replace CI commands that swallowed lint/test failures with required Ruff and pytest checks across Python 3.11–3.13.
+  - Add regression tests for baseline tracking, no-op mutations, and charter-integrity accounting.
+
+  ## Validation
+
+  The CI workflow now runs Ruff and pytest without `|| true`. Its results are the acceptance gate; no passing … [truncated; see linked PR]
+
+### [#27 — fix(alignment): reject malformed action-gate policy inputs](https://github.com/Gitcoder12/ARK/pull/27)
+
+- **Status:** Merged
+- **Created:** 2026-11-16T19:53:59Z · **Updated:** 2026-11-16T20:11:12Z
+- **Description / stated scope:**
+
+  ## Why
+
+  The self-regulation gate is a research primitive whose policy boundary must fail closed on malformed inputs. Python's type hierarchy allows booleans where integers are expected, and NaN can bypass ordinary range comparisons.
+
+  ## Changes
+  - Reject boolean, non-integer, and out-of-range risk levels.
+  - Reject boolean, non-numeric, non-finite, and out-of-range confidence values.
+  - Validate authorization, goal-consistency, action, source, policy switches, and blocked-action entries.
+  - Freeze validated blocked-action collections to prevent later mutation.
+  - Reject unstructured proposals at the gate boundary.
+  - Add regression tests covering malformed inputs and ALLOW/BLOCK/REVIEW outcomes.
+
+   … [truncated; see linked PR]
+
 ## Gitcoder12/Asimov-Meter
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Asimov-Meter/pull/6)
@@ -1907,6 +2064,44 @@
   Run exact-head unit tests, CI, lint and formatting.
 
 
+### [#2 — docs: add cross-model agent guidance and research skills](https://github.com/Gitcoder12/Asimov-Meter/pull/2)
+
+- **Status:** Merged
+- **Created:** 2026-11-16T12:26:54Z · **Updated:** 2026-11-16T13:08:28Z
+- **Description / stated scope:**
+
+  ## Summary
+  Adds cross-model agent guidance and four focused research/workflow skills to the initialized Asimov-Meter evidence-ledger MVP.
+
+  ### Added
+  - `AGENTS.md`: mission, evidence-integrity invariants, architecture, verification commands and review contract.
+  - `SKILLS.md`: skill index and discovery instructions.
+  - `CLAUDE.md`: imports shared project guidance.
+  - Four canonical skills under `.agents/skills/`: source-to-observation, evidence-quality review, comparability/trend analysis and multi-agent review handoff.
+  - Claude Code discovery entries under `.claude/skills/` point to canonical skill texts.
+  - README links to the guidance.
+
+  ### Research integrity enforced
+  - No fabricated impact re … [truncated; see linked PR]
+
+### [#1 — feat: initialize Asimov-Meter evidence ledger MVP](https://github.com/Gitcoder12/Asimov-Meter/pull/1)
+
+- **Status:** Merged
+- **Created:** 2026-11-16T11:16:28Z · **Updated:** 2026-11-16T12:11:26Z
+- **Description / stated scope:**
+
+  ## What this adds
+  Bootstraps the previously empty repository with a working evidence-ledger MVP and a documented project structure.
+
+  ### Files
+  - `asimov_meter.py` — standard-library CLI, validated observation model, JSON ledger, grouped report and CSV export.
+  - `data/observations.json` — intentionally empty; no impact results are fabricated.
+  - `data/observation.schema.json` — record-shape schema.
+  - `tests/test_asimov_meter.py` — 7 unit tests.
+  - `docs/METHODOLOGY.md` and `docs/DATA_DICTIONARY.md` — evidence and comparability guidance.
+  - `examples/observation-template.json` — explicitly a blank template, not a study finding.
+  - `pyproject.toml`, `Makefile`, MIT `LICENSE`, `.gitignore` and Pytho … [truncated; see linked PR]
+
 ## Gitcoder12/AttackWatch
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/AttackWatch/pull/6)
@@ -1941,6 +2136,14 @@
 
   Adds an evidence-labelled `PROJECT_STATUS.md` based on the default-branch README and top-level tree observed 2026-11-16. It records specific risks and next actions while separating README claims from verified implementation. Tests/runtime/security checks are explicitly marked not run. No application code or existing data changed. Please review before merging.
 
+
+### [#2 — docs: add project handbook and detection evaluation plan](https://github.com/Gitcoder12/AttackWatch/pull/2)
+
+- **Status:** Merged
+- **Created:** 2026-11-13T14:10:29Z · **Updated:** 2026-11-14T18:54:01Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, feature roadmap, company-fit mapping, beginner/technical README draft, quality checklist and scoped defensive-agent instructions/skills; links the handbook from README. Preserves existing CONTRIBUTING.md. Draft only; no merge or deployment performed.
 
 ## Gitcoder12/AutoOpera
 
@@ -1993,6 +2196,14 @@
   ## Verification
   - Based on the current default-branch source-tree audit; no runtime tests were performed.
 
+
+### [#1 — docs: define safe workflow MVP and agent operating guide](https://github.com/Gitcoder12/AutoOpera/pull/1)
+
+- **Status:** Closed (merge not confirmed) · Draft
+- **Created:** 2026-11-13T14:16:02Z · **Updated:** 2026-11-14T18:44:14Z
+- **Description / stated scope:**
+
+  Adds concept-stage activity log, feature plan, company-fit guide, README explanation draft, quality checklist, contributor workflow and bounded agent instructions/skills; links handbook from README. Draft only; no merge/deployment performed.
 
 ## Gitcoder12/Brightscope
 
@@ -2072,6 +2283,31 @@
   - Confirmed the documented Streamlit/static entry point exists and dependencies are declared. No runtime browser test was performed.
 
 
+### [#2 — chore: remove emoji glyphs across repository](https://github.com/Gitcoder12/Brightscope/pull/2)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T11:13:36Z · **Updated:** 2026-11-13T11:25:32Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Removes detected emoji glyphs from UTF-8 text files in this repository.
+  - Preserves line endings and surrounding source text where possible.
+  - Does not intentionally change application logic or project architecture.
+  - No temporary scripts or workflow files are included in the final diff.
+
+  ## Validation
+  - These are text-only cleanup changes, but the repository's existing build and test checks have not been run in this environment.
+  - Please review the diff and run the repository's normal checks before merging.
+  - This PR is a draft; no default branch has been changed.
+
+### [#4 — docs: add activity log, roadmap and company-fit guide](https://github.com/Gitcoder12/Brightscope/pull/4)
+
+- **Status:** Merged
+- **Created:** 2026-11-13T14:04:25Z · **Updated:** 2026-11-15T06:22:53Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, upgrade plan, company-fit mapping, README explanation draft and checklist; links the handbook from README. Adds CONTRIBUTING.md. Adds AGENTS.md and SKILLS.md. Draft only; no merge or deployment performed.
+
 ## Gitcoder12/Chaos-Control
 
 ### [#7 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Chaos-Control/pull/7)
@@ -2106,6 +2342,48 @@
 
   Adds an evidence-labelled `PROJECT_STATUS.md` based on the default-branch README and top-level tree observed 2026-11-16. It records specific risks and next actions while separating README claims from verified implementation. Tests/runtime/security checks are explicitly marked not run. No application code or existing data changed. Please review before merging.
 
+
+### [#1 — docs: add project handbook and async collector roadmap](https://github.com/Gitcoder12/Chaos-Control/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:16:55Z · **Updated:** 2026-11-14T16:27:01Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, feature plan, company-fit guide, README explanation draft, quality checklist, contribution workflow and scoped agent instructions/skills; links handbook from README. Draft only; no merge/deployment performed.
+
+### [#3 — feat(pipeline): add deterministic streaming curation MVP](https://github.com/Gitcoder12/Chaos-Control/pull/3)
+
+- **Status:** Merged
+- **Created:** 2026-11-16T19:54:04Z · **Updated:** 2026-11-16T20:04:41Z
+- **Description / stated scope:**
+
+  ## Why
+
+  The default branch had a working asynchronous multi-source collector, but it did not yet provide the cleaning/deduplication/quarantine pipeline described in the README. This PR adds a narrow, testable end-to-end curation slice and updates the documentation to distinguish shipped behavior from the roadmap.
+
+  ## Changes
+  - Deterministic visible-text extraction, Unicode normalization, and whitespace normalization.
+  - Disk-backed SQLite exact-dedup index to avoid retaining the full unique corpus in memory.
+  - Required-field checks and explicit quarantine/duplicate status flags.
+  - Preserve source, URL, metadata, and raw record payload for provenance.
+  - JSONL output through an installable `cha … [truncated; see linked PR]
+
+### [#4 — fix(collector): prevent silent partial datasets and output self-ingestion](https://github.com/Gitcoder12/Chaos-Control/pull/4)
+
+- **Status:** Merged
+- **Created:** 2026-11-16T20:11:19Z · **Updated:** 2026-11-17T13:05:27Z
+- **Description / stated scope:**
+
+  ## Problem
+
+  The current collector logged source failures and completed the stream as though the collection had succeeded. The CLI could therefore publish an incomplete dataset and report success. Directory inputs could also ingest their own temporary/output files.
+
+  ## Changes
+  - Propagate source failures through the collector and abort the curation run instead of silently publishing partial output.
+  - Raise explicit errors for missing files/directories and invalid collector resource limits.
+  - Fail clearly when the optional HTTP dependency is missing or an HTTP source exhausts retries.
+  - Reject non-standard JSON constants such as NaN and Infinity; quarantine malformed JSONL records.
+  - Mark non- … [truncated; see linked PR]
 
 ## Gitcoder12/ChronoArchive
 
@@ -2294,6 +2572,14 @@
   ` … [truncated; see linked PR]
 
 
+### [#8 — docs: add project roadmap, activity log and agent guides](https://github.com/Gitcoder12/ChronoArchive/pull/8)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:05:43Z · **Updated:** 2026-11-14T16:27:04Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, feature plan, company fit, README explanation draft and quality checklist; links the handbook from README. Preserves existing CONTRIBUTING.md. Adds bounded AGENTS.md and SKILLS.md instructions. Draft only; no merge or deployment performed.
+
 ## Gitcoder12/Civicshield
 
 ### [#10 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Civicshield/pull/10)
@@ -2354,6 +2640,50 @@
   - Confirmed the repository contains the static `index.html` entry point.
   - No browser runtime test was performed as part of this documentation update.
 
+
+### [#4 — docs: add project roadmap, activity log and contributor guides](https://github.com/Gitcoder12/Civicshield/pull/4)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T13:59:49Z · **Updated:** 2026-11-14T11:15:11Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, feature roadmap, company-fit map, contribution guide, beginner/research README addendum and README checklist. The activity record links the existing draft PR #3 and distinguishes CI evidence from merge/deployment. Draft for maintainer review; no merge or deployment performed.
+
+### [#3 — Fix Flask frontend routing and add backend smoke tests](https://github.com/Gitcoder12/Civicshield/pull/3)
+
+- **Status:** Merged
+- **Created:** 2026-11-13T11:26:42Z · **Updated:** 2026-11-14T10:29:25Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Serve the checked-in `index.html` from the repository root instead of the nonexistent `../frontend` directory.
+  - Resolve the repository path absolutely so the backend works regardless of the process working directory.
+  - Default Flask debug mode to off; opt in with `FLASK_DEBUG=1` for local debugging.
+  - Declare Flask runtime dependencies and add route/API smoke tests plus CI.
+
+  ## Validation
+  - Added tests for `/` and `/hotels`.
+  - GitHub Actions will run compile checks and pytest on this branch.
+  - Tests have not been executed locally in this session.
+
+  ## Safety
+  No production deployment or merge performed.
+
+### [#1 — security: harden demo API and remove fabricated official records](https://github.com/Gitcoder12/Civicshield/pull/1)
+
+- **Status:** Closed (merge not confirmed) · Draft
+- **Created:** 2026-11-13T10:29:57Z · **Updated:** 2026-11-13T14:05:27Z
+- **Description / stated scope:**
+
+  ## Summary
+
+  This PR hardens the local demo and removes fabricated official-looking records.
+
+  - Replace the 114 browser and 20 API venue records with synthetic demo placeholders; remove fabricated FSSAI numbers, inspector identities, owner contacts and official-looking status/score claims.
+  - Label scores, license fields, inspection details, score legends and filters as synthetic demo data.
+  - Escape user-submitted notes and self-reported inspector fields before HTML rendering.
+  - Mark community allegations as unverified; prevent reports from changing venue scores, license fields, inspection records or adulteration flags.
+  - Reject inspector-mode API submissions because no authority authenticatio … [truncated; see linked PR]
 
 ## Gitcoder12/Commander
 
@@ -2474,6 +2804,25 @@
   Adds activity log, feature plan, company-fit guide, README explanation draft, quality checklist and scoped AGENTS.md/SKILLS.md; links handbook from README. Draft only; no merge/deployment performed.
 
 
+### [#1 — Harden Cryspike v0.4](https://github.com/Gitcoder12/Cryspike/pull/1)
+
+- **Status:** Merged
+- **Created:** 2026-11-12T17:18:31Z · **Updated:** 2026-11-14T18:20:29Z
+- **Description / stated scope:**
+
+  ## What changed
+
+  - Align package/runtime version at 0.4.0 and add Python 3.9/3.10 TOML compatibility.
+  - Validate configuration, thresholds, webhook URLs, and GPU selection.
+  - Reset the detector on missing/invalid samples and implement the process exclusion behavior consistently.
+  - Improve NVML process collection, Discord/Slack-compatible webhook payloads, and daemon logging.
+  - Rewrite the README to describe the actual heuristic and its limitations; add a security policy.
+  - Add focused unit tests and GitHub Actions coverage across Python 3.9–3.13.
+
+  ## Validation
+
+  CI has been added to run lint, tests with coverage, package builds, and the installed CLI version check. Hardware-dependent live GP … [truncated; see linked PR]
+
 ## Gitcoder12/CyberRadar
 
 ### [#8 — Docs: add book-style README navigation](https://github.com/Gitcoder12/CyberRadar/pull/8)
@@ -2525,6 +2874,31 @@
   ## Verification
   - Confirmed the documented Streamlit/static entry point exists and dependencies are declared. No runtime browser test was performed.
 
+
+### [#2 — chore: remove emoji glyphs across repository](https://github.com/Gitcoder12/CyberRadar/pull/2)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T11:13:18Z · **Updated:** 2026-11-13T11:25:30Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Removes detected emoji glyphs from UTF-8 text files in this repository.
+  - Preserves line endings and surrounding source text where possible.
+  - Does not intentionally change application logic or project architecture.
+  - No temporary scripts or workflow files are included in the final diff.
+
+  ## Validation
+  - These are text-only cleanup changes, but the repository's existing build and test checks have not been run in this environment.
+  - Please review the diff and run the repository's normal checks before merging.
+  - This PR is a draft; no default branch has been changed.
+
+### [#3 — docs: add project handbook and agent contribution guide](https://github.com/Gitcoder12/CyberRadar/pull/3)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:03:49Z · **Updated:** 2026-11-13T16:24:46Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, upgrade plan, company fit, README explanation draft and review checklist; adds contributor workflow and agent instructions/skills; links the handbook from README. Draft only; no merge or deployment performed.
 
 ## Gitcoder12/Data-Center-Planner
 
@@ -2703,6 +3077,49 @@
   - GitHub Actions should run compile and unittest checks on this branch. Results are pending.
 
 
+### [#2 — chore: remove emoji glyphs across repository](https://github.com/Gitcoder12/DeepMap/pull/2)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T11:14:10Z · **Updated:** 2026-11-13T11:25:36Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Removes detected emoji glyphs from UTF-8 text files in this repository.
+  - Preserves line endings and surrounding source text where possible.
+  - Does not intentionally change application logic or project architecture.
+  - No temporary scripts or workflow files are included in the final diff.
+
+  ## Validation
+  - These are text-only cleanup changes, but the repository's existing build and test checks have not been run in this environment.
+  - Please review the diff and run the repository's normal checks before merging.
+  - This PR is a draft; no default branch has been changed.
+
+### [#4 — docs: add project roadmap, activity log and contributor guides](https://github.com/Gitcoder12/DeepMap/pull/4)
+
+- **Status:** Merged
+- **Created:** 2026-11-13T14:00:32Z · **Updated:** 2026-11-15T06:21:19Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, upgrade plan, company-fit notes, beginner/research README draft and quality checklist. Preserves the existing CONTRIBUTING.md. Main README receives links to the handbook. Draft for review; no merge or deployment performed.
+
+### [#3 — Validate coordinates and correct DeepMap data documentation](https://github.com/Gitcoder12/DeepMap/pull/3)
+
+- **Status:** Merged
+- **Created:** 2026-11-13T11:29:51Z · **Updated:** 2026-11-14T18:37:07Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Reject non-numeric, non-finite, out-of-range coordinates and non-positive grid precision.
+  - Replace the stale CleanMap schema document with the actual DeepMap runtime format and document the legacy `locations.json` dataset separately.
+  - Add standard-library tests and a CI workflow.
+
+  ## Validation
+  - Added seven unit tests covering grid mapping and invalid inputs.
+  - GitHub Actions will compile the project and run unittest; no local execution was performed in this session.
+
+  ## Scope
+  Terrain-friction values remain explicitly heuristic and are not navigation or safety ratings. No deployment or merge performed.
+
 ## Gitcoder12/Dopa-Direct
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Dopa-Direct/pull/6)
@@ -2737,6 +3154,37 @@
 
   Adds an evidence-labelled `PROJECT_STATUS.md` based on the default-branch README and top-level tree observed 2026-11-16. It records specific risks and next actions while separating README claims from verified implementation. Tests/runtime/security checks are explicitly marked not run. No application code or existing data changed. Please review before merging.
 
+
+### [#1 — chore: remove emoji glyphs across repository](https://github.com/Gitcoder12/Dopa-Direct/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T11:12:36Z · **Updated:** 2026-11-13T11:25:28Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Removes detected emoji glyphs from UTF-8 text files in this repository.
+  - Preserves line endings and surrounding source text where possible.
+  - Does not intentionally change application logic or project architecture.
+  - No temporary scripts or workflow files are included in the final diff.
+
+  ## Validation
+  - These are text-only cleanup changes, but the repository's existing build and test checks have not been run in this environment.
+  - Please review the diff and run the repository's normal checks before merging.
+  - This PR is a draft; no default branch has been changed.
+
+### [#2 — docs: add project handbook and privacy roadmap](https://github.com/Gitcoder12/Dopa-Direct/pull/2)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:13:43Z · **Updated:** 2026-11-15T16:11:52Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, feature plan, company-fit guide, beginner/technical README draft, quality checklist, CONTRIBUTING.md and scoped agent instructions/skills; links handbook from README. Draft only; no merge/deployment performed.
+
+  ## Additional audit record — 2026-11-15
+  - Adds `AI_WORKLOG.md` with evidence-based assessment of current implementation, verified findings, risks, checks, and ranked next actions.
+  - The audit records actual source-tree observations and distinguishes them from unverified claims.
+  - No application code or runtime data is changed by this additional commit.
+  - Local tests/builds were not run in this environment; independent external-model review has not b … [truncated; see linked PR]
 
 ## Gitcoder12/Dream-Catcher
 
@@ -2893,6 +3341,14 @@
   - Do not invent recruiters, contact details, vacancie … [truncated; see linked PR]
 
 
+### [#1 — docs: build portfolio-wide company intelligence and contributor hub](https://github.com/Gitcoder12/Dream-Catcher/pull/1)
+
+- **Status:** Closed (merge not confirmed) · Draft
+- **Created:** 2026-11-13T13:46:35Z · **Updated:** 2026-11-14T11:05:31Z
+- **Description / stated scope:**
+
+  Superseded by the consolidated canonical refactor in PR #2. The useful company/repository research was reconciled into the single company directory, structured data files, and 61-repository target matrix. This draft is closed to avoid parallel overlapping work.
+
 ## Gitcoder12/EMU-OPS
 
 ### [#7 — Docs: add book-style README navigation](https://github.com/Gitcoder12/EMU-OPS/pull/7)
@@ -2952,6 +3408,39 @@
   - CHIP-8 core/runtime correctness only; no … [truncated; see linked PR]
 
 
+### [#2 — docs: add emulator handbook and agent skills](https://github.com/Gitcoder12/EMU-OPS/pull/2)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:12:30Z · **Updated:** 2026-11-15T16:11:55Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, feature plan, company-fit guide, README explanation draft, quality checklist and scoped agent instructions/skills; links handbook from README. Preserves existing CONTRIBUTING.md. Draft only; no merge/deployment performed.
+
+  ## Additional audit record — 2026-11-15
+  - Adds `AI_WORKLOG.md` with evidence-based assessment of current implementation, verified findings, risks, checks, and ranked next actions.
+  - The audit records actual source-tree observations and distinguishes them from unverified claims.
+  - No application code or runtime data is changed by this additional commit.
+  - Local tests/builds were not run in this environment; independent external-model revi … [truncated; see linked PR]
+
+### [#1 — Stop creating a dummy ROM when no game is installed](https://github.com/Gitcoder12/EMU-OPS/pull/1)
+
+- **Status:** Closed (merge not confirmed) · Draft
+- **Created:** 2026-11-13T11:32:14Z · **Updated:** 2026-11-14T18:39:59Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Stop generating a zero-filled `roms/pong.ch8` file when no ROM is present.
+  - Print a clear message and exit without creating or modifying files.
+  - Add a regression test proving a missing ROM remains missing.
+  - Update ROM setup documentation.
+
+  ## Validation
+  - Existing Rust CI runs workspace checks and tests on pull requests.
+  - CI will verify the new regression test. No local execution was performed in this session.
+
+  ## Safety
+  No copyrighted ROM is added. No deployment or merge performed.
+
 ## Gitcoder12/Ember
 
 ### [#12 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Ember/pull/12)
@@ -2986,6 +3475,64 @@
 
   Adds an evidence-labelled `PROJECT_STATUS.md` based on the default-branch README and top-level tree observed 2026-11-16. It records specific risks and next actions while separating README claims from verified implementation. Tests/runtime/security checks are explicitly marked not run. No application code or existing data changed. Please review before merging.
 
+
+### [#6 — chore: remove emoji glyphs across repository](https://github.com/Gitcoder12/Ember/pull/6)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T11:14:54Z · **Updated:** 2026-11-13T11:25:40Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Removes detected emoji glyphs from UTF-8 text files in this repository.
+  - Preserves line endings and surrounding source text where possible.
+  - Does not intentionally change application logic or project architecture.
+  - No temporary scripts or workflow files are included in the final diff.
+
+  ## Validation
+  - These are text-only cleanup changes, but the repository's existing build and test checks have not been run in this environment.
+  - Please review the diff and run the repository's normal checks before merging.
+  - This PR is a draft; no default branch has been changed.
+
+### [#2 — ci: activate Ember quality checks in GitHub Actions](https://github.com/Gitcoder12/Ember/pull/2)
+
+- **Status:** Merged
+- **Created:** 2026-11-12T06:29:43Z · **Updated:** 2026-11-14T18:39:56Z
+- **Description / stated scope:**
+
+  ## Summary
+
+  - Restore the canonical installable `app` package layout and remove the duplicate root package marker that caused mypy module identity conflicts.
+  - Restore cooling/calibration, request middleware, API, and refund modules under canonical package paths.
+  - Correct pytest discovery and use importlib mode to avoid duplicate test-module names.
+  - Keep Ruff security rules active while applying narrow test-only and seeded-synthetic-data exceptions.
+  - Reject non-finite cooling inputs and document supported input ranges and food-safety limitations.
+  - Add boundary tests for near-zero exposure, supported temperature extremes, non-finite values and invalid ambient temperatures.
+  - Address three … [truncated; see linked PR]
+
+### [#1 — docs: add local Swagger demo and exact API contract](https://github.com/Gitcoder12/Ember/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-12T06:27:59Z · **Updated:** 2026-11-13T16:02:36Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Add an explicit local Swagger UI demo entry point.
+  - Document the current prediction and rating API routes and their actual behavior.
+  - Include a runnable synthetic heat-risk request using the repository's Pydantic schema.
+  - Clarify that ratings are acknowledged but not persisted and that no public deployment is verified.
+
+  ## Validation
+  - Request fields checked against `app/models/schemas.py`.
+  - Documentation fetched from the feature branch after writing.
+  - Runtime tests not run; documentation-only change.
+
+### [#8 — docs: add project roadmap, history and collaboration guides](https://github.com/Gitcoder12/Ember/pull/8)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:02:48Z · **Updated:** 2026-11-13T15:39:51Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, feature plan, company fit, beginner/technical README draft and quality checklist; links them from README. Preserves existing CONTRIBUTING.md.  Adds SKILLS.md. Draft for review; no merge/deployment performed.
 
 ## Gitcoder12/Flare-Hunt
 
@@ -3035,6 +3582,27 @@
   ## Validation
   Run exact-head CI, lint,  … [truncated; see linked PR]
 
+
+### [#1 — feat: build Flare-Hunt satellite hotspot MVP](https://github.com/Gitcoder12/Flare-Hunt/pull/1)
+
+- **Status:** Open
+- **Created:** 2026-11-16T10:58:42Z · **Updated:** 2026-11-16T12:34:41Z
+- **Description / stated scope:**
+
+  ## Summary
+  Adds an offline satellite-hotspot clustering MVP for analyst review and a cross-model geospatial/research playbook.
+
+  ### MVP implementation
+  - Parse a local NASA FIRMS VIIRS-style CSV subset.
+  - Validate coordinates, UTC acquisition timestamps, FRP and confidence fields.
+  - Preserve invalid source rows and reasons.
+  - Cluster detections with configurable spatial and temporal thresholds.
+  - Rank clusters with a transparent heuristic and write a JSON report.
+  - Include a synthetic fixture, tests and documented commands.
+
+  ### Agent guidance and skills
+  - `AGENTS.md` — product/safety invariants, architecture, commands and review rules.
+  - `SKILLS.md`, `CLAUDE.md` — skill index and Claude proj … [truncated; see linked PR]
 
 ## Gitcoder12/Google-Colab-Programs
 
@@ -3183,6 +3751,30 @@
   Check configuration JSON and documentation links.
 
 
+### [#2 — docs: add project roadmap, history and collaboration guides](https://github.com/Gitcoder12/Hardware-Box/pull/2)
+
+- **Status:** Merged
+- **Created:** 2026-11-13T14:03:03Z · **Updated:** 2026-11-14T10:26:31Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, feature plan, company fit, beginner/technical README draft and quality checklist; links them from README. Preserves existing CONTRIBUTING.md. Adds AGENTS.md. Adds SKILLS.md. Draft for review; no merge/deployment performed.
+
+### [#1 — feat(hardware): deepen mesh, tolerance, BOM, and KiCad validation](https://github.com/Gitcoder12/Hardware-Box/pull/1)
+
+- **Status:** Merged
+- **Created:** 2026-11-13T09:14:11Z · **Updated:** 2026-11-13T09:48:07Z
+- **Description / stated scope:**
+
+  ## Summary
+
+  - Expose explicit manifold-error breakdown and aggregate count for STL/3MF mesh inspection.
+  - Reject truncated binary STL files instead of attempting to parse them as ASCII.
+  - Add shaft/hole fit analysis with worst-case clearance, independent-process RSS sigma, and normal-model interference probability.
+  - Expose statistical fit analysis through `hardware-box fit-check --statistical`.
+  - Validate BOM component records and reject missing names, non-positive/non-integer quantities, and malformed specifications.
+  - Normalize invalid UTF-8 native KiCad input into a clear ValueError.
+  - Add regression tests for non-manifold/degenerate/truncated meshes, statistical fit and invalid dimensio … [truncated; see linked PR]
+
 ## Gitcoder12/High-Sight
 
 ### [#8 — Docs: add book-style README navigation](https://github.com/Gitcoder12/High-Sight/pull/8)
@@ -3251,6 +3843,14 @@
   ## Verification
   - Based on the recorded source-tree audit: no executable app entry point or runnable site was found on the current default branch.
 
+
+### [#2 — docs: define privacy-first MVP and contributor guides](https://github.com/Gitcoder12/High-Sight/pull/2)
+
+- **Status:** Closed (merge not confirmed) · Draft
+- **Created:** 2026-11-13T14:14:08Z · **Updated:** 2026-11-14T18:45:42Z
+- **Description / stated scope:**
+
+  Adds concept-stage activity log, first-vertical-slice roadmap, company-fit notes, beginner/technical README draft, quality checklist, contributing guide and bounded agent instructions/skills. Draft only; no merge/deployment performed.
 
 ## Gitcoder12/Hydro-Glance
 
@@ -3538,6 +4138,23 @@
   Draft only; no merge or deployment p … [truncated; see linked PR]
 
 
+### [#1 — chore: remove emoji glyphs across repository](https://github.com/Gitcoder12/Langfix/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T11:13:54Z · **Updated:** 2026-11-13T11:25:34Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Removes detected emoji glyphs from UTF-8 text files in this repository.
+  - Preserves line endings and surrounding source text where possible.
+  - Does not intentionally change application logic or project architecture.
+  - No temporary scripts or workflow files are included in the final diff.
+
+  ## Validation
+  - These are text-only cleanup changes, but the repository's existing build and test checks have not been run in this environment.
+  - Please review the diff and run the repository's normal checks before merging.
+  - This PR is a draft; no default branch has been changed.
+
 ## Gitcoder12/Lorezone
 
 ### [#9 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Lorezone/pull/9)
@@ -3580,6 +4197,53 @@
 
   Adds an evidence-labelled `PROJECT_STATUS.md` based on the default-branch README and top-level tree observed 2026-11-16. It records specific risks and next actions while separating README claims from verified implementation. Tests/runtime/security checks are explicitly marked not run. No application code or existing data changed. Please review before merging.
 
+
+### [#2 — chore: remove emoji glyphs across repository](https://github.com/Gitcoder12/Lorezone/pull/2)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T11:12:21Z · **Updated:** 2026-11-13T11:25:26Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Removes detected emoji glyphs from UTF-8 text files in this repository.
+  - Preserves line endings and surrounding source text where possible.
+  - Does not intentionally change application logic or project architecture.
+  - No temporary scripts or workflow files are included in the final diff.
+
+  ## Validation
+  - These are text-only cleanup changes, but the repository's existing build and test checks have not been run in this environment.
+  - Please review the diff and run the repository's normal checks before merging.
+  - This PR is a draft; no default branch has been changed.
+
+### [#4 — docs: add project handbook and security roadmap](https://github.com/Gitcoder12/Lorezone/pull/4)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:11:21Z · **Updated:** 2026-11-15T16:10:57Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, security-first feature plan, company-fit guide, beginner/technical README draft, quality checklist and scoped agent instructions/skills; links handbook from README. Preserves existing CONTRIBUTING.md. Draft only; no merge or deployment performed.
+
+  ## Additional audit record — 2026-11-15
+  - Adds `AI_WORKLOG.md` with evidence-based assessment of current implementation, verified findings, risks, checks, and ranked next actions.
+  - The audit records actual source-tree observations and distinguishes them from unverified claims.
+  - No application code or runtime data is changed by this additional commit.
+  - Local tests/builds were not run in this environment; indepe … [truncated; see linked PR]
+
+### [#1 — Refactor LoreZone into a premium story discovery experience](https://github.com/Gitcoder12/Lorezone/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-12T17:40:59Z · **Updated:** 2026-11-12T17:51:12Z
+- **Description / stated scope:**
+
+  ## Product direction
+
+  Refactor LoreZone into a premium, cinematic story-discovery destination inspired by the editorial polish and content discovery patterns of major entertainment catalogues, while keeping LoreZone's own identity and connected-universe concept.
+
+  ## What changed
+
+  - Replace the generic homepage with a cinematic hero, live catalogue shelves, spotlight title, quick discovery paths and franchise highlights.
+  - Introduce a consistent ink/navy and ember-orange design system with responsive layouts, artwork-led cards, editorial typography and shared navigation/footer.
+  - Rebuild the franchise directory and franchise detail pages around connected universes, timelines, media filters an … [truncated; see linked PR]
 
 ## Gitcoder12/ML-Practice-Programs
 
@@ -3629,6 +4293,14 @@
   ## Scope
   This PR updates README branding and learning-path documentation. The GitHub repository slug itself still needs to be renamed in repository Settings → General → Repository name; the connected GitHub actions available here do not expose repository rename. No source code or runtime behavior changed.
 
+
+### [#1 — docs: add learning roadmap and contributor handbook](https://github.com/Gitcoder12/ML-Practice-Programs/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:09:42Z · **Updated:** 2026-11-13T15:49:00Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, upgrade plan, company-fit guide, beginner/technical README draft, quality checklist and scoped agent instructions/skills; links handbook from README. Draft only; no merge/deployment performed.
 
 ## Gitcoder12/Manual-Power
 
@@ -3702,6 +4374,31 @@
   - No browser runtime test was performed as part of this documentation update.
 
 
+### [#1 — chore: remove emoji glyphs across repository](https://github.com/Gitcoder12/Matereal/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T11:15:03Z · **Updated:** 2026-11-13T11:25:43Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Removes detected emoji glyphs from UTF-8 text files in this repository.
+  - Preserves line endings and surrounding source text where possible.
+  - Does not intentionally change application logic or project architecture.
+  - No temporary scripts or workflow files are included in the final diff.
+
+  ## Validation
+  - These are text-only cleanup changes, but the repository's existing build and test checks have not been run in this environment.
+  - Please review the diff and run the repository's normal checks before merging.
+  - This PR is a draft; no default branch has been changed.
+
+### [#2 — docs: add project handbook and material data roadmap](https://github.com/Gitcoder12/Matereal/pull/2)
+
+- **Status:** Closed (merge not confirmed) · Draft
+- **Created:** 2026-11-13T14:08:57Z · **Updated:** 2026-11-14T18:45:47Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, feature plan, company-fit guide, beginner/technical README draft, quality checklist and scoped agent instructions/skills; links the handbook from README. Draft only; no merge or deployment performed.
+
 ## Gitcoder12/Moledrop
 
 ### [#7 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Moledrop/pull/7)
@@ -3762,6 +4459,14 @@
   Adds an evidence-labelled `PROJECT_STATUS.md` based on the default-branch README and top-level tree observed 2026-11-16. It records specific risks and next actions while separating README claims from verified implementation. Tests/runtime/security checks are explicitly marked not run. No application code or existing data changed. Please review before merging.
 
 
+### [#1 — docs: add project handbook and routing roadmap](https://github.com/Gitcoder12/Moledrop/pull/1)
+
+- **Status:** Closed (merge not confirmed) · Draft
+- **Created:** 2026-11-13T14:09:20Z · **Updated:** 2026-11-14T18:45:51Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, feature plan, company-fit guide, README explanation draft, quality checklist and scoped agent instructions/skills; links handbook from README. Draft only; no merge/deployment performed.
+
 ## Gitcoder12/NASA-Moonbase-Solutions
 
 ### [#8 — Docs: add book-style README navigation](https://github.com/Gitcoder12/NASA-Moonbase-Solutions/pull/8)
@@ -3821,6 +4526,23 @@
 
   Adds activity log, scope-first roadmap, conditional company-fit page, README explanation draft, quality checklist, contribution guide and bounded agent instructions/skills; links handbook from README. Does not invent project scope or NASA affiliation. Draft only; no merge/deployment performed.
 
+
+### [#1 — chore: remove emoji glyphs across repository](https://github.com/Gitcoder12/NASA-Moonbase-Solutions/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T11:15:12Z · **Updated:** 2026-11-13T11:25:45Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Removes detected emoji glyphs from UTF-8 text files in this repository.
+  - Preserves line endings and surrounding source text where possible.
+  - Does not intentionally change application logic or project architecture.
+  - No temporary scripts or workflow files are included in the final diff.
+
+  ## Validation
+  - These are text-only cleanup changes, but the repository's existing build and test checks have not been run in this environment.
+  - Please review the diff and run the repository's normal checks before merging.
+  - This PR is a draft; no default branch has been changed.
 
 ## Gitcoder12/NEBULA
 
@@ -3981,6 +4703,26 @@
   Run exact-head CI, lint, format and tests.
 
 
+### [#1 — feat: build Onto-Sieve triple validation MVP](https://github.com/Gitcoder12/Onto-Sieve/pull/1)
+
+- **Status:** Open
+- **Created:** 2026-11-16T10:57:35Z · **Updated:** 2026-11-16T12:34:37Z
+- **Description / stated scope:**
+
+  ## Summary
+  Adds a deterministic local JSONL triple validator with provenance-preserving quarantine and a cross-model agent playbook.
+
+  ### MVP implementation
+  - Absolute IRI, object-kind and selected XSD datatype validation.
+  - Predicate allow-list, domains, allowed values, functional-property checks and duplicate detection.
+  - Subject-level diagnostics for missing required predicates without synthesizing triples.
+  - Separate accepted, quarantine and JSON report outputs; input remains read-only and overwrite is guarded.
+  - Local schema example, illustrative JSONL fixture and tests.
+
+  ### Agent guidance and skills
+  - `AGENTS.md` — data-integrity invariants, architecture, commands and review rules.
+  -  … [truncated; see linked PR]
+
 ## Gitcoder12/Overdrive
 
 ### [#14 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Overdrive/pull/14)
@@ -4023,6 +4765,63 @@
 
   Adds an evidence-labelled `PROJECT_STATUS.md` based on the default-branch README and top-level tree observed 2026-11-16. It records specific risks and next actions while separating README claims from verified implementation. Tests/runtime/security checks are explicitly marked not run. No application code or existing data changed. Please review before merging.
 
+
+### [#7 — docs: add measurable optimization roadmap and agent guide](https://github.com/Gitcoder12/Overdrive/pull/7)
+
+- **Status:** Closed (merge not confirmed) · Draft
+- **Created:** 2026-11-13T14:17:22Z · **Updated:** 2026-11-14T18:51:58Z
+- **Description / stated scope:**
+
+  Adds activity log, feature plan, company-fit guide, README explanation draft, README quality checklist, contribution links and scoped agent instructions/skills. Clarifies that universal optimization claims require measurable implementation. Draft only; no merge/deployment performed.
+
+### [#1 — docs: align Overdrive README with shipped API and local demo](https://github.com/Gitcoder12/Overdrive/pull/1)
+
+- **Status:** Closed (merge not confirmed) · Draft
+- **Created:** 2026-11-12T06:27:21Z · **Updated:** 2026-11-14T18:43:00Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Replace concept-level claims with the currently implemented FastAPI MVP.
+  - Document the actual `/health` and `/analyze` endpoints, provider configuration, quickstart, and request example.
+  - Add a clearly labelled local Swagger UI demo link without implying a public deployment exists.
+  - State key limitations: model-generated recommendations, uncalibrated confidence/ROI, and no live telemetry, digital twin, actuators, or autonomous rollback.
+
+  ## Validation
+  - README fetched back from the feature branch after the update.
+  - Documentation-only change; runtime tests were not run.
+  - Please review setup commands against the selected provider and current CI before merging.
+
+### [#2 — fix: validate LLM outputs and add strict CI](https://github.com/Gitcoder12/Overdrive/pull/2)
+
+- **Status:** Merged
+- **Created:** 2026-11-12T06:29:14Z · **Updated:** 2026-11-14T18:38:21Z
+- **Description / stated scope:**
+
+  ## Summary
+
+  - Fix provider-output parsing so missing or malformed JSON returns controlled API errors rather than uncaught exceptions.
+  - Require exactly one JSON object; reject leading/trailing prose, arrays, non-text output and malformed JSON.
+  - Enforce a strict response schema: 3–7 bottlenecks, contiguous unique ascending ranks, supported severity, strict rank/confidence types, non-blank bounded text fields, and no extra keys.
+  - Reject whitespace-only process input.
+  - Return generic 503/502 errors for provider configuration, execution and schema failures without leaking provider exception details.
+  - Align supported provider configuration with the adapters that actually exist; remove mislead … [truncated; see linked PR]
+
+### [#9 — fix(api): bound process inputs and isolate untrusted payloads](https://github.com/Gitcoder12/Overdrive/pull/9)
+
+- **Status:** Merged
+- **Created:** 2026-11-16T19:54:01Z · **Updated:** 2026-11-16T20:04:54Z
+- **Description / stated scope:**
+
+  ## Why
+
+  The analysis endpoint accepted arbitrary nested process data and embedded user-controlled text inside delimiter-like markup. This change makes the data boundary explicit and bounded before the provider call.
+
+  ## Changes
+  - Limit serialized process data to 16 KiB, nesting to 8 levels, and values to 2,000 nodes.
+  - Reject non-finite numbers and values outside JSON-compatible types.
+  - Serialize process description and process data as one JSON payload rather than interpolating untrusted text into XML-like delimiters.
+  - Update the system prompt to treat all user content as untrusted data and distinguish hypotheses from measured facts.
+  - Keep ROI estimates honest: use “Requires measurement”  … [truncated; see linked PR]
 
 ## Gitcoder12/Pipe-Web
 
@@ -4555,6 +5354,14 @@
   - Checked the current README and root-level app entry points. No runnable browser entry point was confirmed.
 
 
+### [#1 — docs: add project roadmap, activity log and contributor guides](https://github.com/Gitcoder12/Politrack/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:00:44Z · **Updated:** 2026-11-13T15:50:49Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, upgrade plan, company-fit notes, beginner/research README draft and quality checklist. Preserves the existing CONTRIBUTING.md. Main README receives links to the handbook. Draft for review; no merge or deployment performed.
+
 ## Gitcoder12/Progenerator
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Progenerator/pull/6)
@@ -4606,6 +5413,14 @@
 
   Adds an evidence-labelled `PROJECT_STATUS.md` based on the default-branch README and top-level tree observed 2026-11-16. It records specific risks and next actions while separating README claims from verified implementation. Tests/runtime/security checks are explicitly marked not run. No application code or existing data changed. Please review before merging.
 
+
+### [#1 — docs: add project handbook and evaluation roadmap](https://github.com/Gitcoder12/Progenerator/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:13:16Z · **Updated:** 2026-11-13T15:48:28Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, feature plan, company-fit guide, README explanation draft, quality checklist and scoped agent instructions/skills; links handbook from README. Preserves existing CONTRIBUTING.md. Draft only; no merge/deployment performed.
 
 ## Gitcoder12/ProjectXP
 
@@ -4668,6 +5483,14 @@
   - No browser runtime test was performed as part of this documentation update.
 
 
+### [#1 — docs: add project handbook and collaboration guides](https://github.com/Gitcoder12/ProjectXP/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:11:47Z · **Updated:** 2026-11-13T15:48:06Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, feature plan, company-fit guide, README explanation draft, quality checklist and scoped agent instructions/skills; links the handbook from README. Preserves existing CONTRIBUTING.md. Draft only; no merge/deployment performed.
+
 ## Gitcoder12/PromptQuest
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/PromptQuest/pull/6)
@@ -4719,6 +5542,14 @@
   ## Verification
   - Based on the recorded source-tree audit: no executable app entry point or runnable site was found on the current default branch.
 
+
+### [#1 — docs: define learning-path MVP and agent workflow](https://github.com/Gitcoder12/PromptQuest/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:14:34Z · **Updated:** 2026-11-13T15:46:03Z
+- **Description / stated scope:**
+
+  Adds concept-stage activity log, feature plan, company-fit guide, README explanation draft, quality checklist, CONTRIBUTING.md and bounded AGENTS.md/SKILLS.md instructions; links handbook from README. Draft only; no merge/deployment performed.
 
 ## Gitcoder12/Public-Space
 
@@ -4815,6 +5646,31 @@
   Adds an evidence-labelled `PROJECT_STATUS.md` based on the default-branch README and top-level tree observed 2026-11-16. It records specific risks and next actions while separating README claims from verified implementation. Tests/runtime/security checks are explicitly marked not run. No application code or existing data changed. Please review before merging.
 
 
+### [#1 — chore: remove emoji glyphs across repository](https://github.com/Gitcoder12/PulseHype/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T11:15:22Z · **Updated:** 2026-11-13T11:25:47Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Removes detected emoji glyphs from UTF-8 text files in this repository.
+  - Preserves line endings and surrounding source text where possible.
+  - Does not intentionally change application logic or project architecture.
+  - No temporary scripts or workflow files are included in the final diff.
+
+  ## Validation
+  - These are text-only cleanup changes, but the repository's existing build and test checks have not been run in this environment.
+  - Please review the diff and run the repository's normal checks before merging.
+  - This PR is a draft; no default branch has been changed.
+
+### [#3 — docs: add project handbook and feed evaluation roadmap](https://github.com/Gitcoder12/PulseHype/pull/3)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:10:07Z · **Updated:** 2026-11-13T15:48:57Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, upgrade plan, company-fit guide, beginner/technical README draft, quality checklist and scoped agent instructions/skills; links handbook from README. Preserves existing CONTRIBUTING.md. Draft only; no merge/deployment performed.
+
 ## Gitcoder12/RapidAid-Network
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/RapidAid-Network/pull/6)
@@ -4865,6 +5721,14 @@
   ## Verification
   - Confirmed `package.json` points to `dispatch_logic.js` and the module exports decision logic; no root `index.html` exists.
 
+
+### [#1 — docs: add project roadmap, activity log and agent guides](https://github.com/Gitcoder12/RapidAid-Network/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:05:29Z · **Updated:** 2026-11-13T15:49:47Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, feature plan, company fit, README explanation draft and quality checklist; links the handbook from README. Preserves existing CONTRIBUTING.md. Adds bounded AGENTS.md and SKILLS.md instructions. Draft only; no merge or deployment performed.
 
 ## Gitcoder12/Repo-Vault
 
@@ -4941,6 +5805,45 @@
   ## Verification
   - Based on the current default-branch source-tree audit; no runtime tests were performed.
 
+
+### [#1 — Add GitHub portfolio and placement interview knowledge hub](https://github.com/Gitcoder12/Repo-Vault/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-12T18:29:40Z · **Updated:** 2026-11-13T15:56:51Z
+- **Description / stated scope:**
+
+  ## Summary
+
+  Adds a private, reviewable knowledge hub for the Gitcoder12 portfolio and placement preparation.
+
+  ### Included
+  - README-grounded notes covering all 61 repositories, with clear distinctions between active prototypes, concept-stage work, archived repositories, and upstream-style codebases.
+  - Placement preparation notes for AI/ML, agentic AI, AI evaluation/safety, Python/backend, robotics and cloud roles.
+  - Technical and project-focused interview question bank.
+  - Reusable project interview notes template.
+  - Repo-Vault README navigation link and corrected owner-qualified repository URLs.
+  - Manifest refreshed from 60 to 61 repositories, including Google-Colab-Programs.
+
+  ### Accuracy / … [truncated; see linked PR]
+
+### [#2 — Reconcile portfolio inventory and repair repository links](https://github.com/Gitcoder12/Repo-Vault/pull/2)
+
+- **Status:** Merged
+- **Created:** 2026-11-13T11:35:10Z · **Updated:** 2026-11-14T18:38:16Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Refresh the inventory from the connected GitHub account: 61 repositories, 59 active and 2 archived.
+  - Add the missing repository entry.
+  - Correct every portfolio link to include the `Gitcoder12` owner path.
+  - Record actual default branches and repository URLs in the machine-readable manifest.
+  - Keep every backup state as `not_started`; inventory is not backup verification.
+
+  ## Validation
+  - Generated from the complete current account inventory response.
+  - No repository data was cloned, mirrored, or changed.
+
+  No merge or backup operation performed.
 
 ## Gitcoder12/RepoForge
 
@@ -6420,6 +7323,106 @@
   - The full RepoFo … [truncated; see linked PR]
 
 
+### [#3 — build: stabilize RepoForge package, CLI, and execution safety](https://github.com/Gitcoder12/RepoForge/pull/3)
+
+- **Status:** Merged
+- **Created:** 2026-11-13T10:22:01Z · **Updated:** 2026-11-14T10:37:54Z
+- **Description / stated scope:**
+
+  ## RepoForge Phase 1 — stabilization (draft)
+
+  ### Scope
+  Stabilize the canonical Python package and CLI, make core checks credential-free, and harden repository file operations before expanding autonomous engineering features.
+
+  ### Changes in this branch
+  - Restore the installable `src/repoforge` package and CLI entry point.
+  - Provide an offline mock provider and deterministic package/orchestration tests.
+  - Move credential/network-dependent demonstrations out of pytest collection into `scripts/integration/`.
+  - Add strict multi-version CI, Ruff lint/format checks, package tests, and installed-CLI smoke checks.
+  - Confine ActionRunner writes and deletes to the selected repository root; reject tra … [truncated; see linked PR]
+
+### [#6 — chore: remove emoji glyphs across repository](https://github.com/Gitcoder12/RepoForge/pull/6)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T11:11:51Z · **Updated:** 2026-11-13T11:25:19Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Removes detected emoji glyphs from UTF-8 text files in this repository.
+  - Preserves line endings and surrounding source text where possible.
+  - Does not intentionally change application logic or project architecture.
+  - No temporary scripts or workflow files are included in the final diff.
+
+  ## Validation
+  - These are text-only cleanup changes, but the repository's existing build and test checks have not been run in this environment.
+  - Please review the diff and run the repository's normal checks before merging.
+  - This PR is a draft; no default branch has been changed.
+
+### [#8 — docs: add project handbook and contributor workflow](https://github.com/Gitcoder12/RepoForge/pull/8)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:01:23Z · **Updated:** 2026-11-13T15:39:19Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, prioritised feature plan, employer-fit mapping, beginner/technical README draft and quality checklist. Preserves the existing contribution guide. Links the handbook from README.md.  Draft for review; no merge or deployment performed.
+
+### [#5 — feat: add coding, research, and staged assembly agents](https://github.com/Gitcoder12/RepoForge/pull/5)
+
+- **Status:** Open
+- **Created:** 2026-11-13T11:04:49Z · **Updated:** 2026-11-14T10:49:37Z
+- **Description / stated scope:**
+
+  ## Summary
+
+  ### Coding super agent
+  - Adds Architect, Coder, and independent Reviewer roles.
+  - Supports separate providers per role.
+  - Uses bounded revision loops and fails closed on malformed or contradictory review JSON.
+  - Reports explicitly that model review does not prove code execution or test success.
+
+  ### Research super agent
+  - Adds evidence extraction, research synthesis, citation auditing, and LaTeX formatting.
+  - Requires source IDs, source text, and citation metadata.
+  - Withholds LaTeX generation when the model-assisted audit fails.
+  - States that model-assisted citation review is not independent bibliographic verification.
+
+  ### Five-stage project assembly pipeline
+  - Adds Blueprint,  … [truncated; see linked PR]
+
+### [#11 — fix(security): make target test execution opt-in and time-bounded](https://github.com/Gitcoder12/RepoForge/pull/11)
+
+- **Status:** Merged
+- **Created:** 2026-11-16T19:53:56Z · **Updated:** 2026-11-16T20:03:14Z
+- **Description / stated scope:**
+
+  ## Why
+
+  RepoForge's default validation path executed `pytest` inside an arbitrary target repository. That runs target-controlled code merely because a user asked for validation. This change makes the safer behavior the default.
+
+  ## Changes
+  - Run the existing static Python checks by default; do not execute target-repository tests implicitly.
+  - Add explicit `run_tests=True` opt-in and CLI `--run-tests` flag.
+  - Add a configurable test timeout and bounded post-timeout output cleanup.
+  - Reject invalid, missing, non-Python explicit targets rather than silently skipping them.
+  - Add regression tests for default non-execution, opt-in execution, invalid paths, and timeout validation.
+
+  ## Safety bounda … [truncated; see linked PR]
+
+### [#1 — security: confine repository actions and harden validation](https://github.com/Gitcoder12/RepoForge/pull/1)
+
+- **Status:** Closed (merge not confirmed) · Draft
+- **Created:** 2026-11-13T09:39:33Z · **Updated:** 2026-11-14T18:38:02Z
+- **Description / stated scope:**
+
+  ## Security hardening — superseded by the integrated Phase 1 draft
+
+  The path-confinement and validator-hardening changes from this branch have been ported into [PR #3](https://github.com/Gitcoder12/RepoForge/pull/3), which now contains the canonical package migration plus the security regression tests.
+
+  **Please do not merge this PR independently alongside PR #3**, because that would duplicate overlapping changes. This PR is being left open and in draft state for maintainer review; close it after confirming the integrated changes in PR #3 are acceptable.
+
+  The integrated changes are covered by the latest passing multi-version CI run on PR #3:
+  https://github.com/Gitcoder12/RepoForge/actions/ru … [truncated; see linked PR]
+
 ## Gitcoder12/Resonance
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Resonance/pull/6)
@@ -6553,6 +7556,49 @@
   Run exact-head CI, lint, formatting a … [truncated; see linked PR]
 
 
+### [#1 — chore: remove emoji glyphs across repository](https://github.com/Gitcoder12/Robo-Drafter/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T11:15:31Z · **Updated:** 2026-11-13T11:25:49Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Removes detected emoji glyphs from UTF-8 text files in this repository.
+  - Preserves line endings and surrounding source text where possible.
+  - Does not intentionally change application logic or project architecture.
+  - No temporary scripts or workflow files are included in the final diff.
+
+  ## Validation
+  - These are text-only cleanup changes, but the repository's existing build and test checks have not been run in this environment.
+  - Please review the diff and run the repository's normal checks before merging.
+  - This PR is a draft; no default branch has been changed.
+
+### [#2 — Clarify prototype scope and fix dashboard installation](https://github.com/Gitcoder12/Robo-Drafter/pull/2)
+
+- **Status:** Merged
+- **Created:** 2026-11-13T11:27:58Z · **Updated:** 2026-11-14T18:40:02Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Add a `dashboard` optional dependency extra for Streamlit, pandas, and Plotly.
+  - Simplify README installation to use the declared extra.
+  - Clarify that the dashboard and evaluator use synthetic outcomes and do not connect to physical robotics hardware.
+  - Remove a stale `simulator.py` entry from the documented project tree.
+  - Remove decorative emoji from the dashboard.
+  - Repair a truncated `get_param` function that caused a Python syntax error.
+  - Add configuration regression tests and CI for installation, compilation, tests, and CLI help.
+
+  ## Validation
+  - The first CI run exposed the syntax error in `src/robo_drafter/config_loader.py`; the branch now includes a targeted repair an … [truncated; see linked PR]
+
+### [#3 — docs: add project handbook, upgrade plan and agent skills](https://github.com/Gitcoder12/Robo-Drafter/pull/3)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:02:10Z · **Updated:** 2026-11-13T15:43:44Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, prioritised upgrade plan, company-fit mapping, beginner/technical README draft, README checklist, contribution workflow, and bounded AGENTS.md/SKILLS.md instructions. Documents that the evaluator uses synthetic results and is not physical robot control. Draft for review; no merge or deployment performed.
+
 ## Gitcoder12/Safe-Break
 
 ### [#5 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Safe-Break/pull/5)
@@ -6600,6 +7646,26 @@
   ## Validation
   Run exact-head CI, lint, formatting and tests.
 
+
+### [#1 — feat: build safe offline chaos simulator MVP](https://github.com/Gitcoder12/Safe-Break/pull/1)
+
+- **Status:** Open
+- **Created:** 2026-11-16T10:55:51Z · **Updated:** 2026-11-16T12:34:33Z
+- **Description / stated scope:**
+
+  ## Summary
+  Adds a safe offline chaos-engineering simulator and a cross-model engineering playbook.
+
+  ### MVP implementation
+  - Baseline-versus-faulted request simulation for added latency, additional failures and dependency outage.
+  - Seeded deterministic runs and JSON reports.
+  - Scenario validation, synthetic example and unit tests.
+  - README with exact run/test commands and scope limits.
+
+  ### Agent guidance and skills
+  - `AGENTS.md` — mission, invariants, architecture, commands and review contract.
+  - `SKILLS.md`, `CLAUDE.md` — skill index and Claude project guidance.
+  - Four canonical skills under `.agents/skills/`: scenario design, simulation model review, safety/release review and multi-agent  … [truncated; see linked PR]
 
 ## Gitcoder12/Scan-Slash
 
@@ -6671,6 +7737,14 @@
   ## Verification
   - Based on the recorded source-tree audit: no executable app entry point or runnable site was found on the current default branch.
 
+
+### [#1 — docs: define evidence-first profile roadmap](https://github.com/Gitcoder12/Skill-Card/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:14:57Z · **Updated:** 2026-11-13T14:54:07Z
+- **Description / stated scope:**
+
+  Adds concept-stage activity log, feature plan, company-fit guide, README explanation draft, quality checklist, contributor guide and bounded agent instructions/skills; links handbook from README. Draft only; no merge/deployment performed.
 
 ## Gitcoder12/Sky-Splitter
 
@@ -6768,6 +7842,22 @@
   Adds activity log, feature plan, company-fit guide, README explanation draft, quality checklist, contribution guide and scoped agent instructions/skills; links handbook from README. Preserves the visualisation and requires scientific validation for accuracy claims. Draft only; no merge/deployment performed.
 
 
+### [#1 — Clarify that Space-Frame uses illustrative orbital scales](https://github.com/Gitcoder12/Space-Frame/pull/1)
+
+- **Status:** Merged
+- **Created:** 2026-11-13T11:37:18Z · **Updated:** 2026-11-14T18:36:57Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Remove unsupported claims of accurate Keplerian orbits and live/real NASA mission data from the page metadata and landing copy.
+  - State that orbital scales are adjusted for display and mission content is curated/illustrative.
+
+  ## Validation
+  - Text-only metadata and landing copy change; no simulation code changed.
+  - Manual source review completed. No browser rendering test was run in this session.
+
+  No deployment or merge performed.
+
 ## Gitcoder12/Storm-Light
 
 ### [#7 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Storm-Light/pull/7)
@@ -6826,6 +7916,14 @@
   ## Verification
   - Based on the recorded source-tree audit: no executable app entry point or runnable site was found on the current default branch.
 
+
+### [#2 — docs: define threat model, MVP and agent workflow](https://github.com/Gitcoder12/Storm-Light/pull/2)
+
+- **Status:** Closed (merge not confirmed) · Draft
+- **Created:** 2026-11-13T14:16:28Z · **Updated:** 2026-11-14T18:45:59Z
+- **Description / stated scope:**
+
+  Adds concept-stage activity log, security-first feature plan, company-fit guide, README explanation draft, quality checklist, contributor guide and bounded agent instructions/skills; links handbook from README. Draft only; no merge/deployment performed.
 
 ## Gitcoder12/Temple-List
 
@@ -6937,6 +8035,14 @@
   Adds a fork-aware, evidence-labelled `PROJECT_STATUS.md` based on the default-branch README, root tree and (for dspy) GitHub fork metadata observed 2026-11-16. It separates upstream-owned code from personal work and records what remains unverified. No application code or upstream repository was changed. Please review before merging.
 
 
+### [#2 — docs: add tokenizer handbook and benchmark roadmap](https://github.com/Gitcoder12/TokenBurst/pull/2)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:17:46Z · **Updated:** 2026-11-13T15:45:29Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, feature plan, company-fit guide, README explanation draft, quality checklist, contributing guide and scoped agent instructions/skills; links handbook from README. Draft only; no merge/deployment performed.
+
 ## Gitcoder12/Tron-Game
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Tron-Game/pull/6)
@@ -6989,6 +8095,14 @@
   - Confirmed the repository contains the static `index.html` entry point.
   - No browser runtime test was performed as part of this documentation update.
 
+
+### [#1 — docs: add project roadmap, activity log and agent guides](https://github.com/Gitcoder12/Tron-Game/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:08:08Z · **Updated:** 2026-11-13T15:49:22Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, feature plan, company-fit guide, beginner/technical README draft, README checklist and scoped contribution/agent instructions; links the handbook from README. Draft only; no merge/deployment performed.
 
 ## Gitcoder12/Truthstream
 
@@ -7087,6 +8201,56 @@
   Provenance completeness does not prove source authenticity, source independence, or claim truth. The current default retriever remains a demo retriever; no live source integration is claimed. No existing PRs or main-branch files w … [truncated; see linked PR]
 
 
+### [#6 — chore: remove emoji glyphs across repository](https://github.com/Gitcoder12/Truthstream/pull/6)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T11:12:09Z · **Updated:** 2026-11-13T11:25:23Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Removes detected emoji glyphs from UTF-8 text files in this repository.
+  - Preserves line endings and surrounding source text where possible.
+  - Does not intentionally change application logic or project architecture.
+  - No temporary scripts or workflow files are included in the final diff.
+
+  ## Validation
+  - These are text-only cleanup changes, but the repository's existing build and test checks have not been run in this environment.
+  - Please review the diff and run the repository's normal checks before merging.
+  - This PR is a draft; no default branch has been changed.
+
+### [#7 — docs: add project handbook and agent contribution guide](https://github.com/Gitcoder12/Truthstream/pull/7)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:03:37Z · **Updated:** 2026-11-13T16:25:52Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, upgrade plan, company fit, README explanation draft and review checklist; adds contributor workflow and agent instructions/skills; links the handbook from README. Draft only; no merge or deployment performed.
+
+### [#5 — fix(api): validate verification requests and add CI](https://github.com/Gitcoder12/Truthstream/pull/5)
+
+- **Status:** Merged
+- **Created:** 2026-11-13T09:40:45Z · **Updated:** 2026-11-13T09:48:03Z
+- **Description / stated scope:**
+
+  ## Summary
+
+  - Add Pydantic validation for /verify request bodies.
+  - Return FastAPI 422 validation errors for missing or blank claim text.
+  - Add regression tests for invalid payloads.
+  - Add strict Python 3.11/3.12 lint and test workflow.
+  - Record the engineering audit and evidence-scoring limitations in AI_WORKLOG.md.
+
+  ## Validation
+
+  - GitHub Actions passed on PR head `e1e0ab6cbe922f96a1f09938d2c770f022704750`.
+  - Python 3.11: passed.
+  - Python 3.12: passed.
+  - Ruff and pytest are both blocking steps in the workflow.
+
+  ## Follow-up
+
+  The labeled evaluation dataset and reproducible metrics in issue #4 remain the next research milestone. The current in-memory retriever and confidence score are demo  … [truncated; see linked PR]
+
 ## Gitcoder12/Version-Archive
 
 ### [#1 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Version-Archive/pull/1)
@@ -7166,6 +8330,14 @@
   - Checked the current README and root-level app entry points. No runnable browser entry point was confirmed.
 
 
+### [#1 — docs: add activity log, roadmap and company-fit guide](https://github.com/Gitcoder12/VoltZone/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:04:37Z · **Updated:** 2026-11-13T15:49:51Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, upgrade plan, company-fit mapping, README explanation draft and checklist; links the handbook from README. Preserves existing CONTRIBUTING.md.  Draft only; no merge or deployment performed.
+
 ## Gitcoder12/WebAppTest
 
 ### [#1 — Create scripts.js](https://github.com/Gitcoder12/WebAppTest/pull/1)
@@ -7238,6 +8410,14 @@
   - No browser runtime test was performed as part of this documentation update.
 
 
+### [#1 — docs: add project handbook and evaluation roadmap](https://github.com/Gitcoder12/Websword/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:08:34Z · **Updated:** 2026-11-13T15:49:19Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, upgrade plan, company-fit guide, beginner/technical README draft, quality checklist and scoped agent instructions/skills; links the handbook from README. Draft only; no merge or deployment performed.
+
 ## Gitcoder12/Workforce-Gap-Analyzer
 
 ### [#1 — Complete Workforce Gap Analyzer: offline Flask backend, multi-tab UI, resume AI recommender](https://github.com/Gitcoder12/Workforce-Gap-Analyzer/pull/1)
@@ -7298,6 +8478,31 @@
 
   Adds an evidence-labelled `PROJECT_STATUS.md` based on the default-branch README and top-level tree observed 2026-11-16. It distinguishes README claims from verified implementation, records specific follow-up risks, and marks tests/runtime as not run. No application code or existing data changed. Please review before merging.
 
+
+### [#2 — chore: remove emoji glyphs across repository](https://github.com/Gitcoder12/Workforce-Gap-Analyzer/pull/2)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T11:14:27Z · **Updated:** 2026-11-13T11:25:38Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Removes detected emoji glyphs from UTF-8 text files in this repository.
+  - Preserves line endings and surrounding source text where possible.
+  - Does not intentionally change application logic or project architecture.
+  - No temporary scripts or workflow files are included in the final diff.
+
+  ## Validation
+  - These are text-only cleanup changes, but the repository's existing build and test checks have not been run in this environment.
+  - Please review the diff and run the repository's normal checks before merging.
+  - This PR is a draft; no default branch has been changed.
+
+### [#4 — docs: add project handbook, activity log and contributor workflow](https://github.com/Gitcoder12/Workforce-Gap-Analyzer/pull/4)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:07:29Z · **Updated:** 2026-11-13T15:49:31Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, feature upgrade plan, company-fit mapping, beginner/technical README addendum and README quality checklist; links the handbook from the README. Preserves the existing CONTRIBUTING.md and adds scoped AGENTS.md/SKILLS.md where appropriate. Draft only; no merge or deployment performed.
 
 ## Gitcoder12/dspy
 
@@ -7415,6 +8620,20 @@
 
   Adds an evidence-labelled `PROJECT_STATUS.md` based on the default-branch README and top-level tree observed 2026-11-16. It records specific risks and next actions while separating README claims from verified implementation. Tests/runtime/security checks are explicitly marked not run. No application code or existing data changed. Please review before merging.
 
+
+### [#1 — docs: add project handbook and feed roadmap](https://github.com/Gitcoder12/joy-jam/pull/1)
+
+- **Status:** Open · Draft
+- **Created:** 2026-11-13T14:10:55Z · **Updated:** 2026-11-15T16:10:54Z
+- **Description / stated scope:**
+
+  Adds project-specific activity log, feature plan, company-fit guide, beginner/technical README draft, quality checklist and scoped agent instructions/skills; links handbook from README. Preserves existing CONTRIBUTING.md. Draft only; no merge or deployment performed.
+
+  ## Additional audit record — 2026-11-15
+  - Adds `AI_WORKLOG.md` with evidence-based assessment of current implementation, verified findings, risks, checks, and ranked next actions.
+  - The audit records actual source-tree observations and distinguishes them from unverified claims.
+  - No application code or runtime data is changed by this additional commit.
+  - Local tests/builds were not run in this environment; independent external- … [truncated; see linked PR]
 
 ## Gitcoder12/lm-evaluation-harness
 
