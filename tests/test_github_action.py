@@ -12,6 +12,8 @@ def test_github_action_is_composite_and_read_only():
     assert "repoforge blacksmith" in audit["run"]
     assert "--apply" not in audit["run"]
     assert "report-path" in action["outputs"]
+    assert "const audit = report.after || report;" in audit["run"]
+    assert "audit.rank" in action["runs"]["steps"][-1]["with"]["script"]
     comment = next(step for step in steps if step.get("uses", "").startswith("actions/github-script@"))
     assert "pull_request" in comment["if"]
     assert comment.get("continue-on-error") is True
