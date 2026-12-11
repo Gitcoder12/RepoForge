@@ -22,6 +22,76 @@ def version() -> None:
     typer.echo(f"RepoForge {__version__}")
 
 
+
+deps_app = typer.Typer(
+    name="deps",
+    help="Share downloaded package artifacts while keeping target environments isolated.",
+    no_args_is_help=True,
+    add_completion=False,
+)
+app.add_typer(deps_app, name="deps")
+
+
+@deps_app.command("install")
+def deps_install(
+    repo_path: Path = typer.Argument(..., exists=True, file_okay=False, readable=True),
+    requirements: str = typer.Option("requirements.txt", "--requirements", "-r"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Resolve without installing packages."),
+    timeout: int = typer.Option(600, "--timeout", min=1, max=1800),
+) -> None:
+    """Install target requirements through the shared cache into that repo's .venv."""
+    from repoforge.dependency_box import DependencyBox, DependencyBoxError
+
+    try:
+        box = DependencyBox()
+        result = box.install(repo_path, requirements, dry_run=dry_run, timeout=timeout)
+    except DependencyBoxError as exc:
+        typer.echo(f"DependencyBox stopped safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(result.stdout, nl=False)
+    if result.stderr:
+        typer.echo(result.stderr, err=result.returncode != 0, nl=False)
+    typer.echo(f"Shared cache: {box.cache_dir}")
+    if result.returncode:
+        raise typer.Exit(code=result.returncode)
+
+
+@deps_app.command("status")
+def deps_status() -> None:
+    """Show shared package-cache usage and cached wheel count."""
+    from repoforge.dependency_box import DependencyBox, DependencyBoxError
+
+    try:
+        box = DependencyBox()
+        info = box.cache_info()
+        listing = box.cache_list()
+    except DependencyBoxError as exc:
+        typer.echo(f"DependencyBox error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(f"Shared cache: {box.cache_dir}")
+    typer.echo(info.stdout or info.stderr)
+    entries = [line for line in listing.stdout.splitlines() if line.strip()]
+    typer.echo(f"Cache listing lines: {len(entries)}")
+    if info.returncode or listing.returncode:
+        raise typer.Exit(code=1)
+
+
+@deps_app.command("clean")
+def deps_clean(
+    confirm: bool = typer.Option(False, "--confirm", help="Required to purge cached downloads."),
+) -> None:
+    """Purge shared downloads; does not touch installed packages or project environments."""
+    from repoforge.dependency_box import DependencyBox, DependencyBoxError
+
+    try:
+        result = DependencyBox().clean(confirm=confirm)
+    except DependencyBoxError as exc:
+        typer.echo(f"DependencyBox stopped safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(result.stdout or result.stderr)
+    if result.returncode:
+        raise typer.Exit(code=result.returncode)
+
 @app.command("index")
 def index_command(
     repo_path: Path = typer.Argument(
