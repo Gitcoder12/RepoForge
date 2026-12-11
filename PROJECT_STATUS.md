@@ -1,14 +1,14 @@
 # Project Status — RepoForge
 
-**Snapshot date:** 2026-12-06  
-**Reviewed default-branch commit:** `8a82a89000d09a5d40f756b4486749727d3ef8a8`  
+**Snapshot date:** 2026-12-12  
+**Reviewed default-branch commit:** `9f0c149d3f380c1e37a89e0caeecc1356157712e`  
 **Package metadata version:** `0.6.0`  
 **Status:** Active research/development prototype; not a stable release  
 **Review type:** Repository tree inventory plus targeted static source review of packaging, CLI, proposal/apply, validation, Git and legacy mutation paths. This is not a line-by-line review of every file, an independent security assessment, or a release certification.
 
 ## Verified installation and CI status
 
-The GitHub Actions workflow `.github/workflows/ci.yml` runs on Python 3.10, 3.11, 3.12 and 3.13. The latest observed main-branch CI run at the reviewed point was [run #47424634007](https://github.com/Gitcoder12/RepoForge/actions/runs/47424634007), on 2026-12-04, and completed successfully.
+The GitHub Actions workflow `.github/workflows/ci.yml` runs on Python 3.10, 3.11, 3.12 and 3.13. The latest verified main-branch CI run at this snapshot is [run #47424634007](https://github.com/Gitcoder12/RepoForge/actions/runs/47424634007), on 2026-12-04, and completed successfully. PR #110 adds further sensitive-path denial and requires its own passing CI before merge.
 
 The four matrix jobs completed:
 - editable installation with `pip install -e ".[dev]"`;
