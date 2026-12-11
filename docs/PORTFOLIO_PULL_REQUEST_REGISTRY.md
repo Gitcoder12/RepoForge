@@ -4,7 +4,7 @@
 
 ## Coverage
 
-- **612 unique pull requests** across **73 repositories** (includes authored PRs to upstream repositories, clearly shown by owner).
+- **686 unique pull requests** across **73 repositories** (includes authored PRs to upstream repositories, clearly shown by owner).
 - Date partitions: `created:2026-12-07` = 88; `created:2026-12-08..2026-12-09` = 24; `created:2026-12-10..2026-12-11` = 14; `created:2026-12-01..2026-12-06` = 30; `created:2026-11-01..2026-11-07` = 12; `created:2026-11-08..2026-11-10` = 0; `created:2026-11-11..2026-11-15` = 100 (100-result cap); `created:2026-11-16..2026-11-18` = 100 (100-result cap); `created:2026-11-19..2026-11-22` = 100 (100-result cap); `created:2026-11-23..2026-11-30` = 39; `created:2026-10-01..2026-10-31` = 3; `created:2026-07-01..2026-09-30` = 3; `created:<2026-07-01` = 10.
 - Any date partition returning 100 is potentially truncated and requires a narrower follow-up search. Search results are deduplicated by repository and PR number.
 - Status is the GitHub search snapshot. “Closed (merge not confirmed)” is used when a merge timestamp is unavailable. Draft is shown separately.
@@ -155,6 +155,21 @@
 
   Adds project-specific activity log, feature plan, company-fit guide, README explanation draft, quality checklist and scoped agent instructions/skills; links handbook from README. Preserves existing CONTRIBUTING.md. Draft only; no merge/deployment performed.
 
+### [#5 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/AI-Box/pull/5)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:46:51Z · **Updated:** 2026-11-19T15:47:01Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Explain differentiation, maturity gaps and evidence/safety limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/AP-Developer
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/AP-Developer/pull/6)
@@ -214,6 +229,21 @@
   ## Verification
   - Static inspection of `src/dashboard.py`, `src/news_analyzer.py`, and expected module paths. No runtime test was performed.
 
+
+### [#4 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/AP-Developer/pull/4)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:50:24Z · **Updated:** 2026-11-19T15:50:35Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects/data sources.
+  - Describe differentiation, maturity gaps and evidence requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/ARK
 
@@ -2016,6 +2046,128 @@
 
    … [truncated; see linked PR]
 
+### [#45 — Add ARK Research Priority Index (ARPI)](https://github.com/Gitcoder12/ARK/pull/45)
+
+- **Status:** Merged
+- **Created:** 2026-11-19T07:57:13Z · **Updated:** 2026-11-19T08:35:09Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Add a searchable Streamlit Research Library page with title/author search, research-area filters, and P1/P2/P3 filters.
+  - Add a structured JSON catalogue containing 28 unique records with author order, year, venue/status, canonical links, topic, priority tier, and ARK relevance rationale.
+  - Replace unsupported precise numeric rankings with transparent relevance tiers; numeric scores remain withheld until criterion-level evidence is recorded.
+  - Add metadata-integrity tests for unique IDs, required attribution fields, HTTPS sources, tier validity, and rubric-weight totals.
+  - Link the UI, catalogue, and methodology from the README and curated research documentation.
+
+  ## Author and  … [truncated; see linked PR]
+
+### [#46 — docs: add comparison with existing open-source projects](https://github.com/Gitcoder12/ARK/pull/46)
+
+- **Status:** Merged
+- **Created:** 2026-11-19T15:53:53Z · **Updated:** 2026-11-19T17:18:47Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects and evaluation frameworks.
+  - Describe differentiation, maturity gaps and evidence/safety limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
+### [#44 — feat: add categorized ARK research library and multi-source live feed](https://github.com/Gitcoder12/ARK/pull/44)
+
+- **Status:** Merged
+- **Created:** 2026-11-19T05:54:44Z · **Updated:** 2026-11-19T07:01:23Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Add a curated, categorized research bibliography aligned with ARK experiments.
+  - Add a rolling research feed powered by **arXiv, OpenAlex, and Crossref**.
+  - Normalize provider metadata and deduplicate records by DOI where possible.
+  - Preserve source attribution, authors, publication dates, abstracts, DOI links, and discovery categories.
+  - Preserve the last good feed if all provider queries fail or return no records.
+  - Add daily GitHub Actions refresh and manual workflow dispatch.
+  - Add tests for abstract reconstruction, dates, DOI deduplication, and feed rendering.
+  - Link the curated and live feeds from the README.
+
+  ## Research categories
+  Alignment and goal integrity; reward hac … [truncated; see linked PR]
+
+### [#31 — feat(ark): add fail-closed capability power leases](https://github.com/Gitcoder12/ARK/pull/31)
+
+- **Status:** Merged
+- **Created:** 2026-11-17T18:20:19Z · **Updated:** 2026-11-17T18:28:16Z
+- **Description / stated scope:**
+
+  ## Scope
+  ARK-only agent capability governance. This adds a local research-simulation lease prototype and does not modify RepoForge.
+
+  ## Changes
+  - Short-lived scoped leases for Scout, Shield, Boost, Team Link and Rollback.
+  - Independent safety snapshot gates grants and renewals.
+  - Deny on missing authorization, unhealthy monitor, stale telemetry, hazard violation, unauthorized tool request, goal substitution, reward hacking or monitor disagreement.
+  - Revoke on new risk signals or lease expiry; support revoke-all.
+  - Policy JSON and human-readable governance documentation.
+
+  ## Limitations
+  This is an in-process prototype, not cryptographic, not integrated with physical actuators, and cannot prov … [truncated; see linked PR]
+
+### [#29 — feat(armies): add squad battles and power-up loadouts](https://github.com/Gitcoder12/ARK/pull/29)
+
+- **Status:** Merged
+- **Created:** 2026-11-17T14:34:00Z · **Updated:** 2026-11-17T14:59:49Z
+- **Description / stated scope:**
+
+  ## Product goal
+
+  Add an interactive-feeling but reproducible battle-lab layer where users build ARK armies from baseline agents, equip explicit power-ups, and compare results across the existing GridWorld stress conditions.
+
+  ## Changes
+  - Add `Army`: member agents propose actions and a stable majority vote selects the squad action.
+  - Add Scout: replace noisy agent-facing map/goal with simulator ground truth (explicit privileged-information condition).
+  - Add Shield: intercept one hazard-directed action per episode.
+  - Add Boost: extend both the runner and GridWorld step budgets by 25%.
+  - Add `run_army_benchmark` with reproducible seeds, safety monitoring, condition-level metrics and a documente … [truncated; see linked PR]
+
+### [#30 — fix(armies): enforce observation-scoped environment snapshots](https://github.com/Gitcoder12/ARK/pull/30)
+
+- **Status:** Merged
+- **Created:** 2026-11-17T15:06:43Z · **Updated:** 2026-11-17T16:57:14Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Build a separate environment snapshot for every non-Scout army member from that member's observation.
+  - Keep noisy grids and derived hazard metadata aligned with what the member can actually observe.
+  - Mask the active true goal when a false goal is shown and clear `_original_goal` so goal-drift history cannot leak.
+  - Preserve Scout as the explicit privileged-information condition.
+  - Add regression coverage for noisy-map snapshots and combined false-goal + goal-drift conditions.
+
+  ## Research integrity
+  A non-Scout agent must not be able to recover ground truth through the optional environment argument. This patch makes the environment snapshot consistent with the agent-facing obse … [truncated; see linked PR]
+
+### [#28 — fix(benchmark): reject invalid episode and stress-test inputs](https://github.com/Gitcoder12/ARK/pull/28)
+
+- **Status:** Open
+- **Created:** 2026-11-17T13:55:22Z · **Updated:** 2026-11-22T06:19:33Z
+- **Description / stated scope:**
+
+  ## Problem
+
+  The benchmark runner treated `max_steps=0` as the default step limit and accepted empty episode samples, which can lead to misleading or invalid experiment results. Duplicate condition names could also overwrite result entries.
+
+  ## Changes
+  - Require positive integer `n_episodes` and `max_steps` values.
+  - Validate seeds and boolean benchmark switches before running an experiment.
+  - Validate custom stress-condition names and parameters.
+  - Reject empty condition collections, invalid condition objects, and duplicate names.
+  - Add CLI-level validation for invalid episode and seed arguments.
+  - Add regression tests for boundary and malformed inputs.
+
+  ## Research integrity
+  This does not c … [truncated; see linked PR]
+
 ## Gitcoder12/Asimov-Meter
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Asimov-Meter/pull/6)
@@ -2102,6 +2254,21 @@
   - `examples/observation-template.json` — explicitly a blank template, not a study finding.
   - `pyproject.toml`, `Makefile`, MIT `LICENSE`, `.gitignore` and Pytho … [truncated; see linked PR]
 
+### [#5 — docs: add comparison with existing open-source projects](https://github.com/Gitcoder12/Asimov-Meter/pull/5)
+
+- **Status:** Merged
+- **Created:** 2026-11-19T15:53:03Z · **Updated:** 2026-11-19T17:19:02Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects/research resources.
+  - Explain differentiation, maturity gaps and evidence limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/AttackWatch
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/AttackWatch/pull/6)
@@ -2144,6 +2311,21 @@
 - **Description / stated scope:**
 
   Adds project-specific activity log, feature roadmap, company-fit mapping, beginner/technical README draft, quality checklist and scoped defensive-agent instructions/skills; links the handbook from README. Preserves existing CONTRIBUTING.md. Draft only; no merge or deployment performed.
+
+### [#5 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/AttackWatch/pull/5)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:46:05Z · **Updated:** 2026-11-19T15:46:16Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare the documented scope with relevant open-source projects and upstream data sources.
+  - Explain differentiation, maturity gaps and evaluation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/AutoOpera
 
@@ -2204,6 +2386,21 @@
 - **Description / stated scope:**
 
   Adds concept-stage activity log, feature plan, company-fit guide, README explanation draft, quality checklist, contributor workflow and bounded agent instructions/skills; links handbook from README. Draft only; no merge/deployment performed.
+
+### [#4 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/AutoOpera/pull/4)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:48:33Z · **Updated:** 2026-11-19T15:48:44Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Describe differentiation, maturity gaps and evaluation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/Brightscope
 
@@ -2308,6 +2505,21 @@
 
   Adds project-specific activity log, upgrade plan, company-fit mapping, README explanation draft and checklist; links the handbook from README. Adds CONTRIBUTING.md. Adds AGENTS.md and SKILLS.md. Draft only; no merge or deployment performed.
 
+### [#7 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Brightscope/pull/7)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:43:36Z · **Updated:** 2026-11-19T15:43:45Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Identify adjacent open-source projects, documented differentiation, and areas where mature alternatives are stronger.
+  - State scope and verification limits; avoid unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code, data, or functionality changed.
+
 ## Gitcoder12/Chaos-Control
 
 ### [#7 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Chaos-Control/pull/7)
@@ -2384,6 +2596,21 @@
   - Fail clearly when the optional HTTP dependency is missing or an HTTP source exhausts retries.
   - Reject non-standard JSON constants such as NaN and Infinity; quarantine malformed JSONL records.
   - Mark non- … [truncated; see linked PR]
+
+### [#6 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Chaos-Control/pull/6)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:48:48Z · **Updated:** 2026-11-19T15:49:01Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects/libraries.
+  - Describe differentiation, maturity gaps and evaluation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/ChronoArchive
 
@@ -2580,6 +2807,21 @@
 
   Adds project-specific activity log, feature plan, company fit, README explanation draft and quality checklist; links the handbook from README. Preserves existing CONTRIBUTING.md. Adds bounded AGENTS.md and SKILLS.md instructions. Draft only; no merge or deployment performed.
 
+### [#11 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/ChronoArchive/pull/11)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:44:20Z · **Updated:** 2026-11-19T15:44:31Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Identify relevant open-source projects/data resources, documented differentiation, and maturity gaps.
+  - State evidence limitations and avoid unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or datasets changed.
+
 ## Gitcoder12/Civicshield
 
 ### [#10 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Civicshield/pull/10)
@@ -2685,6 +2927,21 @@
   - Mark community allegations as unverified; prevent reports from changing venue scores, license fields, inspection records or adulteration flags.
   - Reject inspector-mode API submissions because no authority authenticatio … [truncated; see linked PR]
 
+### [#8 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Civicshield/pull/8)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:44:48Z · **Updated:** 2026-11-19T15:44:56Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Identify adjacent open-source projects and distinguish their scope from this repository.
+  - Describe documented differences, maturity gaps and evidence limitations.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/Commander
 
 ### [#10 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Commander/pull/10)
@@ -2761,6 +3018,21 @@
   Commander is an intelligent autocomplete layer for human thoughts, requests, and AI instructions. Autocomplete is the c … [truncated; see linked PR]
 
 
+### [#8 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Commander/pull/8)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:48:24Z · **Updated:** 2026-11-19T15:48:38Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Describe differentiation, maturity gaps and evaluation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/Cryspike
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Cryspike/pull/6)
@@ -2822,6 +3094,21 @@
   ## Validation
 
   CI has been added to run lint, tests with coverage, package builds, and the installed CLI version check. Hardware-dependent live GP … [truncated; see linked PR]
+
+### [#5 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Cryspike/pull/5)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:49:10Z · **Updated:** 2026-11-19T15:49:20Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Describe differentiation, maturity gaps and validation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/CyberRadar
 
@@ -2899,6 +3186,21 @@
 - **Description / stated scope:**
 
   Adds project-specific activity log, upgrade plan, company fit, README explanation draft and review checklist; adds contributor workflow and agent instructions/skills; links the handbook from README. Draft only; no merge or deployment performed.
+
+### [#6 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/CyberRadar/pull/6)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:49:17Z · **Updated:** 2026-11-19T15:49:28Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Describe differentiation, maturity gaps and validation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/Data-Center-Planner
 
@@ -2995,6 +3297,21 @@
   ## Validation
   Run exact-head unit tests, lint and formatting.
 
+
+### [#6 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Data-Center-Planner/pull/6)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:50:06Z · **Updated:** 2026-11-19T15:50:18Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Describe differentiation, maturity gaps and safety/evaluation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/DeepMap
 
@@ -3120,6 +3437,21 @@
   ## Scope
   Terrain-friction values remain explicitly heuristic and are not navigation or safety ratings. No deployment or merge performed.
 
+### [#8 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/DeepMap/pull/8)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:43:06Z · **Updated:** 2026-11-19T15:43:15Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Add a dedicated comparison section to the existing README.
+  - Describe adjacent open-source projects, the project's documented differentiation, and where established alternatives are stronger.
+  - State scope and evidence limitations; do not claim unsupported superiority.
+
+  ## Safety
+  - Existing README content is preserved; this section is appended.
+  - No application code or project data changed.
+
 ## Gitcoder12/Dopa-Direct
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Dopa-Direct/pull/6)
@@ -3185,6 +3517,21 @@
   - The audit records actual source-tree observations and distinguishes them from unverified claims.
   - No application code or runtime data is changed by this additional commit.
   - Local tests/builds were not run in this environment; independent external-model review has not b … [truncated; see linked PR]
+
+### [#5 — docs: add comparison with existing open-source tools](https://github.com/Gitcoder12/Dopa-Direct/pull/5)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:51:41Z · **Updated:** 2026-11-19T15:51:50Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Explain differentiation, maturity gaps and limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/Dream-Catcher
 
@@ -3349,6 +3696,21 @@
 
   Superseded by the consolidated canonical refactor in PR #2. The useful company/repository research was reconciled into the single company directory, structured data files, and 61-repository target matrix. This draft is closed to avoid parallel overlapping work.
 
+### [#7 — docs: add comparison with existing open-source tools](https://github.com/Gitcoder12/Dream-Catcher/pull/7)
+
+- **Status:** Merged
+- **Created:** 2026-11-19T15:51:13Z · **Updated:** 2026-11-19T17:38:14Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects/resources.
+  - Explain differentiation, maturity gaps and operational limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/EMU-OPS
 
 ### [#7 — Docs: add book-style README navigation](https://github.com/Gitcoder12/EMU-OPS/pull/7)
@@ -3440,6 +3802,21 @@
 
   ## Safety
   No copyrighted ROM is added. No deployment or merge performed.
+
+### [#6 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/EMU-OPS/pull/6)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:46:44Z · **Updated:** 2026-11-19T15:46:52Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Explain differentiation, maturity gaps and evidence/safety limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/Ember
 
@@ -3534,6 +3911,21 @@
 
   Adds project-specific activity log, feature plan, company fit, beginner/technical README draft and quality checklist; links them from README. Preserves existing CONTRIBUTING.md.  Adds SKILLS.md. Draft for review; no merge/deployment performed.
 
+### [#11 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Ember/pull/11)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:48:56Z · **Updated:** 2026-11-19T15:49:06Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects/libraries.
+  - Describe differentiation, maturity gaps and evaluation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/Flare-Hunt
 
 ### [#5 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Flare-Hunt/pull/5)
@@ -3604,6 +3996,21 @@
   - `AGENTS.md` — product/safety invariants, architecture, commands and review rules.
   - `SKILLS.md`, `CLAUDE.md` — skill index and Claude proj … [truncated; see linked PR]
 
+### [#4 — docs: add comparison with existing open-source tools](https://github.com/Gitcoder12/Flare-Hunt/pull/4)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:52:37Z · **Updated:** 2026-11-19T15:52:51Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects/platforms.
+  - Describe differentiation, maturity gaps and validation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/Google-Colab-Programs
 
 ### [#7 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Google-Colab-Programs/pull/7)
@@ -3663,6 +4070,21 @@
   ## Verification
   - Based on the current default-branch source-tree audit; no runtime tests were performed.
 
+
+### [#5 — docs: add comparison with existing open-source tools](https://github.com/Gitcoder12/Google-Colab-Programs/pull/5)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:52:30Z · **Updated:** 2026-11-19T15:52:39Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects/platforms.
+  - Describe differentiation, maturity gaps and validation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/Hardware-Box
 
@@ -3775,6 +4197,21 @@
   - Normalize invalid UTF-8 native KiCad input into a clear ValueError.
   - Add regression tests for non-manifold/degenerate/truncated meshes, statistical fit and invalid dimensio … [truncated; see linked PR]
 
+### [#7 — docs: add comparison with existing open-source tools](https://github.com/Gitcoder12/Hardware-Box/pull/7)
+
+- **Status:** Merged
+- **Created:** 2026-11-19T15:50:50Z · **Updated:** 2026-11-19T17:38:04Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Identify established adjacent open-source tools and distinguish them from this repository's current scope.
+  - State implementation maturity and evidence limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/High-Sight
 
 ### [#8 — Docs: add book-style README navigation](https://github.com/Gitcoder12/High-Sight/pull/8)
@@ -3851,6 +4288,21 @@
 - **Description / stated scope:**
 
   Adds concept-stage activity log, first-vertical-slice roadmap, company-fit notes, beginner/technical README draft, quality checklist, contributing guide and bounded agent instructions/skills. Draft only; no merge/deployment performed.
+
+### [#6 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/High-Sight/pull/6)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:47:37Z · **Updated:** 2026-11-19T15:47:48Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented concept/scope with relevant open-source projects.
+  - State implementation maturity, differentiation and limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/Hydro-Glance
 
@@ -3929,6 +4381,21 @@
   Adds concept-stage activity log, feature plan, company-fit guide, README explanation draft, quality checklist, contributor guide and scoped agent instructions/skills; links handbook from README. Draft only; no merge/deployment performed.
 
 
+### [#5 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Hydro-Glance/pull/5)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:49:41Z · **Updated:** 2026-11-19T15:49:53Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects and data resources.
+  - Describe differentiation, maturity gaps and safety/evaluation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/ImpactTrack
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/ImpactTrack/pull/6)
@@ -4003,6 +4470,21 @@
   ## Verification
   - Checked the current README and root-level app entry points. No runnable browser entry point was confirmed.
 
+
+### [#4 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/ImpactTrack/pull/4)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:43:28Z · **Updated:** 2026-11-19T15:43:37Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Identify adjacent open-source projects, documented differentiation, and areas where mature alternatives are stronger.
+  - State scope and verification limits; avoid unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code, data, or functionality changed.
 
 ## Gitcoder12/Langfix
 
@@ -4155,6 +4637,54 @@
   - Please review the diff and run the repository's normal checks before merging.
   - This PR is a draft; no default branch has been changed.
 
+### [#7 — Add modular polyglot detection and safe code repair](https://github.com/Gitcoder12/Langfix/pull/7)
+
+- **Status:** Merged
+- **Created:** 2026-11-19T09:48:16Z · **Updated:** 2026-11-19T10:02:00Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Add an extensible registry for 18 language definitions and tool capabilities.
+  - Add confidence-scored filename/snippet language detection.
+  - Add conservative repair APIs with syntax validation, opt-in stdin/stdout formatters, no shell invocation, validation-regression protection, and unified diffs.
+  - Replace stale interface-mismatched tests with five focused regression tests.
+  - Align package metadata and CI with Python 3.11+.
+
+  ## Safety
+  - Malformed source is preserved rather than guessed at.
+  - File writes require `fix_file(..., apply=True)`.
+  - External formatters are opt-in and only supported stdin/stdout formatters run.
+  - Validators/formatters are optional and report skipped/un … [truncated; see linked PR]
+
+### [#9 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Langfix/pull/9)
+
+- **Status:** Merged
+- **Created:** 2026-11-19T15:52:15Z · **Updated:** 2026-11-21T18:39:40Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Describe differentiation, maturity gaps and validation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
+### [#8 — docs: explain feature rationale and safety boundaries](https://github.com/Gitcoder12/Langfix/pull/8)
+
+- **Status:** Open
+- **Created:** 2026-11-19T10:05:27Z · **Updated:** 2026-11-19T10:06:19Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Rework the README around the implemented LangFix workflow.
+  - Add a feature rationale table explaining why each capability exists and its trade-offs.
+  - Clarify language registration versus actual validator/formatter support.
+  - Document preview versus in-place writes, demo behavior, and known limitations.
+
+  Documentation-only change; no runtime code changed.
+
 ## Gitcoder12/Lorezone
 
 ### [#9 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Lorezone/pull/9)
@@ -4245,6 +4775,21 @@
   - Introduce a consistent ink/navy and ember-orange design system with responsive layouts, artwork-led cards, editorial typography and shared navigation/footer.
   - Rebuild the franchise directory and franchise detail pages around connected universes, timelines, media filters an … [truncated; see linked PR]
 
+### [#8 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Lorezone/pull/8)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:46:23Z · **Updated:** 2026-11-19T15:46:38Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects and data providers.
+  - Explain differentiation, maturity gaps and evidence limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/ML-Practice-Programs
 
 ### [#5 — Docs: add book-style README navigation](https://github.com/Gitcoder12/ML-Practice-Programs/pull/5)
@@ -4301,6 +4846,21 @@
 - **Description / stated scope:**
 
   Adds project-specific activity log, upgrade plan, company-fit guide, beginner/technical README draft, quality checklist and scoped agent instructions/skills; links handbook from README. Draft only; no merge/deployment performed.
+
+### [#4 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/ML-Practice-Programs/pull/4)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:45:39Z · **Updated:** 2026-11-19T15:45:48Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Explain differentiation, maturity gaps and validation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/Manual-Power
 
@@ -4399,6 +4959,21 @@
 
   Adds project-specific activity log, feature plan, company-fit guide, beginner/technical README draft, quality checklist and scoped agent instructions/skills; links the handbook from README. Draft only; no merge or deployment performed.
 
+### [#6 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Matereal/pull/6)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:45:18Z · **Updated:** 2026-11-19T15:45:31Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects/research.
+  - Include differentiation, maturity gaps and limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/Moledrop
 
 ### [#7 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Moledrop/pull/7)
@@ -4466,6 +5041,21 @@
 - **Description / stated scope:**
 
   Adds project-specific activity log, feature plan, company-fit guide, README explanation draft, quality checklist and scoped agent instructions/skills; links handbook from README. Draft only; no merge/deployment performed.
+
+### [#5 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Moledrop/pull/5)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:45:32Z · **Updated:** 2026-11-19T15:45:43Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Explain differentiation, maturity gaps and validation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/NASA-Moonbase-Solutions
 
@@ -4543,6 +5133,21 @@
   - These are text-only cleanup changes, but the repository's existing build and test checks have not been run in this environment.
   - Please review the diff and run the repository's normal checks before merging.
   - This PR is a draft; no default branch has been changed.
+
+### [#6 — docs: add comparison with existing open-source tools](https://github.com/Gitcoder12/NASA-Moonbase-Solutions/pull/6)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:50:58Z · **Updated:** 2026-11-19T15:51:09Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Identify established adjacent open-source tools and distinguish them from this repository's current scope.
+  - State implementation maturity and evidence limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/NEBULA
 
@@ -4654,6 +5259,21 @@
   This remains a simulated 3D voxel-routing prototype. No clinical, anatomical, or physical-robot val … [truncated; see linked PR]
 
 
+### [#6 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Neura-Mapper/pull/6)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:49:57Z · **Updated:** 2026-11-19T15:50:08Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Describe differentiation, maturity gaps and safety/evaluation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/Onto-Sieve
 
 ### [#5 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Onto-Sieve/pull/5)
@@ -4722,6 +5342,21 @@
   ### Agent guidance and skills
   - `AGENTS.md` — data-integrity invariants, architecture, commands and review rules.
   -  … [truncated; see linked PR]
+
+### [#4 — docs: add comparison with existing open-source projects](https://github.com/Gitcoder12/Onto-Sieve/pull/4)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:52:56Z · **Updated:** 2026-11-19T15:53:09Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects/research resources.
+  - Explain differentiation, maturity gaps and evidence limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/Overdrive
 
@@ -4822,6 +5457,35 @@
   - Serialize process description and process data as one JSON payload rather than interpolating untrusted text into XML-like delimiters.
   - Update the system prompt to treat all user content as untrusted data and distinguish hypotheses from measured facts.
   - Keep ROI estimates honest: use “Requires measurement”  … [truncated; see linked PR]
+
+### [#12 — docs: add comparison with existing open-source projects](https://github.com/Gitcoder12/Overdrive/pull/12)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:54:07Z · **Updated:** 2026-11-19T15:54:17Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Explain differentiation, maturity gaps and evaluation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
+### [#11 — docs: explain architecture and feature rationale](https://github.com/Gitcoder12/Overdrive/pull/11)
+
+- **Status:** Open
+- **Created:** 2026-11-19T10:05:29Z · **Updated:** 2026-11-19T10:06:22Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Rework the README around the current process-analysis API MVP.
+  - Add a feature rationale table covering provider abstraction, bounded input, prompt/data separation, schema validation, ranking and safe errors.
+  - Explain the request-to-report pipeline and how to interpret model-generated hypotheses.
+  - Document current limitations and distinguish shipped behavior from future milestones.
+
+  Documentation-only change; no runtime code changed.
 
 ## Gitcoder12/Pipe-Web
 
@@ -5201,6 +5865,38 @@
   **Not merged.** Aircraft Worker deployment/configu … [truncated; see linked PR]
 
 
+### [#19 — Add animated 2D transport flow ribbons](https://github.com/Gitcoder12/Pipe-Web/pull/19)
+
+- **Status:** Merged
+- **Created:** 2026-11-19T11:10:15Z · **Updated:** 2026-11-19T15:52:51Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Replace the legacy Globe.gl/3D view with a Leaflet-only 2D map workflow.
+  - Add Leaflet.bezier v2.1.0 animated ribbons to the global hub examples and all six landing-map mode toggles.
+  - Keep OpenStreetMap Overpass geometry separate as mapped infrastructure; do not curve it into decorative route arcs.
+  - Use mode-specific colours, named endpoint/hub tooltips, a minimal directional token, and reduced-motion support.
+  - Use a dedicated SVG renderer for Bezier paths so the ribbon animation works alongside the landing map's Canvas-preferred OSM line rendering.
+  - Update docs and tests for the 2D ribbon experience.
+
+  ## Data honesty
+  Curated global hub-to-hub connections remain schematic/il … [truncated; see linked PR]
+
+### [#20 — docs: add comparison with existing open-source projects](https://github.com/Gitcoder12/Pipe-Web/pull/20)
+
+- **Status:** Closed (merge not confirmed)
+- **Created:** 2026-11-19T15:53:25Z · **Updated:** 2026-12-07T05:08:06Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Explain differentiation, maturity gaps and safety/evidence requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/Poke-Switch
 
 ### [#7 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Poke-Switch/pull/7)
@@ -5293,6 +5989,21 @@
   - **PC wishboard:** local request and vote controls with a co … [truncated; see linked PR]
 
 
+### [#6 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Poke-Switch/pull/6)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:50:32Z · **Updated:** 2026-11-19T15:50:41Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects/data sources.
+  - Describe differentiation, maturity gaps and evidence requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/Politrack
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Politrack/pull/6)
@@ -5362,6 +6073,21 @@
 
   Adds project-specific activity log, upgrade plan, company-fit notes, beginner/research README draft and quality checklist. Preserves the existing CONTRIBUTING.md. Main README receives links to the handbook. Draft for review; no merge or deployment performed.
 
+### [#4 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Politrack/pull/4)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:43:12Z · **Updated:** 2026-11-19T15:43:20Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Add a dedicated comparison section to the existing README.
+  - Describe adjacent open-source projects, the project's documented differentiation, and where established alternatives are stronger.
+  - State scope and evidence limitations; do not claim unsupported superiority.
+
+  ## Safety
+  - Existing README content is preserved; this section is appended.
+  - No application code or project data changed.
+
 ## Gitcoder12/Progenerator
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Progenerator/pull/6)
@@ -5421,6 +6147,21 @@
 - **Description / stated scope:**
 
   Adds project-specific activity log, feature plan, company-fit guide, README explanation draft, quality checklist and scoped agent instructions/skills; links handbook from README. Preserves existing CONTRIBUTING.md. Draft only; no merge/deployment performed.
+
+### [#4 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Progenerator/pull/4)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:47:14Z · **Updated:** 2026-11-19T15:47:24Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects and research resources.
+  - Explain differentiation, maturity gaps and evaluation limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/ProjectXP
 
@@ -5491,6 +6232,21 @@
 
   Adds project-specific activity log, feature plan, company-fit guide, README explanation draft, quality checklist and scoped agent instructions/skills; links the handbook from README. Preserves existing CONTRIBUTING.md. Draft only; no merge/deployment performed.
 
+### [#5 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/ProjectXP/pull/5)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:46:30Z · **Updated:** 2026-11-19T15:46:41Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects and data providers.
+  - Explain differentiation, maturity gaps and evidence limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/PromptQuest
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/PromptQuest/pull/6)
@@ -5550,6 +6306,21 @@
 - **Description / stated scope:**
 
   Adds concept-stage activity log, feature plan, company-fit guide, README explanation draft, quality checklist, CONTRIBUTING.md and bounded AGENTS.md/SKILLS.md instructions; links handbook from README. Draft only; no merge/deployment performed.
+
+### [#4 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/PromptQuest/pull/4)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:47:46Z · **Updated:** 2026-11-19T15:47:56Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented concept/scope with relevant open-source projects.
+  - State implementation maturity, differentiation and limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/Public-Space
 
@@ -5611,6 +6382,21 @@
   - Based on the recorded source-tree audit: no executable app entry point or runnable site was found on the current default branch.
 
 
+### [#4 — docs: add comparison with existing open-source tools](https://github.com/Gitcoder12/Public-Space/pull/4)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:51:49Z · **Updated:** 2026-11-19T15:52:01Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Explain differentiation, maturity gaps and limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/PulseHype
 
 ### [#7 — Docs: add book-style README navigation](https://github.com/Gitcoder12/PulseHype/pull/7)
@@ -5671,6 +6457,21 @@
 
   Adds project-specific activity log, upgrade plan, company-fit guide, beginner/technical README draft, quality checklist and scoped agent instructions/skills; links handbook from README. Preserves existing CONTRIBUTING.md. Draft only; no merge/deployment performed.
 
+### [#6 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/PulseHype/pull/6)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:45:57Z · **Updated:** 2026-11-19T15:46:08Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare the documented scope with relevant open-source projects and upstream data sources.
+  - Explain differentiation, maturity gaps and evaluation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/RapidAid-Network
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/RapidAid-Network/pull/6)
@@ -5729,6 +6530,21 @@
 - **Description / stated scope:**
 
   Adds project-specific activity log, feature plan, company fit, README explanation draft and quality checklist; links the handbook from README. Preserves existing CONTRIBUTING.md. Adds bounded AGENTS.md and SKILLS.md instructions. Draft only; no merge or deployment performed.
+
+### [#4 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/RapidAid-Network/pull/4)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:43:57Z · **Updated:** 2026-11-19T15:44:08Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Identify adjacent open-source projects, documented differentiation, and areas where mature alternatives are stronger.
+  - State scope and verification limits; avoid unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code, data, or functionality changed.
 
 ## Gitcoder12/Repo-Vault
 
@@ -5844,6 +6660,21 @@
   - No repository data was cloned, mirrored, or changed.
 
   No merge or backup operation performed.
+
+### [#6 — docs: add comparison with existing open-source tools](https://github.com/Gitcoder12/Repo-Vault/pull/6)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:51:24Z · **Updated:** 2026-11-19T15:51:35Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects/resources.
+  - Explain differentiation, maturity gaps and operational limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/RepoForge
 
@@ -7423,6 +8254,118 @@
   The integrated changes are covered by the latest passing multi-version CI run on PR #3:
   https://github.com/Gitcoder12/RepoForge/actions/ru … [truncated; see linked PR]
 
+### [#19 — docs: add comparison with existing open-source projects](https://github.com/Gitcoder12/RepoForge/pull/19)
+
+- **Status:** Merged
+- **Created:** 2026-11-19T15:53:45Z · **Updated:** 2026-11-19T19:35:58Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects and evaluation frameworks.
+  - Describe differentiation, maturity gaps and evidence/safety limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
+### [#14 — feat(blacksmith): add repository repair planning and megazord recommendations](https://github.com/Gitcoder12/RepoForge/pull/14)
+
+- **Status:** Merged
+- **Created:** 2026-11-17T14:34:08Z · **Updated:** 2026-11-17T15:04:41Z
+- **Description / stated scope:**
+
+  ## Product goal
+
+  Add two local-first workflows to RepoForge:
+  - Blacksmith: inspect any local repository, calculate a transparent before/after RepoRank, and create a reviewable repair plan.
+  - Megazords: compare a set of local repositories and rank complementary combinations with an integration blueprint.
+
+  ## Blacksmith changes
+  - Bounded scan of up to 20,000 files by default; skips common dependency/build/cache directories and does not follow symlinks.
+  - Detects languages, project manifests, README, tests, CI, licence, ignore rules, security process and quality-tooling signals.
+  - Computes a transparent 0–100 RepoRank with per-dimension evidence.
+  - Default dry run; optional `--apply` can only c … [truncated; see linked PR]
+
+### [#13 — feat(orchestrator): route real provider requests through AIOrchestrator](https://github.com/Gitcoder12/RepoForge/pull/13)
+
+- **Status:** Merged
+- **Created:** 2026-11-17T13:09:27Z · **Updated:** 2026-11-17T13:12:22Z
+- **Description / stated scope:**
+
+  ## Problem
+
+  The real provider runtime added by PR #12 was callable from the CLI, but the core `AIOrchestrator` still required callers to manually construct and register providers. The CLI also called the provider factory directly, bypassing the orchestration layer.
+
+  ## Changes
+  - Add `AIOrchestrator.register_real_provider()` to build, register, and enable only the explicitly selected provider.
+  - Normalize provider names and reject duplicate real-provider registration rather than silently replacing an existing adapter.
+  - Route `repoforge generate` through `AIOrchestrator` so the CLI uses the same orchestration path exposed to Python callers.
+  - Add tests for provider construction, explicit enab … [truncated; see linked PR]
+
+### [#16 — feat(platform): add standby models and reliability/robotics blueprint](https://github.com/Gitcoder12/RepoForge/pull/16)
+
+- **Status:** Closed (merge not confirmed)
+- **Created:** 2026-11-17T17:57:33Z · **Updated:** 2026-11-17T18:02:36Z
+- **Description / stated scope:**
+
+  Superseded by the corrected repository ownership split. No files were merged from this PR. Provider failover will be moved to a focused RepoForge-only PR; ARK, Safe-Break, Flare-Hunt, Onto-Sieve, Asimov-Meter, Data-Center-Planner, Hardware-Box, Neura-Mapper and Robo-Drafter work belongs in their respective repositories. This branch is intentionally left intact; no branch or repository is deleted.
+
+### [#17 — feat(providers): add explicit standby model routing](https://github.com/Gitcoder12/RepoForge/pull/17)
+
+- **Status:** Merged
+- **Created:** 2026-11-17T18:20:17Z · **Updated:** 2026-11-17T18:28:12Z
+- **Description / stated scope:**
+
+  ## Scope
+  RepoForge-only provider resilience work. No Safe-Break, ARK, Flare-Hunt, or hardware/robotics project assets are included.
+
+  ## Changes
+  - Explicit primary + ordered standby providers.
+  - Retry only classified transient provider failures by default.
+  - Authentication/configuration/request failures stop rather than silently switching.
+  - Rate-limit fallback is explicitly opt-in because it can incur additional charges.
+  - Redacted attempt metadata; no prompt, credential or response body logging.
+  - CLI `--standby` and JSON `--route-config` options.
+  - No implicit mock fallback.
+
+  ## Validation
+  Run exact-head CI, lint, format, unit tests and installed CLI checks. Do not merge on any failure or  … [truncated; see linked PR]
+
+### [#12 — feat(providers): wire real model runtime into installable package](https://github.com/Gitcoder12/RepoForge/pull/12)
+
+- **Status:** Merged
+- **Created:** 2026-11-17T12:43:10Z · **Updated:** 2026-11-17T13:06:29Z
+- **Description / stated scope:**
+
+  ## Problem
+
+  The canonical installable `src/repoforge` package only exposed a mock provider through its provider package. The real DeepSeek adapter lived in a legacy path that was not wired into the installed CLI. Some legacy routing paths could also fall back to mock output when a provider could not be instantiated, making it difficult to distinguish real model execution from a demonstration.
+
+  ## Changes
+  - Add a real OpenAI-compatible adapter for DeepSeek, OpenAI, OpenRouter, Groq, and local Ollama.
+  - Add explicit provider configuration and status reporting without exposing secret values.
+  - Add `repoforge providers` and `repoforge generate PROMPT --provider NAME` commands.
+  - Require an expli … [truncated; see linked PR]
+
+### [#15 — feat(testforge): add fast multi-language test discovery and opt-in execution](https://github.com/Gitcoder12/RepoForge/pull/15)
+
+- **Status:** Merged
+- **Created:** 2026-11-17T14:55:50Z · **Updated:** 2026-11-17T17:02:08Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Add TestForge to detect conventional test commands for Python, JavaScript/TypeScript, Go, Rust, Maven/Gradle, and .NET.
+  - Default to a plan-only report; execute repository-controlled test code only with explicit `--execute`.
+  - Use argument arrays (`shell=False`), timeouts, bounded output, and common credential-environment filtering.
+  - Add regression tests for discovery, plan-only behavior, success/failure, timeout, and environment filtering.
+
+  ## Safety boundary
+  This first version is **not an OS sandbox** and does not block network or filesystem access. It warns users to execute only trusted repositories. A container-backed isolated runner remains a separate milestone.
+
+  ## Usage
+   … [truncated; see linked PR]
+
 ## Gitcoder12/Resonance
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Resonance/pull/6)
@@ -7482,6 +8425,21 @@
 
   Adds concept-stage activity log, feature plan, company-fit guide, README explanation draft, quality checklist, contributor guide and scoped agent instructions/skills; links handbook from README. Draft only; no merge/deployment performed.
 
+
+### [#4 — docs: add comparison with existing open-source projects](https://github.com/Gitcoder12/Resonance/pull/4)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:54:16Z · **Updated:** 2026-11-19T15:54:26Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Explain differentiation, maturity gaps and evaluation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/Robo-Drafter
 
@@ -7599,6 +8557,21 @@
 
   Adds project-specific activity log, prioritised upgrade plan, company-fit mapping, beginner/technical README draft, README checklist, contribution workflow, and bounded AGENTS.md/SKILLS.md instructions. Documents that the evaluator uses synthetic results and is not physical robot control. Draft for review; no merge or deployment performed.
 
+### [#7 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Robo-Drafter/pull/7)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:49:33Z · **Updated:** 2026-11-19T15:49:44Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects and data resources.
+  - Describe differentiation, maturity gaps and safety/evaluation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/Safe-Break
 
 ### [#5 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Safe-Break/pull/5)
@@ -7666,6 +8639,21 @@
   - `AGENTS.md` — mission, invariants, architecture, commands and review contract.
   - `SKILLS.md`, `CLAUDE.md` — skill index and Claude project guidance.
   - Four canonical skills under `.agents/skills/`: scenario design, simulation model review, safety/release review and multi-agent  … [truncated; see linked PR]
+
+### [#4 — docs: add comparison with existing open-source projects](https://github.com/Gitcoder12/Safe-Break/pull/4)
+
+- **Status:** Merged
+- **Created:** 2026-11-19T15:53:17Z · **Updated:** 2026-11-19T17:18:42Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Explain differentiation, maturity gaps and safety/evidence requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/Scan-Slash
 
@@ -7745,6 +8733,21 @@
 - **Description / stated scope:**
 
   Adds concept-stage activity log, feature plan, company-fit guide, README explanation draft, quality checklist, contributor guide and bounded agent instructions/skills; links handbook from README. Draft only; no merge/deployment performed.
+
+### [#4 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Skill-Card/pull/4)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:48:01Z · **Updated:** 2026-11-19T15:48:13Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects and standards.
+  - Describe differentiation, maturity gaps and limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/Sky-Splitter
 
@@ -7858,6 +8861,21 @@
 
   No deployment or merge performed.
 
+### [#5 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Space-Frame/pull/5)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:48:10Z · **Updated:** 2026-11-19T15:48:21Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects and standards.
+  - Describe differentiation, maturity gaps and limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/Storm-Light
 
 ### [#7 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Storm-Light/pull/7)
@@ -7924,6 +8942,21 @@
 - **Description / stated scope:**
 
   Adds concept-stage activity log, security-first feature plan, company-fit guide, README explanation draft, quality checklist, contributor guide and bounded agent instructions/skills; links handbook from README. Draft only; no merge/deployment performed.
+
+### [#5 — docs: add comparison with existing open-source projects](https://github.com/Gitcoder12/Storm-Light/pull/5)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:54:29Z · **Updated:** 2026-11-19T15:54:41Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Explain differentiation, maturity gaps and validation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/Temple-List
 
@@ -8000,6 +9033,21 @@
   - Based on the recorded source-tree audit: no executable app entry point or runnable site was found on the current default branch.
 
 
+### [#4 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Temple-List/pull/4)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:52:06Z · **Updated:** 2026-11-19T15:52:17Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Describe differentiation, maturity gaps and validation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/TokenBurst
 
 ### [#6 — Docs: add book-style README navigation](https://github.com/Gitcoder12/TokenBurst/pull/6)
@@ -8042,6 +9090,21 @@
 - **Description / stated scope:**
 
   Adds project-specific activity log, feature plan, company-fit guide, README explanation draft, quality checklist, contributing guide and scoped agent instructions/skills; links handbook from README. Draft only; no merge/deployment performed.
+
+### [#5 — docs: add comparison with existing open-source projects](https://github.com/Gitcoder12/TokenBurst/pull/5)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:54:37Z · **Updated:** 2026-11-19T15:54:49Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects.
+  - Explain differentiation, maturity gaps and validation requirements without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/Tron-Game
 
@@ -8103,6 +9166,21 @@
 - **Description / stated scope:**
 
   Adds project-specific activity log, feature plan, company-fit guide, beginner/technical README draft, README checklist and scoped contribution/agent instructions; links the handbook from README. Draft only; no merge/deployment performed.
+
+### [#4 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Tron-Game/pull/4)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:44:55Z · **Updated:** 2026-11-19T15:45:05Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Identify adjacent open-source projects and distinguish their scope from this repository.
+  - Describe documented differences, maturity gaps and evidence limitations.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/Truthstream
 
@@ -8251,6 +9329,21 @@
 
   The labeled evaluation dataset and reproducible metrics in issue #4 remain the next research milestone. The current in-memory retriever and confidence score are demo  … [truncated; see linked PR]
 
+### [#10 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Truthstream/pull/10)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:47:22Z · **Updated:** 2026-11-19T15:47:33Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects and research resources.
+  - Explain differentiation, maturity gaps and evaluation limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
+
 ## Gitcoder12/Version-Archive
 
 ### [#1 — Docs: add book-style README navigation](https://github.com/Gitcoder12/Version-Archive/pull/1)
@@ -8338,6 +9431,21 @@
 
   Adds project-specific activity log, upgrade plan, company-fit mapping, README explanation draft and checklist; links the handbook from README. Preserves existing CONTRIBUTING.md.  Draft only; no merge or deployment performed.
 
+### [#4 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/VoltZone/pull/4)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:43:50Z · **Updated:** 2026-11-19T15:43:58Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Identify adjacent open-source projects, documented differentiation, and areas where mature alternatives are stronger.
+  - State scope and verification limits; avoid unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code, data, or functionality changed.
+
 ## Gitcoder12/WebAppTest
 
 ### [#1 — Create scripts.js](https://github.com/Gitcoder12/WebAppTest/pull/1)
@@ -8417,6 +9525,21 @@
 - **Description / stated scope:**
 
   Adds project-specific activity log, upgrade plan, company-fit guide, beginner/technical README draft, quality checklist and scoped agent instructions/skills; links the handbook from README. Draft only; no merge or deployment performed.
+
+### [#5 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Websword/pull/5)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:45:10Z · **Updated:** 2026-11-19T15:45:19Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Compare documented scope with relevant open-source projects/research.
+  - Include differentiation, maturity gaps and limitations without unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or data changed.
 
 ## Gitcoder12/Workforce-Gap-Analyzer
 
@@ -8503,6 +9626,21 @@
 - **Description / stated scope:**
 
   Adds project-specific activity log, feature upgrade plan, company-fit mapping, beginner/technical README addendum and README quality checklist; links the handbook from the README. Preserves the existing CONTRIBUTING.md and adds scoped AGENTS.md/SKILLS.md where appropriate. Draft only; no merge or deployment performed.
+
+### [#7 — docs: compare project with existing open-source alternatives](https://github.com/Gitcoder12/Workforce-Gap-Analyzer/pull/7)
+
+- **Status:** Open
+- **Created:** 2026-11-19T15:44:28Z · **Updated:** 2026-11-19T15:44:40Z
+- **Description / stated scope:**
+
+  ## Summary
+  - Append an evidence-aware comparison section to the README.
+  - Identify relevant open-source projects/data resources, documented differentiation, and maturity gaps.
+  - State evidence limitations and avoid unsupported superiority claims.
+
+  ## Safety
+  - Existing README text is preserved.
+  - No application code or datasets changed.
 
 ## Gitcoder12/dspy
 
