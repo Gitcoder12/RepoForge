@@ -33,7 +33,9 @@ class Defect:
             raise ValueError(f"defect {self.id!r} contains duplicate paths")
         for path in self.paths:
             normalized = path.replace("\\", "/")
-            if normalized.startswith("/") or any(part in {"", ".", ".."} for part in normalized.split("/")):
+            if normalized.startswith("/") or any(
+                part in {"", ".", ".."} for part in normalized.split("/")
+            ):
                 raise ValueError(f"defect path must be repository-relative: {path!r}")
 
 
@@ -101,42 +103,68 @@ DEFAULT_METHODS = (
         "precision", "Precision Repair",
         frozenset({"bug", "logic_error", "small_fix"}),
         "low", "Propose the smallest localized correction.",
-        ("Add or update a focused regression test.", "Run the affected test subset.", "Run the full relevant suite."),
+        (
+            "Add or update a focused regression test.",
+            "Run the affected test subset.",
+            "Run the full relevant suite.",
+        ),
         priority=90,
     ),
     RepairMethod(
         "dependency", "Dependency Repair",
         frozenset({"dependency", "package_conflict", "missing_package", "version_conflict"}),
         "medium", "Resolve manifest and lockfile inconsistencies without blind upgrades.",
-        ("Resolve the dependency graph.", "Install in a clean environment.", "Run package and integration tests."),
+        (
+            "Resolve the dependency graph.",
+            "Install in a clean environment.",
+            "Run package and integration tests.",
+        ),
         priority=85,
     ),
     RepairMethod(
         "test_guided", "Test-Guided Repair",
         frozenset({"regression", "flaky_test", "unknown_failure", "test_failure"}),
         "medium", "Reproduce the failure, establish a regression test, then propose a repair.",
-        ("Reproduce the failure before editing.", "Verify the regression test fails before the fix.", "Verify it passes after the fix and run the broader suite."),
+        (
+            "Reproduce the failure before editing.",
+            "Verify the regression test fails before the fix.",
+            "Verify it passes after the fix and run the broader suite.",
+        ),
         priority=95,
     ),
     RepairMethod(
         "security", "Security Repair",
-        frozenset({"security", "injection", "secret_exposure", "unsafe_execution", "vulnerability"}),
+        frozenset(
+            {"security", "injection", "secret_exposure", "unsafe_execution", "vulnerability"}
+        ),
         "high", "Prioritize threat containment and a security-specific remediation.",
-        ("Add a negative security test.", "Run relevant static/security analysis.", "Review permissions and unintended behavior changes."),
+        (
+            "Add a negative security test.",
+            "Run relevant static/security analysis.",
+            "Review permissions and unintended behavior changes.",
+        ),
         priority=100,
     ),
     RepairMethod(
         "structural", "Structural Repair",
         frozenset({"architecture", "circular_dependency", "module_boundary", "maintainability"}),
         "high", "Restructure module boundaries while preserving public behavior.",
-        ("Capture public API behavior.", "Run import and architecture checks.", "Run full regression tests."),
+        (
+            "Capture public API behavior.",
+            "Run import and architecture checks.",
+            "Run full regression tests.",
+        ),
         priority=60,
     ),
     RepairMethod(
         "reconstruction", "Reconstruction",
         frozenset({"unrecoverable_component", "obsolete_component", "broken_subsystem"}),
         "high", "Plan a controlled replacement when localized repair is not credible.",
-        ("Document compatibility requirements.", "Build replacement behind a reversible boundary.", "Run parity, migration, and rollback tests."),
+        (
+            "Document compatibility requirements.",
+            "Build replacement behind a reversible boundary.",
+            "Run parity, migration, and rollback tests.",
+        ),
         priority=20,
     ),
 )
@@ -186,7 +214,10 @@ class RepairPlanner:
         if len(candidates) < 2:
             return RepairMode.SEQUENTIAL, "A single strategy requires no composition."
         if compare_alternatives:
-            return RepairMode.INDEPENDENT, "Candidates are alternatives and must be evaluated separately."
+            return (
+                RepairMode.INDEPENDENT,
+                "Candidates are alternatives and must be evaluated separately.",
+            )
         scopes = [set(candidate.affected_paths) for candidate in candidates]
         all_scoped = all(scopes)
         disjoint = all_scoped and all(
@@ -195,8 +226,14 @@ class RepairPlanner:
             for right in range(left + 1, len(scopes))
         )
         if allow_hybrid and disjoint:
-            return RepairMode.HYBRID, "Explicitly disjoint file scopes permit isolated parallel work followed by integration."
-        return RepairMode.SEQUENTIAL, "Scopes overlap or are unknown; serialize methods to avoid write conflicts."
+            return (
+                RepairMode.HYBRID,
+                "Explicitly disjoint file scopes permit isolated parallel work followed by integration.",
+            )
+        return (
+            RepairMode.SEQUENTIAL,
+            "Scopes overlap or are unknown; serialize methods to avoid write conflicts.",
+        )
 
     def plan(
         self,
@@ -222,13 +259,17 @@ class RepairPlanner:
             methods = self.registry.for_category(defect.category.casefold())
             if not methods:
                 unresolved.append(defect.id)
-                rationale.append(f"{defect.id}: no registered method supports category {defect.category!r}.")
+                rationale.append(
+                    f"{defect.id}: no registered method supports category {defect.category!r}."
+                )
                 continue
             eligible = [method for method in methods if allow_high_risk or method.risk != "high"]
             blocked.update(method.id for method in methods if method not in eligible)
             if not eligible:
                 unresolved.append(defect.id)
-                rationale.append(f"{defect.id}: matching methods require explicit high-risk authorization.")
+                rationale.append(
+                    f"{defect.id}: matching methods require explicit high-risk authorization."
+                )
                 continue
             selected = eligible if compare_alternatives else eligible[:1]
             for method in selected:
@@ -243,7 +284,11 @@ class RepairPlanner:
                 risk=method.risk,
                 rationale=method.description,
                 verification=method.verification,
-                affected_paths=tuple(sorted({path for defect in grouped[method.id] for path in defect.paths})),
+                affected_paths=tuple(
+                    sorted(
+                        {path for defect in grouped[method.id] for path in defect.paths}
+                    )
+                ),
                 requires_approval=method.requires_approval or method.risk == "high",
             )
             for method in self.registry.all()
