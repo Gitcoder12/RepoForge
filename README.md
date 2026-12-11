@@ -697,3 +697,8 @@ Publish reproducible before/after metrics, exact tools and versions, test outcom
 ## Demos
 
 Run the isolated approved-write example from a disposable Git repository: [docs/DEMOS.md](docs/DEMOS.md). The current example demonstrates the local ActionRunner boundary, not the planned autonomous cross-repository hook/chain workflow.
+
+
+## Engineering benchmarks and verification
+
+See the [Portfolio Engineering Benchmark Dashboard](docs/PORTFOLIO_BENCHMARKS.md) for source-linked evidence and measurement rules. This repository's current verified CI evidence is the [Python 3.10–3.13 install, lint, format and CLI matrix](https://github.com/Gitcoder12/RepoForge/actions/runs/47424634007). That run is CI evidence, not a measured repository-repair success rate. Repair throughput, regression rate, false-positive rate and rollback correctness remain **Not measured** until a reproducible benchmark is run and its raw output is retained. Historical or illustrative numbers are not presented as current performance.
