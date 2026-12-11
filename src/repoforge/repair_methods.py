@@ -7,11 +7,11 @@ Execution remains behind Forge's existing approval and validation boundaries.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from enum import StrEnum
+from enum import Enum
 from typing import Iterable
 
 
-class RepairMode(StrEnum):
+class RepairMode(str, Enum):
     INDEPENDENT = "independent"
     SEQUENTIAL = "sequential"
     HYBRID = "hybrid"
