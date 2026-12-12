@@ -408,6 +408,15 @@ class TestForge:
             raise ValueError("timeout must be an integer between 1 and 1800 seconds")
 
         report = self.plan()
+        if execute:
+            report["status"] = "blocked_unisolated"
+            report["execution_blocked"] = True
+            report["warning"] = (
+                "Execution is disabled: TestForge has no verified OS isolation backend. "
+                "No repository-controlled command was started. Use plan-only mode until "
+                "a sandboxed runner is implemented and independently tested."
+            )
+            return report
         if not report["scan"]["complete"]:
             report["status"] = "scan_incomplete"
             report["warning"] = (
