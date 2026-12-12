@@ -230,7 +230,7 @@ if __name__ == "__main__":
         result = default_policy().catalog()
     else:
         offers, errors = discover_free_models()
-        result = {"tier": "free", "models": [offer.__dict__ for offer in offers], "source_errors": errors}
+        result = {"tier": "free", "models": [{"provider": offer.provider, "model_id": offer.model_id, "tier": offer.tier.value, "reference": offer.reference, "note": offer.note} for offer in offers], "source_errors": errors}
     rendered = json.dumps(result, indent=2)
     if args.output:
         from pathlib import Path
