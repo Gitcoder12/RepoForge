@@ -150,7 +150,9 @@ class QuasarEngine:
                     "id": f"missing_{signal}",
                     "severity": severity,
                     "title": title,
-                    "evidence": f"No recognized {signal.replace('_', ' ')} file or directory found.",
+                    "evidence": (
+                        f"No recognized {signal.replace('_', ' ')} file or directory found."
+                    ),
                 })
                 recommendations.append(recommendation)
 
@@ -173,7 +175,9 @@ class QuasarEngine:
                 "title": "No recognized dependency lockfile detected",
                 "evidence": "A dependency manifest exists but no common lockfile was found.",
             })
-            recommendations.append("Consider a lockfile where the ecosystem supports reproducible installs.")
+            recommendations.append(
+                "Consider a lockfile where the ecosystem supports reproducible installs."
+            )
 
         score = 100
         weights = {"high": 18, "medium": 9, "low": 3}
