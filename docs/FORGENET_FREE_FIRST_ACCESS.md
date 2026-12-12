@@ -29,7 +29,7 @@ A provider-specific route is identified by \`provider:model_id\`. The same under
 
 ## Integration boundary
 
-The policy module is not yet wired into every runtime invocation path. Existing provider commands and workflows may still invoke explicitly configured providers until the gate is integrated into the provider factory, `generate`, `forge`, failover routing, and Model Lab. Treat this commit as a tested-by-design policy foundation, not as a production-enforced subscription wall. The next implementation step is to enforce the same policy at the lowest shared provider invocation boundary and add integration tests proving paid routes cannot be reached through any CLI or workflow path.
+The policy module is not yet wired into every runtime invocation path. The discovery command is catalogue-only and does not yet schedule or call discovered models. Existing provider commands and workflows may still invoke explicitly configured providers until the gate is integrated into the provider factory, `generate`, `forge`, failover routing, and Model Lab. Treat this commit as a tested-by-design policy foundation, not as a production-enforced subscription wall. The next implementation step is to enforce the same policy at the lowest shared provider invocation boundary and add integration tests proving paid routes cannot be reached through any CLI or workflow path.
 
 ## Non-goals of this milestone
 
