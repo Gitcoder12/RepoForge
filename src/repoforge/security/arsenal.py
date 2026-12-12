@@ -192,4 +192,5 @@ def evaluate_campaign(
     selected = tuple(str(item).lower() for item in divisions)
     if not selected or len(set(selected)) != len(selected) or not set(selected) <= allowed:
         raise ValueError("divisions must be unique values from armada, armageddon, archer, arsenal")
-    return tuple(evaluate_fixture(mode.mode_id, fixture) for mode in MODES if mode.division in selected)
+    selected_modes = (mode for mode in MODES if mode.division in selected)
+    return tuple(evaluate_fixture(mode.mode_id, fixture) for mode in selected_modes)
