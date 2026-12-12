@@ -18,6 +18,7 @@ from repoforge.policy import PolicyEngine
         ".pypirc",
         ".netrc",
         "secrets/provider.json",
+        "service-account.json",
         "config/credentials.json",
         ".github/workflows/ci.yml",
     ],
