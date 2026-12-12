@@ -108,10 +108,13 @@ class QuasarEngine:
             except ValueError:
                 dirs[:] = []
                 continue
-            dirs[:] = sorted(
-                d for d in dirs
-                if d not in SKIP_DIRS and not (current_path / d).is_symlink()
-            ) if depth < self.max_depth else []
+            dirs[:] = (
+                sorted(
+                    d for d in dirs if d not in SKIP_DIRS and not (current_path / d).is_symlink()
+                )
+                if depth < self.max_depth
+                else []
+            )
             for filename in sorted(filenames):
                 if len(files) >= self.max_files:
                     limit_reached = True
@@ -135,8 +138,7 @@ class QuasarEngine:
         relative_paths = {p.as_posix() for p in files}
         root_names = {p.name for p in files if len(p.parts) == 1}
         signals = {
-            key: _signal_present(self.root, relative_paths | root_names, key)
-            for key in SIGNALS
+            key: _signal_present(self.root, relative_paths | root_names, key) for key in SIGNALS
         }
         languages = Counter(
             LANGUAGE_EXTENSIONS[p.suffix.lower()]
