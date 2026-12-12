@@ -109,7 +109,7 @@ def test_testforge_returns_no_tests_for_empty_repository(tmp_path: Path):
 def test_testforge_executes_only_after_explicit_opt_in(tmp_path: Path, monkeypatch):
     tests = tmp_path / "tests"
     tests.mkdir()
-    (tests / "test_sample.py").write_text("def test_ok():\\n    assert True\\n", encoding="utf-8")
+    (tests / "test_sample.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
 
     def unexpected_popen(*args, **kwargs):
         raise AssertionError("unisolated execution must fail closed")
@@ -126,7 +126,7 @@ def test_testforge_executes_only_after_explicit_opt_in(tmp_path: Path, monkeypat
 def test_testforge_reports_test_failures(tmp_path: Path, monkeypatch):
     tests = tmp_path / "tests"
     tests.mkdir()
-    (tests / "test_sample.py").write_text("def test_ok():\\n    assert True\\n", encoding="utf-8")
+    (tests / "test_sample.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
 
     def unexpected_popen(*args, **kwargs):
         raise AssertionError("unisolated execution must fail closed")
@@ -143,7 +143,7 @@ def test_testforge_reports_test_failures(tmp_path: Path, monkeypatch):
 def test_testforge_reports_timeout_and_kills_process(tmp_path: Path, monkeypatch):
     tests = tmp_path / "tests"
     tests.mkdir()
-    (tests / "test_sample.py").write_text("def test_ok():\\n    assert True\\n", encoding="utf-8")
+    (tests / "test_sample.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
 
     def unexpected_popen(*args, **kwargs):
         raise AssertionError("unisolated execution must fail closed")
@@ -160,7 +160,7 @@ def test_testforge_reports_timeout_and_kills_process(tmp_path: Path, monkeypatch
 def test_testforge_bounds_captured_output(tmp_path: Path, monkeypatch):
     tests = tmp_path / "tests"
     tests.mkdir()
-    (tests / "test_sample.py").write_text("def test_ok():\\n    assert True\\n", encoding="utf-8")
+    (tests / "test_sample.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
 
     def unexpected_popen(*args, **kwargs):
         raise AssertionError("unisolated execution must fail closed")
@@ -177,7 +177,7 @@ def test_testforge_bounds_captured_output(tmp_path: Path, monkeypatch):
 def test_testforge_reports_missing_runner(tmp_path: Path, monkeypatch):
     tests = tmp_path / "tests"
     tests.mkdir()
-    (tests / "test_sample.py").write_text("def test_ok():\\n    assert True\\n", encoding="utf-8")
+    (tests / "test_sample.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
 
     def unexpected_popen(*args, **kwargs):
         raise AssertionError("unisolated execution must fail closed")
@@ -298,7 +298,7 @@ def test_testforge_filters_database_and_docker_credentials(monkeypatch):
 def test_testforge_reports_permission_error_as_unavailable(tmp_path: Path, monkeypatch):
     tests = tmp_path / "tests"
     tests.mkdir()
-    (tests / "test_sample.py").write_text("def test_ok():\\n    assert True\\n", encoding="utf-8")
+    (tests / "test_sample.py").write_text("def test_ok():\n    assert True\n", encoding="utf-8")
 
     def unexpected_popen(*args, **kwargs):
         raise AssertionError("unisolated execution must fail closed")
