@@ -36,6 +36,7 @@ _SENSITIVE_PATH_PARTS = frozenset(
         "credentials.json",
         "secret.json",
         "secrets.json",
+        "service-account.json",
     }
 )
 
