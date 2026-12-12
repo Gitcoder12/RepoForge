@@ -67,9 +67,10 @@ def _safe_root(path: str | Path) -> Path:
 def _signal_present(root: Path, relative_paths: set[str], signal: str) -> bool:
     candidates = SIGNALS[signal]
     for candidate in candidates:
+        target = root / candidate
         if candidate in relative_paths:
             return True
-        if "/" in candidate and (root / candidate).exists():
+        if target.exists() and not target.is_symlink():
             return True
     return False
 
