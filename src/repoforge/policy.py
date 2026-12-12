@@ -166,6 +166,46 @@ class PolicyEngine:
                 PolicyResult(False, "RF-04", "invalid, absolute, or traversal path denied"),
                 action_type or "unknown",
             )
+
+        parts = PurePosixPath(path).parts
+        denied_parts = {
+            ".git",
+            ".env",
+            ".ssh",
+            ".aws",
+            ".npmrc",
+            ".pypirc",
+            ".netrc",
+            "secrets",
+            "credentials",
+            "id_rsa",
+            "id_ed25519",
+            "credential.json",
+            "credentials.json",
+            "secret.json",
+            "secrets.json",
+            "service-account.json",
+        }
+        folded_parts = tuple(part.casefold() for part in parts)
+        sensitive_segment = any(
+            part in denied_parts or part.startswith(".env.") for part in folded_parts
+        )
+        workflow_path = (
+            len(folded_parts) >= 2
+            and folded_parts[0] == ".github"
+            and folded_parts[1] == "workflows"
+        )
+        if sensitive_segment or workflow_path:
+            return self._record(
+                PolicyResult(
+                    False,
+                    "RF-13",
+                    "sensitive, credential, Git metadata, or workflow path denied",
+                    path,
+                ),
+                action_type,
+            )
+
         if action_type not in {"create", "modify", "delete"}:
             return self._record(
                 PolicyResult(False, "RF-04", f"unsupported action type: {action_type!r}", path),
