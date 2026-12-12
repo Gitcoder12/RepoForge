@@ -37,11 +37,11 @@ GitHub mainline retrieval: **458 commits**, 2026-07-06 through 2026-12-11. Close
 - ActionRunner._resolve_target() now checks the resolved path for sensitive path components and rejects symlink traversal, including internal symlinks remaining inside the repository.
 - Added SecurityError and BatchConflictError.
 - Added batch preflight that tracks resolved targets and rejects duplicate targets, create-on-existing-target, and delete-of-missing-target before any write begins.
-- Added the requested regression tests: internal symlink to .git, internal symlink to .env, duplicate create target, and missing delete target.
-- Commits: 88a82b6, 1aaeeef, 1e8a87f, 2e1d30f, 178ab3d.
-- CI run #48948687329 passed on Python 3.10, 3.11, 3.12, and 3.13. Ruff lint and formatting passed; the inspected Python 3.10 job reported 289 tests passed.
+- Added regression tests: internal symlink to .git, internal symlink to .env, duplicate create target, missing delete target, and service-account.json credential target. Resolved both existing inline security review findings on PR #110.
+- Commits: 88a82b6, 1aaeeef, 1e8a87f, 2e1d30f, 178ab3d, ad0fb12, 7c7cf39, 8eaeabf, dc9746c, 810c360.
+- Final CI run #48949433460 passed on Python 3.10, 3.11, 3.12, and 3.13. Ruff lint and formatting passed; the inspected Python 3.10 job reported 291 tests passed.
 - Earlier runs #48948365794 and #48948451253 stopped at formatting checks; formatting was corrected before the passing run.
-- PR status at log creation: open, ready for review, mergeable; not merged; no release tag.
+- PR status at this log update: open, ready for review, mergeable; not merged; no release tag.
 
 ## Daily entry template
 
