@@ -1,0 +1,46 @@
+name: QUASAR Fleet Clone and Audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Type CLONE-AND-AUDIT to start all 73 repositories"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quasar-fleet-audit
+  cancel-in-progress: false
+
+jobs:
+  fleet-audit:
+    if: \${{ inputs.confirm == 'CLONE-AND-AUDIT' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout RepoForge audit branch
+        uses: actions/checkout@v4
+        with:
+          ref: quasar/audit-2026-12-12
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Show Git version
+        run: git --version
+      - name: Clone all repositories and audit every file/module
+        run: python scripts/quasar_fleet_audit.py
+        env:
+          QUASAR_FLEET_WORK: /tmp/quasar-fleet
+          QUASAR_FLEET_OUT: fleet-results
+      - name: Upload per-file inventory, module checks and progress log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quasar-fleet-audit-\${{ github.run_id }}
+          path: fleet-results/
+          if-no-files-found: warn
+          retention-days: 30
