@@ -57,7 +57,8 @@ def test_feedback_learns_recurring_findings_without_mutating_source(tmp_path: Pa
     assert second["self_modification"] is False
     assert second["records"] == 2
     assert second["recurring_findings"][0]["occurrences"] == 2
-    assert json.loads(history_path.read_text(encoding="utf-8"))[-1]["fingerprint"] == report["fingerprint"]
+    stored = json.loads(history_path.read_text(encoding="utf-8"))
+    assert stored[-1]["fingerprint"] == report["fingerprint"]
 
 
 def test_feedback_rejects_wrong_schema(tmp_path: Path) -> None:
