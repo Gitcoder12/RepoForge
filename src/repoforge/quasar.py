@@ -110,6 +110,7 @@ SIGNALS = {
     "codeowners": {"CODEOWNERS", ".github/CODEOWNERS"},
 }
 
+
 class QuasarError(ValueError):
     """Raised when a QUASAR input violates a safety or resource bound."""
 
