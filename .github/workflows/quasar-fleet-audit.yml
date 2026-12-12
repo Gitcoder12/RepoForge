@@ -43,6 +43,7 @@ jobs:
         env:
           QUASAR_FLEET_WORK: /tmp/quasar-fleet
           QUASAR_FLEET_OUT: fleet-results
+          QUASAR_FLEET_TOKEN: \\${{ secrets.QUASAR_FLEET_TOKEN }}
       - name: Upload per-file inventory, module checks and progress log
         if: always()
         uses: actions/upload-artifact@v4
