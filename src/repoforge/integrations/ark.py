@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from repoforge.security.arsenal import Finding, MODES, evaluate_fixture
+from repoforge.security.arsenal import MODES, Finding, evaluate_fixture
 
 CONTRACT_VERSION = "1.0"
 _ALLOWED_DIVISIONS = {"armada", "armageddon", "archer", "arsenal"}
