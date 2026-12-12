@@ -797,7 +797,7 @@ def quasar_learn_command(
         help="Bounded feedback history path; keep it outside scanned repositories.",
     ),
 ) -> None:
-    """Update QUASAR issue priorities from a report; never modify source code."""
+    """Run QUASAR's NEUTRON feedback loop; never modify source code."""
     from repoforge.quasar import QuasarFeedback
 
     try:
