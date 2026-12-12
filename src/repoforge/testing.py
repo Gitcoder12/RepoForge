@@ -1,8 +1,7 @@
 """Fast, explicit test discovery and bounded-output execution for local repositories.
 
-TestForge plans commands without executing repository code by default. Running a
-repository's tests is arbitrary code execution, not a sandbox; use --execute only
-for repositories you trust.
+TestForge discovers commands without executing repository code. Execution is
+fail-closed until a verified OS-isolation backend is available.
 """
 
 from __future__ import annotations
@@ -408,6 +407,13 @@ class TestForge:
             raise ValueError("timeout must be an integer between 1 and 1800 seconds")
 
         report = self.plan()
+        if not report["scan"]["complete"]:
+            report["status"] = "scan_incomplete"
+            report["warning"] = (
+                "The repository scan was incomplete. No test commands were executed; "
+                "increase max_files or fix the traversal errors before relying on results."
+            )
+            return report
         if execute:
             report["status"] = "blocked_unisolated"
             report["execution_blocked"] = True
@@ -415,13 +421,6 @@ class TestForge:
                 "Execution is disabled: TestForge has no verified OS isolation backend. "
                 "No repository-controlled command was started. Use plan-only mode until "
                 "a sandboxed runner is implemented and independently tested."
-            )
-            return report
-        if not report["scan"]["complete"]:
-            report["status"] = "scan_incomplete"
-            report["warning"] = (
-                "The repository scan was incomplete. No test commands were executed; "
-                "increase max_files or fix the traversal errors before relying on results."
             )
             return report
         if not execute or not report["commands"]:
