@@ -17,9 +17,24 @@ from typing import Any
 
 SCHEMA_VERSION = "1.0"
 SKIP_DIRS = {
-    ".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__",
-    ".mypy_cache", ".pytest_cache", ".ruff_cache", "dist", "build", "target",
-    ".tox", ".next", ".nuxt", ".idea", ".vscode",
+    ".git",
+    ".hg",
+    ".svn",
+    ".venv",
+    "venv",
+    "node_modules",
+    "__pycache__",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    "dist",
+    "build",
+    "target",
+    ".tox",
+    ".next",
+    ".nuxt",
+    ".idea",
+    ".vscode",
 }
 LANGUAGE_EXTENSIONS = {
     ".py": "Python",
