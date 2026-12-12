@@ -105,7 +105,6 @@ def test_modify_requires_existing_file(tmp_path: Path) -> None:
     assert result["errors"]
 
 
-
 def test_internal_symlink_to_git_blocked(tmp_path: Path) -> None:
     _git_repo(tmp_path)
     (tmp_path / "safe-link").symlink_to(tmp_path / ".git", target_is_directory=True)
