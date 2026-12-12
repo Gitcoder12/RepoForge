@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   fleet-audit:
-    if: \${{ inputs.confirm == 'CLONE-AND-AUDIT' }}
+    if: github.event_name == 'push' || inputs.confirm == 'CLONE-AND-AUDIT'
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -43,12 +43,12 @@ jobs:
         env:
           QUASAR_FLEET_WORK: /tmp/quasar-fleet
           QUASAR_FLEET_OUT: fleet-results
-          QUASAR_FLEET_TOKEN: \\${{ secrets.QUASAR_FLEET_TOKEN }}
+          QUASAR_FLEET_TOKEN: \${{ secrets.QUASAR_FLEET_TOKEN }}
       - name: Upload per-file inventory, module checks and progress log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: quasar-fleet-audit-\${{ github.run_id }}
+          name: quasar-fleet-audit-${{ github.run_id }}
           path: fleet-results/
           if-no-files-found: warn
           retention-days: 30
