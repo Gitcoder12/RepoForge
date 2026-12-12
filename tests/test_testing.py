@@ -39,6 +39,22 @@ class FakeProcess:
     def kill(self) -> None:
         self.killed = True
 
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def communicate(self, input=None, timeout=None):
+        return (b"", b"")
+
+    def poll(self):
+        return None
+
+    @property
+    def args(self):
+        return self.command
+
 
 def test_testforge_plans_python_tests_without_executing(tmp_path: Path, monkeypatch):
     tests = tmp_path / "tests"
@@ -150,6 +166,10 @@ def test_testforge_reports_timeout_and_kills_process(tmp_path: Path, monkeypatch
     fake_process = FakeProcess(["python", "-m", "pytest"], timeout=True)
 
     monkeypatch.setattr(subprocess, "Popen", lambda *args, **kwargs: fake_process)
+    monkeypatch.setattr(
+        subprocess, "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(args[0], 1, stdout=b"", stderr=b"denied"),
+    )
     report = TestForge(tmp_path).run(execute=True, timeout=2)
 
     assert report["status"] == "failed"
@@ -332,4 +352,4 @@ def test_testforge_uses_windows_process_tree_termination(monkeypatch):
 
     assert captured["command"] == ["taskkill", "/PID", "321", "/T", "/F"]
     assert captured["timeout"] == 10
-    assert process.killed is True
+    assert process.killed is True   
