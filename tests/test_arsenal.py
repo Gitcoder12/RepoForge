@@ -10,7 +10,7 @@ from repoforge.security.arsenal import (
 
 def test_registry_has_seventeen_unique_modes():
     assert len(MODES) == 17
-    assert len({mode.mode_id for mode in MODES}) == 16
+    assert len({mode.mode_id for mode in MODES}) == 17
 
 
 def test_fixture_evaluation_is_read_only_and_reports_events():
