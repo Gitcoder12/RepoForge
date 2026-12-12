@@ -158,18 +158,42 @@ class QuasarEngine:
                 })
                 recommendations.append(recommendation)
 
-        missing("readme", "Project overview is missing", "medium",
-                "Add a README describing purpose, setup, usage, and current status.")
-        missing("license", "License metadata is missing", "low",
-                "Choose and document an appropriate project license.")
-        missing("tests", "No conventional test directory detected", "high",
-                "Add automated tests for critical behavior and regression cases.")
-        missing("ci", "No recognized CI configuration detected", "medium",
-                "Add CI for supported operating systems and runtime versions.")
-        missing("dependency_manifest", "No recognized dependency manifest detected", "medium",
-                "Document runtime and development dependencies reproducibly.")
-        missing("security_policy", "No security reporting policy detected", "low",
-                "Add a SECURITY.md explaining responsible vulnerability reporting.")
+        missing(
+            "readme",
+            "Project overview is missing",
+            "medium",
+            "Add a README describing purpose, setup, usage, and current status.",
+        )
+        missing(
+            "license",
+            "License metadata is missing",
+            "low",
+            "Choose and document an appropriate project license.",
+        )
+        missing(
+            "tests",
+            "No conventional test directory detected",
+            "high",
+            "Add automated tests for critical behavior and regression cases.",
+        )
+        missing(
+            "ci",
+            "No recognized CI configuration detected",
+            "medium",
+            "Add CI for supported operating systems and runtime versions.",
+        )
+        missing(
+            "dependency_manifest",
+            "No recognized dependency manifest detected",
+            "medium",
+            "Document runtime and development dependencies reproducibly.",
+        )
+        missing(
+            "security_policy",
+            "No security reporting policy detected",
+            "low",
+            "Add a SECURITY.md explaining responsible vulnerability reporting.",
+        )
         if signals["dependency_manifest"] and not signals["lockfile"]:
             findings.append(
                 {
