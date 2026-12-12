@@ -184,6 +184,7 @@ class PolicyEngine:
             "credentials.json",
             "secret.json",
             "secrets.json",
+            "service-account.json",
         }
         folded_parts = tuple(part.casefold() for part in parts)
         sensitive_segment = any(
