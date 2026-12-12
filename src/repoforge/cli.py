@@ -753,3 +753,59 @@ def favorite_remove(
         typer.echo(f"Could not remove favourite: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo("Favourite removed." if removed else "Favourite not found.")
+
+
+forgenet_app = typer.Typer(
+    name="forgenet",
+    help="Discover and inspect free-first model routes.",
+    no_args_is_help=True,
+    add_completion=False,
+)
+app.add_typer(forgenet_app, name="forgenet")
+
+
+@forgenet_app.command("discover")
+def forgenet_discover(
+    output: Path | None = typer.Option(
+        None, "--output", "-o", help="Optional JSON report destination."
+    ),
+    timeout: float = typer.Option(8.0, "--timeout", min=1.0, max=30.0),
+    openrouter: bool = typer.Option(True, "--openrouter/--no-openrouter"),
+    ollama: bool = typer.Option(True, "--ollama/--no-ollama"),
+) -> None:
+    """Discover zero-priced OpenRouter models and models installed in local Ollama."""
+    from repoforge.forgenet import discover_free_models
+
+    offers, errors = discover_free_models(
+        include_openrouter=openrouter,
+        include_ollama=ollama,
+        timeout=timeout,
+    )
+    report = {
+        "policy": "free-first",
+        "paid_routes_included": False,
+        "discovered_count": len(offers),
+        "models": [
+            {
+                "provider": offer.provider,
+                "model_id": offer.model_id,
+                "reference": offer.reference,
+                "tier": offer.tier.value,
+                "note": offer.note,
+            }
+            for offer in offers
+        ],
+        "source_errors": errors,
+    }
+    rendered = json.dumps(report, indent=2, ensure_ascii=False)
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(rendered + "\n", encoding="utf-8")
+        typer.echo(f"ForgeNet discovery report written to {output}")
+    typer.echo(rendered)
+    if not offers:
+        typer.echo(
+            "No free models discovered. Check network access, OPENROUTER_API_KEY, "
+            "and whether Ollama is running with models installed.",
+            err=True,
+        )
