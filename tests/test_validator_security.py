@@ -1,17 +1,14 @@
-import sys
 from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-
-from utils.validator import ThreatVisitor, Validator
+from repoforge.validator import ThreatVisitor, Validator
 
 
 def test_threat_visitor_handles_nested_attribute_calls() -> None:
     import ast
 
-    tree = ast.parse("os.path.join('a', 'b')\nsubprocess.run(['echo', 'ok'])")
+    tree = ast.parse("os.path.join('a', 'b')\\nsubprocess.run(['echo', 'ok'])")
     visitor = ThreatVisitor()
 
     visitor.visit(tree)
@@ -28,7 +25,7 @@ def test_validator_rejects_path_traversal(tmp_path: Path) -> None:
 
 def test_validator_fails_closed_on_syntax_error(tmp_path: Path) -> None:
     source = tmp_path / "broken.py"
-    source.write_text("def broken(:\n", encoding="utf-8")
+    source.write_text("def broken(:\\n", encoding="utf-8")
 
     result = Validator(str(tmp_path))._check_syntax(source)
 
@@ -42,7 +39,7 @@ def test_validator_scan_rejects_symlink_escape(tmp_path: Path) -> None:
     repository = tmp_path / "repository"
     repository.mkdir()
     outside = tmp_path / "outside.py"
-    outside.write_text("print('outside')\n", encoding="utf-8")
+    outside.write_text("print('outside')\\n", encoding="utf-8")
     (repository / "escape.py").symlink_to(outside)
 
     result = asyncio.run(Validator(str(repository)).validate())
@@ -50,3 +47,4 @@ def test_validator_scan_rejects_symlink_escape(tmp_path: Path) -> None:
     assert result["passed"] is False
     assert result["reason"] == "invalid_paths"
     assert result["invalid_paths"][0]["file"] == "escape.py"
+}
