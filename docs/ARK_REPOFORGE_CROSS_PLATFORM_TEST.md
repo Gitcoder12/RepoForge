@@ -18,7 +18,7 @@ repository inspection on Windows, Linux, and macOS.
 ## Safety boundaries
 
 This is a read-only integration test. It does not pass `--apply`,
-`--execute`, `--run-tests`, or `--run-tests` to RepoForge commands.
+`--execute`, or `--run-tests` to RepoForge commands.
 The two test suites are run explicitly by the CI workflow because both
 repositories are first-party, trusted checkouts. No target repository code
 is executed by the smoke runner itself.
