@@ -25,11 +25,19 @@ jobs:
       - name: Check out RepoForge
         uses: actions/checkout@v4
 
-      - name: Check out ARK beside RepoForge
+      - name: Check out ARK integration branch beside RepoForge
         uses: actions/checkout@v4
         with:
           repository: Gitcoder12/ARK
+          ref: feat/arsenal-armada-armageddon-archer
           path: ark
+
+      - name: Check out RepoForge contract adapter branch
+        uses: actions/checkout@v4
+        with:
+          repository: Gitcoder12/RepoForge
+          ref: feat/arsenal-armada-armageddon-archer
+          path: repoforge-arsenal
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -39,6 +47,7 @@ jobs:
           cache-dependency-path: |
             pyproject.toml
             ark/pyproject.toml
+            repoforge-arsenal/pyproject.toml
 
       - name: Install RepoForge
         run: |
@@ -59,3 +68,20 @@ jobs:
         env:
           ARK_REPO_PATH: ${{ github.workspace }}/ark
         run: python scripts/cross_platform_ark_repoforge_smoke.py
+
+      - name: Switch to the versioned RepoForge contract adapter
+        run: |
+          python -m pip uninstall -y repoforge
+          python -m pip install -e "./repoforge-arsenal[dev]"
+
+      - name: Run RepoForge contract and Arsenal tests
+        working-directory: repoforge-arsenal
+        run: python -m pytest tests/test_ark_integration.py tests/test_arsenal.py -q
+
+      - name: Run ARK contract tests
+        working-directory: ark
+        run: python -m pytest tests/test_repoforge_integration.py -q
+
+      - name: Run simultaneous ARK + RepoForge worker processes
+        working-directory: ark
+        run: python scripts/joint_runtime_smoke.py
