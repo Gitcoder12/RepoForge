@@ -67,9 +67,7 @@ def validate_ark_request(request: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError(f"division mismatch for mode {mode_id}")
         if registered.division not in divisions:
             raise ValueError(f"mode {mode_id} is outside requested divisions")
-        normalized_modes.append(
-            {"mode_id": mode_id, "division": registered.division}
-        )
+        normalized_modes.append({"mode_id": mode_id, "division": registered.division})
 
     return {
         "request_id": request_id.strip(),
@@ -79,9 +77,7 @@ def validate_ark_request(request: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
-def evaluate_ark_request(
-    request: Mapping[str, Any], fixture: Mapping[str, Any]
-) -> dict[str, Any]:
+def evaluate_ark_request(request: Mapping[str, Any], fixture: Mapping[str, Any]) -> dict[str, Any]:
     """Evaluate requested modes against one synthetic fixture and return an envelope."""
     normalized = validate_ark_request(request)
     if not isinstance(fixture, Mapping) or fixture.get("synthetic") is not True:
