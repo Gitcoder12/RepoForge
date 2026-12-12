@@ -753,3 +753,59 @@ def favorite_remove(
         typer.echo(f"Could not remove favourite: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo("Favourite removed." if removed else "Favourite not found.")
+
+
+@app.command("quasar")
+def quasar_command(
+    repo_path: Path = typer.Argument(Path("."), exists=True, file_okay=False, readable=True),
+    max_files: int = typer.Option(20_000, "--max-files", min=1, max=200_000),
+    max_file_bytes: int = typer.Option(2_000_000, "--max-file-bytes", min=1),
+    max_depth: int = typer.Option(12, "--max-depth", min=0, max=30),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Optional JSON report path."),
+) -> None:
+    """Run QUASAR's bounded, read-only repository quality analysis."""
+    from repoforge.quasar import QuasarEngine
+
+    try:
+        report = QuasarEngine(
+            repo_path,
+            max_files=max_files,
+            max_file_bytes=max_file_bytes,
+            max_depth=max_depth,
+        ).run()
+        rendered = json.dumps(report, indent=2, ensure_ascii=False)
+        if output is not None:
+            destination = output.expanduser()
+            if destination.is_symlink():
+                raise ValueError("report output must not be a symlink")
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(rendered + "\n", encoding="utf-8")
+            typer.echo(f"QUASAR report written to {destination}")
+        else:
+            typer.echo(rendered)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"QUASAR failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+
+@app.command("quasar-learn")
+def quasar_learn_command(
+    report_path: Path = typer.Argument(..., exists=True, dir_okay=False, readable=True),
+    history: Path = typer.Option(
+        Path.home() / ".repoforge" / "quasar" / "history.json",
+        "--history",
+        help="Bounded feedback history path; keep it outside scanned repositories.",
+    ),
+) -> None:
+    """Run QUASAR's NEUTRON feedback loop; never modify source code."""
+    from repoforge.quasar import QuasarFeedback
+
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        if not isinstance(report, dict):
+            raise ValueError("report must be a JSON object")
+        result = QuasarFeedback(history).observe(report)
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        typer.echo(f"QUASAR feedback failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
