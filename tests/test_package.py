@@ -1,4 +1,5 @@
 import asyncio
+from threading import Barrier
 from unittest.mock import AsyncMock, patch
 
 from typer.testing import CliRunner
@@ -264,3 +265,26 @@ def test_validate_cli_only_reports_failed_files_and_shows_threats(tmp_path) -> N
     assert "review.py: REVIEW: Potentially destructive operation" in result.output
     assert "broken.py: line 2: invalid syntax" in result.output
     assert "escape.py: path escapes repository root" in result.output
+
+
+def test_large_static_validation_runs_concurrently_and_keeps_all_results(tmp_path):
+    from repoforge.validator import Validator
+
+    for index in range(12):
+        (tmp_path / f"module_{index:02}.py").write_text(f"VALUE = {index}\n", encoding="utf-8")
+
+    validator = Validator(str(tmp_path))
+    barrier = Barrier(2)
+
+    def concurrent_check(path):
+        barrier.wait(timeout=3)
+        return {"file": path.name, "passed": True}
+
+    validator._check_syntax = concurrent_check
+    result = asyncio.run(validator.validate(run_tests=False))
+
+    assert result["passed"] is True
+    assert len(result["results"]) == 12
+    assert {row["file"] for row in result["results"]} == {
+        f"module_{index:02}.py" for index in range(12)
+    }

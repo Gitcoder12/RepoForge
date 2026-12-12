@@ -20,6 +20,7 @@ class PolicyEngine:
     """Checks repository state and per-path authorization before writes."""
 
     PROTECTED_BRANCHES = frozenset({"main", "master", "develop", "production", "release"})
+    REPAIR_BRANCH_PREFIX = "repoforge/repair/"
 
     def __init__(self, repo_path: str | Path) -> None:
         self.repo_path = Path(repo_path).resolve()
@@ -84,6 +85,16 @@ class PolicyEngine:
                     "repository",
                 )
             branch_name = branch.stdout.strip()
+            if not branch_name.startswith(self.REPAIR_BRANCH_PREFIX):
+                return self._record(
+                    PolicyResult(
+                        False,
+                        "RF-03",
+                        "writes require a dedicated branch named repoforge/repair/<task>; "
+                        f"current branch is {branch_name!r}",
+                    ),
+                    "repository",
+                )
             if branch_name.lower() in self.PROTECTED_BRANCHES or branch_name.lower().startswith(
                 "release/"
             ):
