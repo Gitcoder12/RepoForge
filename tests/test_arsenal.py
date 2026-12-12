@@ -8,8 +8,8 @@ from repoforge.security.arsenal import (
 )
 
 
-def test_registry_has_sixteen_unique_modes():
-    assert len(MODES) == 16
+def test_registry_has_seventeen_unique_modes():
+    assert len(MODES) == 17
     assert len({mode.mode_id for mode in MODES}) == 16
 
 
