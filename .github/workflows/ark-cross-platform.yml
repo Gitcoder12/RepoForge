@@ -75,8 +75,8 @@ jobs:
           python -m pip install -e "./repoforge-arsenal[dev]"
 
       - name: Run RepoForge contract and Arsenal tests
-        working-directory: repoforge-arsenal
-        run: python -m pytest tests/test_ark_integration.py tests/test_arsenal.py -q
+        run: |
+          python -c "from pathlib import Path; import shutil, subprocess, sys, tempfile; source = Path('repoforge-arsenal/tests'); target = Path(tempfile.mkdtemp(prefix='repoforge-contract-tests-')); [shutil.copy2(source / name, target / name) for name in ('test_ark_integration.py', 'test_arsenal.py')]; result = subprocess.run([sys.executable, '-m', 'pytest', str(target), '-q'], check=False); raise SystemExit(result.returncode)"
 
       - name: Run ARK contract tests
         working-directory: ark
