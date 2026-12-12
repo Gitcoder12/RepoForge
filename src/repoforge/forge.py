@@ -22,7 +22,7 @@ class ForgeWorkflow:
 
     The default path is read-only. Applying model-proposed changes requires an
     explicit provider, --apply, exact approved paths, and a clean non-protected
-    Git working tree. Target tests remain opt-in and are not sandboxed.
+    Git working tree. Target test execution is blocked until a verified OS-isolation backend exists.
     """
 
     MAX_ACTIONS = 30
