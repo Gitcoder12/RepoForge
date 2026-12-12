@@ -363,6 +363,11 @@ class ForgeWorkflow:
             raise ValueError("--apply requires an explicitly selected --provider")
         if run_tests and not apply:
             raise ValueError("--run-tests is only available after an approved apply run")
+        if run_tests:
+            raise ValueError(
+                "--run-tests is disabled until RepoForge has a verified OS isolation backend; "
+                "no files were changed and no target code was executed"
+            )
 
         indexer = CodebaseIndexer(root)
         repository_dictionary = indexer.load_cached()
