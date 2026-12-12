@@ -1,0 +1,61 @@
+name: ARK + RepoForge Cross-Platform
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "test/ark-repoforge-cross-platform-*"
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - name: Check out RepoForge
+        uses: actions/checkout@v4
+
+      - name: Check out ARK beside RepoForge
+        uses: actions/checkout@v4
+        with:
+          repository: Gitcoder12/ARK
+          path: ark
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            ark/pyproject.toml
+
+      - name: Install RepoForge
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Install ARK
+        run: python -m pip install -e "./ark[dev]"
+
+      - name: Run RepoForge test suite
+        run: python -m pytest -q
+
+      - name: Run ARK test suite
+        working-directory: ark
+        run: python -m pytest -q
+
+      - name: Run read-only joint integration smoke test
+        env:
+          ARK_REPO_PATH: ${{ github.workspace }}/ark
+        run: python scripts/cross_platform_ark_repoforge_smoke.py
