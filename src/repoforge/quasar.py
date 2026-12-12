@@ -367,6 +367,7 @@ class QuasarFeedback:
         ]
         return {
             "engine": "QUASAR",
+            "feedback_engine": "NEUTRON",
             "records": len(history),
             "recurring_findings": recurring,
             "learning_mode": "prioritization_only",
