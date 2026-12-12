@@ -123,7 +123,10 @@ def _restore_paths(
             if original is None:
                 if not target.exists():
                     continue
-                if not target.is_file() or target.read_bytes() != expected:
+                if (
+                    not target.is_file()
+                    or target.read_bytes().replace(b"\r\n", b"\n") != expected_normalized
+                ):
                     conflicts.append(relative)
                     continue
                 target.unlink()
