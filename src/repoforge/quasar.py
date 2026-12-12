@@ -148,14 +148,16 @@ class QuasarEngine:
 
         def missing(signal: str, title: str, severity: str, recommendation: str) -> None:
             if not signals[signal]:
-                findings.append({
-                    "id": f"missing_{signal}",
-                    "severity": severity,
-                    "title": title,
-                    "evidence": (
-                        f"No recognized {signal.replace('_', ' ')} file or directory found."
-                    ),
-                })
+                findings.append(
+                    {
+                        "id": f"missing_{signal}",
+                        "severity": severity,
+                        "title": title,
+                        "evidence": (
+                            f"No recognized {signal.replace('_', ' ')} file or directory found."
+                        ),
+                    }
+                )
                 recommendations.append(recommendation)
 
         missing(
