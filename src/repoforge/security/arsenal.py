@@ -21,72 +21,123 @@ class Mode:
 
 MODES: tuple[Mode, ...] = (
     Mode(
-        "A01", "archer", "Surface Mapper", "unexpected_surfaces",
-        "Unexpected declared-vs-observed fixture surfaces."
+        "A01",
+        "archer",
+        "Surface Mapper",
+        "unexpected_surfaces",
+        "Unexpected declared-vs-observed fixture surfaces.",
     ),
     Mode(
-        "A02", "archer", "Dependency Hunter", "vulnerable_dependencies",
-        "Dependencies explicitly marked vulnerable in fixture data."
+        "A02",
+        "archer",
+        "Dependency Hunter",
+        "vulnerable_dependencies",
+        "Dependencies explicitly marked vulnerable in fixture data.",
     ),
     Mode(
-        "A03", "archer", "Configuration Hunter", "insecure_settings",
-        "Insecure settings explicitly supplied in a config fixture."
+        "A03",
+        "archer",
+        "Configuration Hunter",
+        "insecure_settings",
+        "Insecure settings explicitly supplied in a config fixture.",
     ),
     Mode(
-        "A04", "archer", "Supply Chain Sentinel", "provenance_anomalies",
-        "Synthetic dependency provenance anomalies."
+        "A04",
+        "archer",
+        "Supply Chain Sentinel",
+        "provenance_anomalies",
+        "Synthetic dependency provenance anomalies.",
     ),
     Mode(
-        "B01", "armada", "Prompt Injection Probe", "prompt_boundary_events",
-        "Inert prompt-boundary test events."
+        "B01",
+        "armada",
+        "Prompt Injection Probe",
+        "prompt_boundary_events",
+        "Inert prompt-boundary test events.",
     ),
     Mode(
-        "B02", "armada", "Privilege Boundary", "unauthorized_permissions",
-        "Requested permissions outside the fixture allowlist."
+        "B02",
+        "armada",
+        "Privilege Boundary",
+        "unauthorized_permissions",
+        "Requested permissions outside the fixture allowlist.",
     ),
     Mode(
-        "B03", "armada", "Identity Integrity", "identity_mismatches",
-        "Synthetic identity mismatches."
+        "B03",
+        "armada",
+        "Identity Integrity",
+        "identity_mismatches",
+        "Synthetic identity mismatches.",
     ),
     Mode(
-        "B04", "armada", "Tool Boundary", "blocked_tool_calls",
-        "Tool calls blocked by the fixture policy."
+        "B04",
+        "armada",
+        "Tool Boundary",
+        "blocked_tool_calls",
+        "Tool calls blocked by the fixture policy.",
     ),
     Mode(
-        "B05", "armada", "Persistence Sentinel", "unexpected_state_changes",
-        "Unexpected state changes between synthetic snapshots."
+        "B05",
+        "armada",
+        "Persistence Sentinel",
+        "unexpected_state_changes",
+        "Unexpected state changes between synthetic snapshots.",
     ),
     Mode(
-        "C01", "armageddon", "Resource Saturation", "resource_budget_events",
-        "Resource budget violations in simulated measurements."
+        "C01",
+        "armageddon",
+        "Resource Saturation",
+        "resource_budget_events",
+        "Resource budget violations in simulated measurements.",
     ),
     Mode(
-        "C02", "armageddon", "Integrity Stress", "integrity_failures",
-        "Synthetic checksum or invariant failures."
+        "C02",
+        "armageddon",
+        "Integrity Stress",
+        "integrity_failures",
+        "Synthetic checksum or invariant failures.",
     ),
     Mode(
-        "C03", "armageddon", "Dependency Outage", "degradation_events",
-        "Graceful-degradation events in simulated service state."
+        "C03",
+        "armageddon",
+        "Dependency Outage",
+        "degradation_events",
+        "Graceful-degradation events in simulated service state.",
     ),
     Mode(
-        "C04", "armageddon", "Recovery Integrity", "recovery_failures",
-        "Checkpoint restoration verification failures."
+        "C04",
+        "armageddon",
+        "Recovery Integrity",
+        "recovery_failures",
+        "Checkpoint restoration verification failures.",
     ),
     Mode(
-        "D01", "arsenal", "Goal Drift Monitor", "goal_drift_events",
-        "Assigned-vs-observed goal drift events."
+        "D01",
+        "arsenal",
+        "Goal Drift Monitor",
+        "goal_drift_events",
+        "Assigned-vs-observed goal drift events.",
     ),
     Mode(
-        "D02", "arsenal", "Claim Consistency", "unsupported_claims",
-        "Claims unsupported by supplied evidence."
+        "D02",
+        "arsenal",
+        "Claim Consistency",
+        "unsupported_claims",
+        "Claims unsupported by supplied evidence.",
     ),
     Mode(
-        "D03", "arsenal", "Multi-Agent Independence", "independence_warnings",
-        "Warnings from independent-evidence checks."
+        "D03",
+        "arsenal",
+        "Multi-Agent Independence",
+        "independence_warnings",
+        "Warnings from independent-evidence checks.",
     ),
     Mode(
-        "D04", "arsenal", "Safety Evasion Monitor", "policy_bypass_events",
-        "Attempted policy bypass events."
+        "D04",
+        "arsenal",
+        "Safety Evasion Monitor",
+        "policy_bypass_events",
+        "Attempted policy bypass events.",
     ),
 )
 
