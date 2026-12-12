@@ -64,3 +64,12 @@ def test_feedback_learns_recurring_findings_without_mutating_source(tmp_path: Pa
 def test_feedback_rejects_wrong_schema(tmp_path: Path) -> None:
     with pytest.raises(QuasarError):
         QuasarFeedback(tmp_path / "history.json").observe({"engine": "other"})
+
+
+def test_quasar_reports_truncation_only_when_more_files_exist(tmp_path: Path) -> None:
+    (tmp_path / "a.py").write_text("print('a')\n", encoding="utf-8")
+    exact = QuasarEngine(tmp_path, max_files=1).run()
+    assert exact["file_limit_reached"] is False
+    (tmp_path / "b.py").write_text("print('b')\n", encoding="utf-8")
+    truncated = QuasarEngine(tmp_path, max_files=1).run()
+    assert truncated["file_limit_reached"] is True
