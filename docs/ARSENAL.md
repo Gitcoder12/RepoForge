@@ -10,7 +10,7 @@ defensive divisions:
 
 ## Current implementation
 
-`repoforge.security.arsenal` defines 16 registered modes and deterministic
+`repoforge.security.arsenal` defines 17 registered modes and deterministic
 evaluators over caller-supplied synthetic evidence. It does not run target code,
 perform network scans, modify files, invoke models, or launch agents.
 
