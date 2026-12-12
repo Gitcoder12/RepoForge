@@ -1,6 +1,8 @@
 """Tests for ForgeNet's free-first access boundary."""
 import pytest
 
+from repoforge import forgenet
+
 from repoforge.forgenet import (
     AccessTier,
     ModelAccessError,
@@ -90,3 +92,40 @@ def test_duplicate_route_is_rejected():
 def test_offer_requires_explicit_tier():
     with pytest.raises(ValueError, match="AccessTier"):
         ModelOffer("x", "y", "free")
+
+
+
+def test_openrouter_discovery_keeps_only_zero_priced_models(monkeypatch):
+    monkeypatch.setattr(forgenet, "_fetch_json", lambda *a, **k: {
+        "data": [
+            {"id": "vendor/free:free", "pricing": {"prompt": "0", "completion": "0"}},
+            {"id": "vendor/paid", "pricing": {"prompt": "0.0001", "completion": "0.0002"}},
+            {"id": "vendor/unknown", "pricing": {}},
+        ]
+    })
+    offers = forgenet.discover_openrouter_free(api_key="test")
+    assert [offer.model_id for offer in offers] == ["vendor/free:free"]
+    assert all(offer.tier is AccessTier.FREE for offer in offers)
+
+
+def test_ollama_discovery_is_restricted_to_localhost(monkeypatch):
+    monkeypatch.setattr(forgenet, "_fetch_json", lambda *a, **k: {
+        "models": [{"name": "qwen2.5:7b"}, {"name": "llama3.2"}]
+    })
+    offers = forgenet.discover_ollama_local()
+    assert {offer.model_id for offer in offers} == {"qwen2.5:7b", "llama3.2"}
+    with pytest.raises(ModelAccessError, match="localhost"):
+        forgenet.discover_ollama_local(base_url="http://192.168.1.5:11434")
+
+
+def test_discovery_continues_when_one_source_is_unavailable(monkeypatch):
+    def fake_openrouter(**kwargs):
+        raise ModelAccessError("offline")
+    monkeypatch.setattr(forgenet, "discover_openrouter_free", fake_openrouter)
+    monkeypatch.setattr(
+        forgenet, "discover_ollama_local",
+        lambda **kwargs: [ModelOffer("ollama", "test", AccessTier.FREE)],
+    )
+    offers, errors = forgenet.discover_free_models()
+    assert [offer.reference for offer in offers] == ["ollama:test"]
+    assert "openrouter" in errors
