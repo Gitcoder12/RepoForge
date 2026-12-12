@@ -142,6 +142,4 @@ def test_batch_delete_nonexistent_rejected(tmp_path: Path) -> None:
     runner = ActionRunner(tmp_path)
 
     with pytest.raises(BatchConflictError, match="delete target does not exist"):
-        runner._preflight_batch(
-            [{"type": "delete", "file": "missing.txt"}]
-        )
+        runner._preflight_batch([{"type": "delete", "file": "missing.txt"}])
