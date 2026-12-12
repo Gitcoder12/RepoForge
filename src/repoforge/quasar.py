@@ -169,12 +169,14 @@ class QuasarEngine:
         missing("security_policy", "No security reporting policy detected", "low",
                 "Add a SECURITY.md explaining responsible vulnerability reporting.")
         if signals["dependency_manifest"] and not signals["lockfile"]:
-            findings.append({
-                "id": "missing_lockfile",
-                "severity": "low",
-                "title": "No recognized dependency lockfile detected",
-                "evidence": "A dependency manifest exists but no common lockfile was found.",
-            })
+            findings.append(
+                {
+                    "id": "missing_lockfile",
+                    "severity": "low",
+                    "title": "No recognized dependency lockfile detected",
+                    "evidence": "A dependency manifest exists but no common lockfile was found.",
+                }
+            )
             recommendations.append(
                 "Consider a lockfile where the ecosystem supports reproducible installs."
             )
@@ -245,12 +247,13 @@ class QuasarFeedback:
             "fingerprint": report["fingerprint"],
             "quality_score": int(report.get("quality_score", 0)),
             "finding_ids": sorted(
-                str(item.get("id")) for item in report.get("findings", [])
+                str(item.get("id"))
+                for item in report.get("findings", [])
                 if isinstance(item, dict) and item.get("id")
             ),
         }
         history.append(record)
-        history = history[-self.max_records:]
+        history = history[-self.max_records :]
         payload = json.dumps(history, indent=2, sort_keys=True) + "\n"
         self.path.parent.mkdir(parents=True, exist_ok=True)
         fd, temporary = tempfile.mkstemp(prefix=".quasar-", suffix=".tmp", dir=self.path.parent)
