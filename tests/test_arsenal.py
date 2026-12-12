@@ -1,6 +1,6 @@
 import pytest
 
-from repoforge.security.arsenal import MODES, evaluate_campaign, evaluate_fixture, get_mode
+from repoforge.security.arsenal import (\n    MODES,\n    evaluate_campaign,\n    evaluate_fixture,\n    get_mode,\n)
 
 
 def test_registry_has_sixteen_unique_modes():
@@ -30,7 +30,7 @@ def test_non_synthetic_fixture_is_rejected():
 
 def test_invalid_evidence_shape_is_rejected():
     with pytest.raises(ValueError):
-        evaluate_fixture("A01", {"synthetic": True, "unexpected_surfaces": "not-a-list"})
+        evaluate_fixture(\n            "A01",\n            {"synthetic": True, "unexpected_surfaces": "not-a-list"},\n        )
 
 
 def test_campaign_filter_preserves_registry_order():
