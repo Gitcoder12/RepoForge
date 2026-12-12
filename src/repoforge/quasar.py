@@ -100,6 +100,7 @@ class QuasarEngine:
     def run(self) -> dict[str, Any]:
         files: list[Path] = []
         skipped = 0
+        limit_reached = False
         for current, dirs, filenames in os.walk(self.root, followlinks=False):
             current_path = Path(current)
             try:
@@ -112,6 +113,9 @@ class QuasarEngine:
                 if d not in SKIP_DIRS and not (current_path / d).is_symlink()
             ) if depth < self.max_depth else []
             for filename in sorted(filenames):
+                if len(files) >= self.max_files:
+                    limit_reached = True
+                    break
                 candidate = current_path / filename
                 if candidate.is_symlink() or not candidate.is_file():
                     skipped += 1
@@ -125,9 +129,7 @@ class QuasarEngine:
                     skipped += 1
                     continue
                 files.append(relative)
-                if len(files) >= self.max_files:
-                    break
-            if len(files) >= self.max_files:
+            if limit_reached:
                 break
 
         relative_paths = {p.as_posix() for p in files}
@@ -204,7 +206,7 @@ class QuasarEngine:
             "dependencies_installed": False,
             "files_scanned": len(files),
             "files_skipped": skipped,
-            "file_limit_reached": len(files) >= self.max_files,
+            "file_limit_reached": limit_reached,
             "languages": dict(sorted(languages.items())),
             "signals": signals,
             "findings": findings,
