@@ -1,0 +1,87 @@
+name: ARK + RepoForge Cross-Platform
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "test/ark-repoforge-cross-platform-*"
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - name: Check out RepoForge
+        uses: actions/checkout@v4
+
+      - name: Check out ARK integration branch beside RepoForge
+        uses: actions/checkout@v4
+        with:
+          repository: Gitcoder12/ARK
+          ref: feat/arsenal-armada-armageddon-archer
+          path: ark
+
+      - name: Check out RepoForge contract adapter branch
+        uses: actions/checkout@v4
+        with:
+          repository: Gitcoder12/RepoForge
+          ref: feat/arsenal-armada-armageddon-archer
+          path: repoforge-arsenal
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            ark/pyproject.toml
+            repoforge-arsenal/pyproject.toml
+
+      - name: Install RepoForge
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Install ARK
+        run: python -m pip install -e "./ark[dev]"
+
+      - name: Run RepoForge test suite
+        run: python -m pytest -q
+
+      - name: Run ARK test suite
+        working-directory: ark
+        run: python -m pytest -q
+
+      - name: Run read-only joint integration smoke test
+        env:
+          ARK_REPO_PATH: ${{ github.workspace }}/ark
+        run: python scripts/cross_platform_ark_repoforge_smoke.py
+
+      - name: Switch to the versioned RepoForge contract adapter
+        run: |
+          python -m pip uninstall -y repoforge
+          python -m pip install -e "./repoforge-arsenal[dev]"
+
+      - name: Run RepoForge contract and Arsenal tests
+        run: |
+          python -c "from pathlib import Path; import shutil, subprocess, sys, tempfile; source = Path('repoforge-arsenal/tests'); target = Path(tempfile.mkdtemp(prefix='repoforge-contract-tests-')); [shutil.copy2(source / name, target / name) for name in ('test_ark_integration.py', 'test_arsenal.py')]; result = subprocess.run([sys.executable, '-m', 'pytest', str(target), '-q'], check=False); raise SystemExit(result.returncode)"
+
+      - name: Run ARK contract tests
+        working-directory: ark
+        run: python -m pytest tests/test_repoforge_integration.py -q
+
+      - name: Run simultaneous ARK + RepoForge worker processes
+        working-directory: ark
+        run: python scripts/joint_runtime_smoke.py
