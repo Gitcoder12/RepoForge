@@ -54,6 +54,7 @@ def test_feedback_learns_recurring_findings_without_mutating_source(tmp_path: Pa
     first = feedback.observe(report)
     second = feedback.observe(report)
     assert first["source_mutation"] is False
+    assert second["feedback_engine"] == "NEUTRON"
     assert second["self_modification"] is False
     assert second["records"] == 2
     assert second["recurring_findings"][0]["occurrences"] == 2
