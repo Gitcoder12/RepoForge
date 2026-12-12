@@ -2,42 +2,13 @@
 
 from __future__ import annotations
 
-import io
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
 import repoforge.testing as testing_module
-from repoforge.testing import MAX_OUTPUT_BYTES, TestForge
-
-
-class FakeProcess:
-    def __init__(
-        self,
-        command: list[str],
-        *,
-        return_code: int = 0,
-        output: bytes = b"",
-        timeout: bool = False,
-    ) -> None:
-        self.command = command
-        self.return_code = return_code
-        self.stdout = io.BytesIO(output)
-        self.pid = 2_000_000_000
-        self.timeout = timeout
-        self.killed = False
-        self.wait_calls: list[int | None] = []
-
-    def wait(self, timeout: int | None = None) -> int:
-        self.wait_calls.append(timeout)
-        if self.timeout and timeout is not None:
-            raise subprocess.TimeoutExpired(self.command, timeout)
-        return self.return_code
-
-    def kill(self) -> None:
-        self.killed = True
+from repoforge.testing import TestForge
 
 
 def test_testforge_plans_python_tests_without_executing(tmp_path: Path, monkeypatch):
