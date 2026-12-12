@@ -1,6 +1,13 @@
 name: QUASAR Fleet Clone and Audit
 
 on:
+  push:
+    branches:
+      - quasar/audit-2026-12-12
+    paths:
+      - ".github/workflows/quasar-fleet-audit.yml"
+      - "scripts/quasar_fleet_audit.py"
+      - "config/fleet-repositories.json"
   workflow_dispatch:
     inputs:
       confirm:
