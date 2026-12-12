@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 from typing import Iterable
+import time
 
 
 class AccessTier(str, Enum):
@@ -94,7 +95,7 @@ class ModelAccessPolicy:
         *,
         requested_tier: AccessTier = AccessTier.FREE,
         paid_grant: PaidAccessGrant | None = None,
-        now_epoch: int = 0,
+        now_epoch: int | None = None,
     ) -> ModelOffer:
         """Resolve exactly the requested route; never fall back to another tier."""
         offer = self._offers.get(reference)
@@ -112,7 +113,8 @@ class ModelAccessPolicy:
             raise ModelAccessError("requested_tier must be 'free' or 'paid'")
         if offer.tier is AccessTier.FREE:
             return offer
-        if paid_grant is None or not paid_grant.is_active(now_epoch):
+        current_epoch = int(time.time()) if now_epoch is None else now_epoch
+        if paid_grant is None or not paid_grant.is_active(current_epoch):
             raise ModelAccessError("paid model is locked: an active verified entitlement is required")
         return offer
 
