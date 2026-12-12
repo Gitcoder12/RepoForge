@@ -145,7 +145,6 @@ def test_batch_delete_nonexistent_rejected(tmp_path: Path) -> None:
         runner._preflight_batch([{"type": "delete", "file": "missing.txt"}])
 
 
-
 def test_service_account_key_path_is_blocked(tmp_path: Path) -> None:
     _git_repo(tmp_path)
     (tmp_path / "service-account.json").write_text("private-key", encoding="utf-8")
