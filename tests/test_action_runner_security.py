@@ -3,7 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from repoforge.action_runner import ActionRunner
+from repoforge.action_runner import (
+    ActionRunner,
+    BatchConflictError,
+    SecurityError,
+)
 
 
 def _git_repo(path: Path) -> None:
@@ -99,3 +103,46 @@ def test_modify_requires_existing_file(tmp_path: Path) -> None:
     assert result["completed"] == 0
     assert result["status"] == "blocked"
     assert result["errors"]
+
+
+
+def test_internal_symlink_to_git_blocked(tmp_path: Path) -> None:
+    _git_repo(tmp_path)
+    (tmp_path / "safe-link").symlink_to(tmp_path / ".git", target_is_directory=True)
+
+    runner = ActionRunner(tmp_path)
+    with pytest.raises(SecurityError, match="sensitive location"):
+        runner._resolve_target("safe-link/config")
+
+
+def test_internal_symlink_to_env_blocked(tmp_path: Path) -> None:
+    _git_repo(tmp_path)
+    env_file = tmp_path / ".env"
+    env_file.write_text("TOKEN=not-real", encoding="utf-8")
+    (tmp_path / "innocent").symlink_to(env_file)
+
+    runner = ActionRunner(tmp_path)
+    with pytest.raises(SecurityError, match="sensitive location"):
+        runner._resolve_target("innocent")
+
+
+def test_batch_duplicate_target_rejected(tmp_path: Path) -> None:
+    _git_repo(tmp_path)
+    runner = ActionRunner(tmp_path)
+
+    actions = [
+        {"type": "create", "file": "new.txt", "content": "first"},
+        {"type": "create", "file": "new.txt", "content": "second"},
+    ]
+    with pytest.raises(BatchConflictError, match="duplicate target"):
+        runner._preflight_batch(actions)
+
+
+def test_batch_delete_nonexistent_rejected(tmp_path: Path) -> None:
+    _git_repo(tmp_path)
+    runner = ActionRunner(tmp_path)
+
+    with pytest.raises(BatchConflictError, match="delete target does not exist"):
+        runner._preflight_batch(
+            [{"type": "delete", "file": "missing.txt"}]
+        )
