@@ -27,6 +27,10 @@ A provider-specific route is identified by \`provider:model_id\`. The same under
 - Paid access is represented by \`PaidAccessGrant\`, which must be created only by a trusted entitlement verifier. This repository does not yet implement checkout, payment processing, subscription verification, or account identity.
 - The starter catalogue contains only the local Ollama \`llama3.2\` route. Additional free offers must be explicitly registered after provider terms, model ID, credential state, and quota behaviour are verified.
 
+## Integration boundary
+
+The policy module is not yet wired into every runtime invocation path. Existing provider commands and workflows may still invoke explicitly configured providers until the gate is integrated into the provider factory, `generate`, `forge`, failover routing, and Model Lab. Treat this commit as a tested-by-design policy foundation, not as a production-enforced subscription wall. The next implementation step is to enforce the same policy at the lowest shared provider invocation boundary and add integration tests proving paid routes cannot be reached through any CLI or workflow path.
+
 ## Non-goals of this milestone
 
 This is not yet universal model discovery, a provider marketplace, a billing system, a multi-agent scheduler, or a guarantee that every discovered model is callable. Do not market it as such.
