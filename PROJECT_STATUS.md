@@ -43,7 +43,7 @@ The four matrix jobs completed:
 | Validation | Validator performs Python AST/syntax checks and flags selected operation patterns; those heuristics are not a security boundary |
 | Git baseline | GitManager verifies a clean worktree and records the existing `HEAD` SHA; it does not create a commit or stage files |
 | Recovery | GitManager's automatic rollback method is disabled; Forge reports validation failure without automatic restoration |
-| Target tests | TestForge can discover commands and can execute them only after explicit opt-in; that execution is not OS-sandboxed |
+| Target tests | TestForge discovers commands; execution is fail-closed and blocked until a verified OS-isolation backend is implemented |
 
 ## Filesystem and Git mutation inventory
 

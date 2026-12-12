@@ -24,7 +24,7 @@
 **Filesystem and execution boundaries that users must understand:**
 - `repoforge index` writes `repo_dictionary.json` into the target repository by default. Use `--output` to choose another path. It is not a read-only command when writing its default output.
 - `blacksmith --apply` creates a missing `.gitignore`; `forge --apply` writes approved proposal files.
-- `repoforge test --execute` and Forge's `--run-tests` execute repository-controlled test commands. TestForge uses argument arrays, a filtered environment and timeouts, but it is **not an OS sandbox** and does not guarantee filesystem or network confinement. Do not run these commands on untrusted repositories.
+- `repoforge test --execute` is currently blocked with `blocked_unisolated`; Forge's `--run-tests` is rejected before model execution or file mutation. TestForge has no verified OS-isolation backend, so it fails closed rather than launching repository-controlled code.
 - Memory commands write user-controlled state outside the target repository. Report-output options write to the path supplied by the caller.
 - The public Python API `ActionRunner.run()` defaults to `dry_run=True`. A caller must explicitly pass `dry_run=False`, exact `approved_paths`, and pass the clean-worktree/non-protected-branch preflight before writes. PR #110 adds policy-boundary denial for known credential, secret, Git-metadata and GitHub Actions workflow paths; it is not yet merged.
 - Separate legacy helpers remain in the checkout. In particular, root backup/rollback helpers and `src/fix/patch_engine.py` perform direct file copies/writes outside the canonical approval path. They must not be treated as safe supported APIs until migrated, tested and gated or removed.
@@ -202,7 +202,7 @@ Favourites persist outside project folders. They store identifiers, labels, note
 pytest -q
 ```
 
-**Important safety boundary:** TestForge's `--execute` and Forge's `--run-tests` execute target-repository test code. Execution is not OS-sandboxed. Do not run tests from untrusted repositories. Start with the read-only commands above; do not use `--apply` on ARK or another important working tree during your first test.
+**Important safety boundary:** Target-repository test execution is currently disabled. `repoforge test --execute` returns `blocked_unisolated`; Forge's `--run-tests` is rejected before any model call or file mutation. Test discovery remains available. Execution will stay disabled until a verified OS-isolation backend is implemented and tested.
 
 ---
 
@@ -366,13 +366,7 @@ Preview the detected commands:
 repoforge test .
 ```
 
-Explicitly execute the detected commands for a repository you trust:
-
-```bash
-repoforge test . --execute --timeout 120
-```
-
-Execution is **not sandboxed**. Tests can run arbitrary repository-controlled code; TestForge removes common credential environment variables, uses argument arrays instead of a shell, captures bounded output, and enforces a timeout, but it does not provide OS-level isolation or network denial. Do not run untrusted repositories with `--execute`. A container-backed isolated runner is a separate future milestone.
+Execution is currently **blocked** because TestForge has no verified OS-isolation backend. The `--execute` option fails closed and does not start target code. Test discovery and planning remain available.
 
 ## RepoRank & UpgradeForge — development branch
 
