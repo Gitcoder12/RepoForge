@@ -11,6 +11,35 @@ from repoforge.policy import PolicyEngine
 logger = logging.getLogger("RepoForge.ActionRunner")
 
 
+class SecurityError(PermissionError):
+    """Raised when a resolved mutation target is sensitive or traverses a symlink."""
+
+
+class BatchConflictError(ValueError):
+    """Raised when a mutation batch contains conflicting target operations."""
+
+
+_SENSITIVE_PATH_PARTS = frozenset(
+    {
+        ".git",
+        ".env",
+        ".ssh",
+        ".aws",
+        ".npmrc",
+        ".pypirc",
+        ".netrc",
+        "secrets",
+        "credentials",
+        "id_rsa",
+        "id_ed25519",
+        "credential.json",
+        "credentials.json",
+        "secret.json",
+        "secrets.json",
+    }
+)
+
+
 class ActionRunner:
     """Execute a preflighted batch of approved repository file actions."""
 
@@ -41,8 +70,8 @@ class ActionRunner:
                 )
                 return self._result("blocked")
 
-        # Validate every action before the first write. A single denial blocks
-        # the batch so a mixed approved/unapproved plan cannot partially apply.
+        # Validate policy for every action before filesystem preflight or writes.
+        # A single denial blocks the complete batch.
         for action in actions:
             policy_result = self.policy.evaluate_action(
                 action,
@@ -58,13 +87,14 @@ class ActionRunner:
                         "error": policy_result.reason,
                     }
                 )
-                continue
-            try:
-                self._preflight_file_action(action)
-            except (OSError, TypeError, ValueError) as exc:
-                self.errors.append({"path": policy_result.path, "error": str(exc)})
 
         if self.errors:
+            return self._result("blocked")
+
+        try:
+            self._preflight_batch(actions)
+        except (OSError, TypeError, ValueError) as exc:
+            self.errors.append({"error": str(exc)})
             return self._result("blocked")
 
         for action in actions:
@@ -89,36 +119,78 @@ class ActionRunner:
         }
 
     def _resolve_target(self, filepath: str) -> Path:
-        """Resolve a relative path and reject traversal or symlink escapes."""
+        """Resolve a relative path and reject sensitive targets and all symlink traversal."""
         if not isinstance(filepath, str) or not filepath.strip():
             raise ValueError("action file path must be a non-empty string")
         relative = Path(filepath)
         if relative.is_absolute():
             raise ValueError("absolute paths are not allowed")
-        target = (self.repo_path / relative).resolve()
+
+        lexical_target = self.repo_path / relative
         try:
-            target.relative_to(self.repo_path)
+            target = lexical_target.resolve(strict=False)
+        except (OSError, RuntimeError) as exc:
+            raise SecurityError("symlink resolution failed; refusing mutation") from exc
+
+        try:
+            resolved_relative = target.relative_to(self.repo_path)
         except ValueError as exc:
-            raise ValueError("action path escapes the repository root") from exc
+            raise SecurityError("action path escapes the repository root") from exc
+
+        folded_parts = tuple(part.casefold() for part in resolved_relative.parts)
+        sensitive_segment = any(
+            part in _SENSITIVE_PATH_PARTS or part.startswith(".env.")
+            for part in folded_parts
+        )
+        workflow_path = (
+            len(folded_parts) >= 2
+            and folded_parts[0] == ".github"
+            and folded_parts[1] == "workflows"
+        )
+        if sensitive_segment or workflow_path:
+            raise SecurityError("resolved action path targets a sensitive location")
+
+        if target != lexical_target:
+            raise SecurityError("symlink traversal detected")
+
         return target
 
-    def _preflight_file_action(self, action: dict[str, Any]) -> None:
+    def _preflight_batch(self, actions: list[dict[str, Any]]) -> None:
+        """Validate every resolved target and reject conflicting batch operations."""
+        seen_targets: set[Path] = set()
+        for action in actions:
+            self._preflight_file_action(action, seen_targets=seen_targets)
+
+    def _preflight_file_action(
+        self,
+        action: dict[str, Any],
+        *,
+        seen_targets: set[Path] | None = None,
+    ) -> None:
         if not isinstance(action, dict):
             raise ValueError("action must be an object")
         action_type = str(action.get("type", "")).lower()
         filepath = action.get("file", "")
         target = self._resolve_target(filepath)
+        if seen_targets is not None:
+            if target in seen_targets:
+                raise BatchConflictError(f"batch contains duplicate target: {filepath}")
+            seen_targets.add(target)
+
         if action_type in ("create", "modify"):
             if not isinstance(action.get("content", ""), str):
                 raise ValueError("action content must be a string")
             if target.exists() and target.is_dir():
                 raise ValueError("action target must be a file, not a directory")
             if action_type == "create" and target.exists():
-                raise FileExistsError(f"create action will not overwrite existing file: {filepath}")
+                raise BatchConflictError(f"create target already exists: {filepath}")
             if action_type == "modify" and not target.is_file():
                 raise FileNotFoundError(f"modify action target does not exist: {filepath}")
-        elif action_type == "delete" and target.exists() and not target.is_file():
-            raise ValueError("delete action may only remove regular files")
+        elif action_type == "delete":
+            if not target.exists():
+                raise BatchConflictError(f"delete target does not exist: {filepath}")
+            if not target.is_file():
+                raise ValueError("delete action may only remove regular files")
         elif action_type not in ("create", "modify", "delete"):
             raise ValueError(f"unsupported or incomplete action type: {action_type!r}")
 
