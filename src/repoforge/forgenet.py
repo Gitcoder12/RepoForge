@@ -9,7 +9,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 from typing import Iterable
+import json
+import os
 import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
 
 
 class AccessTier(str, Enum):
@@ -129,6 +133,86 @@ DEFAULT_OFFERS = (
 )
 
 
+def _fetch_json(url: str, *, headers: dict[str, str] | None = None, timeout: float = 8.0) -> object:
+    request = Request(url, headers=headers or {"Accept": "application/json"})
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            if response.status != 200:
+                raise ModelAccessError(f"endpoint returned HTTP {response.status}: {url}")
+            return json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ModelAccessError(f"model discovery failed for {url}: {type(exc).__name__}") from exc
+
+
+def discover_openrouter_free(*, api_key: str | None = None, timeout: float = 8.0) -> list[ModelOffer]:
+    """Discover only OpenRouter entries whose published input and output prices are zero."""
+    key = api_key if api_key is not None else os.getenv("OPENROUTER_API_KEY", "")
+    headers = {"Accept": "application/json"}
+    if key.strip():
+        headers["Authorization"] = f"Bearer {key.strip()}"
+    payload = _fetch_json("https://openrouter.ai/api/v1/models", headers=headers, timeout=timeout)
+    records = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(records, list):
+        raise ModelAccessError("OpenRouter returned an unexpected model catalogue")
+    offers: list[ModelOffer] = []
+    for item in records:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+            continue
+        pricing = item.get("pricing")
+        if not isinstance(pricing, dict):
+            continue
+        try:
+            input_price = float(pricing.get("prompt", "nan"))
+            output_price = float(pricing.get("completion", "nan"))
+        except (TypeError, ValueError):
+            continue
+        if input_price == 0.0 and output_price == 0.0:
+            offers.append(ModelOffer(
+                provider="openrouter", model_id=item["id"], tier=AccessTier.FREE,
+                note="OpenRouter currently publishes zero input/output pricing; recheck quotas and terms.",
+            ))
+    return offers
+
+
+def discover_ollama_local(*, base_url: str = "http://localhost:11434", timeout: float = 3.0) -> list[ModelOffer]:
+    """Discover models already installed in a local Ollama instance."""
+    from urllib.parse import urlsplit
+    parsed = urlsplit(base_url)
+    if parsed.scheme != "http" or parsed.hostname not in {"localhost", "127.0.0.1", "::1"} or parsed.port not in {None, 11434}:
+        raise ModelAccessError("Ollama discovery is restricted to localhost HTTP on port 11434")
+    payload = _fetch_json(base_url.rstrip("/") + "/api/tags", timeout=timeout)
+    records = payload.get("models") if isinstance(payload, dict) else None
+    if not isinstance(records, list):
+        raise ModelAccessError("Ollama returned an unexpected model catalogue")
+    offers = []
+    for item in records:
+        if isinstance(item, dict) and isinstance(item.get("name"), str) and item["name"].strip():
+            offers.append(ModelOffer(
+                provider="ollama", model_id=item["name"], tier=AccessTier.FREE,
+                note="Installed local Ollama model; uses local compute rather than a hosted API quota.",
+            ))
+    return offers
+
+
+def discover_free_models(*, include_openrouter: bool = True, include_ollama: bool = True,
+                         timeout: float = 8.0) -> tuple[list[ModelOffer], dict[str, str]]:
+    """Discover free routes independently; one unavailable source does not hide others."""
+    offers: list[ModelOffer] = []
+    errors: dict[str, str] = {}
+    sources = []
+    if include_openrouter:
+        sources.append(("openrouter", lambda: discover_openrouter_free(timeout=timeout)))
+    if include_ollama:
+        sources.append(("ollama", lambda: discover_ollama_local(timeout=min(timeout, 3.0))))
+    for name, discover in sources:
+        try:
+            offers.extend(discover())
+        except ModelAccessError as exc:
+            errors[name] = str(exc)
+    unique = {offer.reference: offer for offer in offers}
+    return sorted(unique.values(), key=lambda offer: offer.reference), errors
+
+
 def default_policy() -> ModelAccessPolicy:
     """Return the conservative starter catalogue; external offers are opt-in."""
     return ModelAccessPolicy(DEFAULT_OFFERS)
@@ -139,7 +223,16 @@ if __name__ == "__main__":
     import json
 
     parser = argparse.ArgumentParser(description="RepoForge ForgeNet free-first model policy")
-    parser.add_argument("command", choices=("catalog",))
+    parser.add_argument("command", choices=("catalog", "discover"))
+    parser.add_argument("--output")
     args = parser.parse_args()
     if args.command == "catalog":
-        print(json.dumps(default_policy().catalog(), indent=2))
+        result = default_policy().catalog()
+    else:
+        offers, errors = discover_free_models()
+        result = {"tier": "free", "models": [offer.__dict__ for offer in offers], "source_errors": errors}
+    rendered = json.dumps(result, indent=2)
+    if args.output:
+        from pathlib import Path
+        Path(args.output).write_text(rendered + "\\n", encoding="utf-8")
+    print(rendered)
