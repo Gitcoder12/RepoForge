@@ -4,6 +4,10 @@ QUASAR is a bounded, deterministic repository-quality subsystem. It provides
 read-only structural analysis, repeatable findings, resource limits, and a
 feedback history that learns which issues recur.
 
+Its self-improvement component is **NEUTRON** (the bounded feedback loop):
+NEUTRON learns which findings recur and adjusts review priorities. It does not
+rewrite source code, modify its own rules, or authorize repairs.
+
 ## Safety contract
 
 - Does not execute repository code or install dependencies.
