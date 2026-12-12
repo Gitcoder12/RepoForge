@@ -281,6 +281,69 @@ def generate(
     typer.echo(response)
 
 
+@app.command("scan")
+def scan_command(
+    repo_path: Path = typer.Argument(
+        Path("."),
+        exists=True,
+        file_okay=False,
+        readable=True,
+        help="Local repository to inspect.",
+    ),
+    max_files: int = typer.Option(
+        20_000,
+        "--max-files",
+        min=1,
+        max=100_000,
+        help="Maximum number of files to inspect.",
+    ),
+    output: Path | None = typer.Option(
+        None,
+        "--output",
+        "-o",
+        help="Optional JSON report destination. The default is stdout only.",
+    ),
+) -> None:
+    """Scan a repository and report structure, hygiene signals, and actionable findings."""
+    from repoforge.blacksmith import Blacksmith
+
+    try:
+        report = Blacksmith(repo_path, max_files=max_files).inspect()
+        if output is not None:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(
+                json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Scan failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    rank = report["rank"]
+    typer.echo(f"RepoForge scan: {report['name']}")
+    typer.echo(f"Files inspected: {report['files_scanned']}")
+    language_summary = (
+        ", ".join(f"{name} ({count})" for name, count in report["languages"].items())
+        or "None detected"
+    )
+    typer.echo(f"Languages: {language_summary}")
+    typer.echo(f"Repository hygiene: {rank['score']}/{rank['maximum']} ({rank['grade']})")
+    typer.echo(
+        "Note: this is a repository-hygiene heuristic, not a code-quality "
+        "or security certification."
+    )
+    if report["scan_incomplete"]:
+        typer.echo("WARNING: scan incomplete; findings may be missing.", err=True)
+    if report["findings"]:
+        typer.echo("Findings:")
+        for finding in report["findings"]:
+            typer.echo(f"  - {finding}")
+    else:
+        typer.echo("Findings: none from the configured hygiene checks.")
+    if output is not None:
+        typer.echo(f"JSON report: {output}")
+
+
 @app.command("blacksmith")
 def blacksmith_command(
     repo_path: Path = typer.Argument(
