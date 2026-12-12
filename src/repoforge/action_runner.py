@@ -139,8 +139,7 @@ class ActionRunner:
 
         folded_parts = tuple(part.casefold() for part in resolved_relative.parts)
         sensitive_segment = any(
-            part in _SENSITIVE_PATH_PARTS or part.startswith(".env.")
-            for part in folded_parts
+            part in _SENSITIVE_PATH_PARTS or part.startswith(".env.") for part in folded_parts
         )
         workflow_path = (
             len(folded_parts) >= 2
