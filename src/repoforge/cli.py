@@ -252,6 +252,7 @@ def generate(
         elif provider is not None:
             if standby:
                 from repoforge.providers.resilience import (
+                    PersistentCircuitStateStore,
                     ResilientStandbyProviderPool as StandbyProviderPool,
                 )
 
