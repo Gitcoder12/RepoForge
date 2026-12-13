@@ -169,8 +169,7 @@ class ResilientStandbyProviderPool:
         overrides = model_overrides or {}
         names = (primary_name,) + tuple(standby_names)
         providers = {
-            name: factory.get(name, model=overrides.get(name), timeout=timeout)
-            for name in names
+            name: factory.get(name, model=overrides.get(name), timeout=timeout) for name in names
         }
         return cls(
             primary_name=primary_name,
