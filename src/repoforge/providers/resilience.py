@@ -43,6 +43,7 @@ class PersistentCircuitStateStore:
                     consecutive_failures INTEGER NOT NULL DEFAULT 0,
                     opened_at REAL,
                     probe_token TEXT,
+                    probe_started_at REAL,
                     updated_at REAL NOT NULL
                 )
                 """
@@ -92,25 +93,29 @@ class PersistentCircuitStateStore:
             )
             row = connection.execute(
                 """
-                SELECT opened_at, probe_token
+                SELECT opened_at, probe_token, probe_started_at
                 FROM provider_circuits
                 WHERE provider_name = ?
                 """,
                 (provider_name,),
             ).fetchone()
-            opened_at, probe_token = row
+            opened_at, probe_token, probe_started_at = row
             if opened_at is None:
                 return True, None
-            if now - float(opened_at) < recovery_timeout or probe_token is not None:
+            if now - float(opened_at) < recovery_timeout:
                 return False, None
+            if probe_token is not None and probe_started_at is not None:
+                probe_lease = max(300.0, recovery_timeout * 4)
+                if now - float(probe_started_at) < probe_lease:
+                    return False, None
             token = uuid.uuid4().hex
             connection.execute(
                 """
                 UPDATE provider_circuits
-                SET probe_token = ?, updated_at = ?
-                WHERE provider_name = ? AND probe_token IS NULL
+                SET probe_token = ?, probe_started_at = ?, updated_at = ?
+                WHERE provider_name = ?
                 """,
-                (token, now, provider_name),
+                (token, now, now, provider_name),
             )
             return True, token
 
@@ -121,7 +126,7 @@ class PersistentCircuitStateStore:
             connection.execute(
                 """
                 UPDATE provider_circuits
-                SET probe_token = NULL, updated_at = ?
+                SET probe_token = NULL, probe_started_at = NULL, updated_at = ?
                 WHERE provider_name = ? AND probe_token = ?
                 """,
                 (time.time(), provider_name, token),
@@ -134,7 +139,7 @@ class PersistentCircuitStateStore:
                     """
                     UPDATE provider_circuits
                     SET consecutive_failures = 0, opened_at = NULL,
-                        probe_token = NULL, updated_at = ?
+                        probe_token = NULL, probe_started_at = NULL, updated_at = ?
                     WHERE provider_name = ? AND probe_token = ?
                     """,
                     (time.time(), provider_name, token),
@@ -178,13 +183,20 @@ class PersistentCircuitStateStore:
             connection.execute(
                 """
                 UPDATE provider_circuits
-                SET consecutive_failures = ?, opened_at = ?, probe_token = ?, updated_at = ?
+                SET consecutive_failures = ?, opened_at = ?, probe_token = ?,
+                    probe_started_at = ?, updated_at = ?
                 WHERE provider_name = ?
                 """,
                 (
                     failures,
                     opened_at,
                     None if token is not None else active_token,
+                    None if token is not None else (
+                        connection.execute(
+                            "SELECT probe_started_at FROM provider_circuits WHERE provider_name = ?",
+                            (provider_name,),
+                        ).fetchone()[0]
+                    ),
                     now,
                     provider_name,
                 ),
