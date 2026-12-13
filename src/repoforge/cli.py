@@ -1,6 +1,7 @@
 """Stable, credential-free command-line entry point."""
 
 import json
+import time
 from pathlib import Path
 
 import typer
@@ -195,6 +196,7 @@ def generate(
                     "Use either --route-config or explicit --provider/--standby options, not both"
                 )
             from repoforge.providers.resilience import (
+                PersistentCircuitStateStore,
                 ResilientStandbyProviderPool as StandbyProviderPool,
             )
 
@@ -236,6 +238,8 @@ def generate(
                 model_overrides=model_overrides,
                 timeout=timeout,
                 allow_rate_limit_fallback=rate_limit_fallback,
+                state_store=PersistentCircuitStateStore.default(),
+                clock=time.time,
             )
             result = route.generate_with_report(prompt, max_tokens=max_tokens)
             response = result.text
@@ -257,6 +261,8 @@ def generate(
                     model_overrides={provider.strip().lower(): model} if model else {},
                     timeout=timeout,
                     allow_rate_limit_fallback=allow_rate_limit_fallback,
+                    state_store=PersistentCircuitStateStore.default(),
+                    clock=time.time,
                 )
                 result = route.generate_with_report(prompt, max_tokens=max_tokens)
                 response = result.text
