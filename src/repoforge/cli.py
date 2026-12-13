@@ -305,7 +305,7 @@ def generate(
             rate_limit_fallback = policy.get("fallback_on_rate_limit", False)
             if not isinstance(rate_limit_fallback, bool):
                 raise ValueError("fallback_on_rate_limit must be a boolean")
-            token_budget = output_budget((primary_name, *standby_names))
+            token_budget = output_budget((primary_name,))
             route = StandbyProviderPool.from_factory(
                 primary_name=primary_name,
                 standby_names=tuple(standby_names),
@@ -325,11 +325,7 @@ def generate(
             if standby:
                 from repoforge.providers.failover import StandbyProviderPool
 
-                route_names = (
-                    provider.strip().lower(),
-                    *(name.strip().lower() for name in standby),
-                )
-                token_budget = output_budget(route_names)
+                token_budget = output_budget((provider.strip().lower(),))
                 route = StandbyProviderPool.from_factory(
                     primary_name=provider.strip().lower(),
                     standby_names=tuple(name.strip().lower() for name in standby),
