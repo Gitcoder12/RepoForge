@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from repoforge.providers.errors import ProviderConnectionError
+from repoforge.providers.errors import ProviderAuthenticationError, ProviderConnectionError
 from repoforge.providers.mock import MockProvider
 from repoforge.providers.resilience import CircuitBreaker, ResilientStandbyProviderPool
 
@@ -100,3 +100,99 @@ def test_open_circuit_does_not_leak_failure_details():
         assert "CircuitOpen" in str(error)
     else:
         raise AssertionError("an open-only route must fail closed")
+
+def test_transient_failure_is_recorded_before_terminal_standby_error():
+    class AuthenticationProvider(MockProvider):
+        def generate(self, prompt: str, system_prompt: str = "", **kwargs) -> str:
+            raise ProviderAuthenticationError("invalid standby credential")
+
+    primary = FlakyProvider(failing=True)
+    standby = AuthenticationProvider(response="unused")
+    pool = ResilientStandbyProviderPool(
+        primary_name="primary",
+        providers={"primary": primary, "standby": standby},
+        standby_names=("standby",),
+        failure_threshold=1,
+        recovery_timeout=30,
+    )
+
+    import pytest
+
+    with pytest.raises(ProviderAuthenticationError):
+        pool.generate("task")
+
+    assert pool.health()[0].state == "open"
+
+
+def test_unexpected_half_open_exception_releases_probe_for_next_request():
+    import pytest
+
+    primary = FlakyProvider(failing=True, response="recovered")
+    standby = FlakyProvider(response="standby")
+    now = [0.0]
+    pool = ResilientStandbyProviderPool(
+        primary_name="primary",
+        providers={"primary": primary, "standby": standby},
+        standby_names=("standby",),
+        failure_threshold=1,
+        recovery_timeout=10,
+        clock=lambda: now[0],
+    )
+    assert pool.generate("task") == "standby"
+    now[0] = 11.0
+
+    original_generate = primary.generate
+
+    def unexpected_error(prompt: str, system_prompt: str = "", **kwargs) -> str:
+        raise ValueError("adapter input validation")
+
+    primary.generate = unexpected_error
+    with pytest.raises(ValueError, match="adapter input validation"):
+        pool.generate("task")
+
+    primary.generate = original_generate
+    primary.failing = False
+    assert pool.generate("task") == "recovered"
+
+
+def test_open_primary_is_recorded_when_standby_handles_request():
+    primary = FlakyProvider(failing=True)
+    standby = FlakyProvider(response="standby")
+    pool = ResilientStandbyProviderPool(
+        primary_name="primary",
+        providers={"primary": primary, "standby": standby},
+        standby_names=("standby",),
+        failure_threshold=1,
+        recovery_timeout=60,
+    )
+
+    first = pool.generate_with_report("task")
+    second = pool.generate_with_report("task")
+
+    assert first.used_standby is True
+    assert second.provider_name == "standby"
+    assert second.used_standby is True
+    assert second.attempts[0].provider_name == "primary"
+    assert second.attempts[0].status == "skipped"
+    assert second.attempts[0].error_type == "CircuitOpen"
+
+
+def test_factory_rejects_provider_aliases_that_normalize_to_duplicates():
+    import pytest
+
+    class Factory:
+        calls = 0
+
+        def get(self, name: str, **kwargs):
+            self.calls += 1
+            return FlakyProvider()
+
+    factory = Factory()
+    with pytest.raises(ValueError, match="duplicates after normalization"):
+        ResilientStandbyProviderPool.from_factory(
+            primary_name="DeepSeek",
+            standby_names=(" deepseek ",),
+            factory=factory,
+        )
+    assert factory.calls == 0
+
