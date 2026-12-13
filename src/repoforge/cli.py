@@ -24,7 +24,9 @@ app.add_typer(credential_app, name="credentials")
 
 
 @credential_app.command("set")
-def credentials_set(provider: str = typer.Argument(..., help="Provider name, e.g. sarvam.")) -> None:
+def credentials_set(
+    provider: str = typer.Argument(..., help="Provider name, e.g. sarvam.")
+) -> None:
     """Save a provider token to the secure OS keyring without exposing it in shell history."""
     from repoforge.credentials import CredentialStore
     from repoforge.providers.factory import ProviderFactory
@@ -58,9 +60,12 @@ def credentials_remove(
     except (ValueError, RuntimeError) as exc:
         typer.echo(f"Credential error: {exc}", err=True)
         raise typer.Exit(code=2) from exc
-    typer.echo(
-        f"Credential removed for '{name}'." if removed else f"No saved credential found for '{name}'."
+    message = (
+        f"Credential removed for '{name}'."
+        if removed
+        else f"No saved credential found for '{name}'."
     )
+    typer.echo(message)
 
 
 @credential_app.command("list")
