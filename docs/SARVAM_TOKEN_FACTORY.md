@@ -25,7 +25,7 @@ OpenAI-compatible bearer-auth path; Sarvam also documents its
 Install the optional OS keyring integration:
 
 ```powershell
-pip install -e ".[vault]"
+pip install -e ".[vault,providers]"
 repoforge credentials set sarvam
 repoforge credentials list
 ```
