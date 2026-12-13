@@ -25,7 +25,7 @@ app.add_typer(credential_app, name="credentials")
 
 @credential_app.command("set")
 def credentials_set(
-    provider: str = typer.Argument(..., help="Provider name, e.g. sarvam.")
+    provider: str = typer.Argument(..., help="Provider name, e.g. sarvam."),
 ) -> None:
     """Save a provider token to the secure OS keyring without exposing it in shell history."""
     from repoforge.credentials import CredentialStore
