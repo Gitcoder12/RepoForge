@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 
@@ -170,7 +171,8 @@ def test_testforge_detects_maven_tests_in_nested_module(tmp_path: Path) -> None:
 
 
 def test_testforge_detects_gradle_tests_in_nested_module(tmp_path: Path) -> None:
-    (tmp_path / "gradlew").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    wrapper = "gradlew.bat" if os.name == "nt" else "gradlew"
+    (tmp_path / wrapper).write_text("@echo off\r\nexit /b 0\r\n", encoding="utf-8")
     test_dir = tmp_path / "service" / "src" / "test" / "java"
     test_dir.mkdir(parents=True)
     (test_dir / "ServiceTest.java").write_text("class ServiceTest {}\n", encoding="utf-8")
