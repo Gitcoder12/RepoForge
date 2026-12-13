@@ -206,6 +206,7 @@ def test_factory_rejects_provider_aliases_that_normalize_to_duplicates():
         )
     assert factory.calls == 0
 
+
 def test_closed_request_cannot_release_another_requests_half_open_probe():
     now = [0.0]
     breaker = CircuitBreaker(
@@ -257,6 +258,7 @@ def test_retryable_provider_error_subclass_opens_the_circuit():
     assert result.provider_name == "standby"
     assert pool.health()[0].state == "open"
     assert result.attempts[0].retryable is True
+
 
 def test_persistent_circuit_state_survives_pool_recreation(tmp_path):
     now = [100.0]
@@ -335,6 +337,7 @@ def test_persistent_circuit_state_reclaims_abandoned_probe_lease(tmp_path):
     breaker.record_success(abandoned_token)
     assert recovered.try_acquire_with_probe() == (False, None)
 
+
 def test_resilient_pool_reuses_persistent_state_across_instances(tmp_path):
     now = [100.0]
     state_path = tmp_path / "cli-circuit-state.sqlite3"
@@ -379,4 +382,3 @@ def test_resilient_pool_reuses_persistent_state_across_instances(tmp_path):
     assert recovered_pool.generate("recovery command") == "ok"
     assert len(primary.calls) == 2
     assert recovered_pool.health()[0].state == "closed"
-
