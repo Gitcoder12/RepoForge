@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import subprocess
 import sys
+from types import TracebackType
 from pathlib import Path
 
 import pytest
@@ -39,20 +40,32 @@ class FakeProcess:
     def kill(self) -> None:
         self.killed = True
 
-    def __enter__(self):
+    def __enter__(self) -> FakeProcess:
+        """Return this fake process as a context manager."""
         return self
 
-    def __exit__(self, *args):
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> bool:
+        """Leave exception handling to the caller."""
         return False
 
-    def communicate(self, input=None, timeout=None):
+    def communicate(
+        self, input: bytes | None = None, timeout: float | None = None
+    ) -> tuple[bytes, bytes]:
+        """Return empty stdout and stderr streams."""
         return (b"", b"")
 
-    def poll(self):
+    def poll(self) -> int | None:
+        """Return the fake process exit code when available."""
         return None
 
     @property
-    def args(self):
+    def args(self) -> list[str]:
+        """Return the command passed to the fake process."""
         return self.command
 
 
