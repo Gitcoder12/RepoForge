@@ -7,7 +7,11 @@ from repoforge.providers.errors import (
     ProviderConnectionError,
 )
 from repoforge.providers.mock import MockProvider
-from repoforge.providers.resilience import CircuitBreaker, ResilientStandbyProviderPool
+from repoforge.providers.resilience import (
+    CircuitBreaker,
+    PersistentCircuitStateStore,
+    ResilientStandbyProviderPool,
+)
 
 
 class FlakyProvider(MockProvider):
@@ -253,4 +257,81 @@ def test_retryable_provider_error_subclass_opens_the_circuit():
     assert result.provider_name == "standby"
     assert pool.health()[0].state == "open"
     assert result.attempts[0].retryable is True
+
+def test_persistent_circuit_state_survives_pool_recreation(tmp_path):
+    now = [100.0]
+    state_path = tmp_path / "provider-circuits.sqlite3"
+    first_store = PersistentCircuitStateStore(state_path)
+    first = CircuitBreaker(
+        "primary",
+        failure_threshold=1,
+        recovery_timeout=30,
+        clock=lambda: now[0],
+        state_store=first_store,
+    )
+
+    first.record_failure()
+    assert first.snapshot().state == "open"
+
+    second_store = PersistentCircuitStateStore(state_path)
+    second = CircuitBreaker(
+        "primary",
+        failure_threshold=1,
+        recovery_timeout=30,
+        clock=lambda: now[0],
+        state_store=second_store,
+    )
+    assert second.try_acquire_with_probe() == (False, None)
+
+    now[0] = 131.0
+    admitted, token = second.try_acquire_with_probe()
+    assert admitted is True
+    assert isinstance(token, str)
+
+    third = CircuitBreaker(
+        "primary",
+        failure_threshold=1,
+        recovery_timeout=30,
+        clock=lambda: now[0],
+        state_store=PersistentCircuitStateStore(state_path),
+    )
+    assert third.try_acquire_with_probe() == (False, None)
+
+    second.record_success(token)
+    assert third.snapshot().state == "closed"
+
+
+def test_persistent_circuit_state_reclaims_abandoned_probe_lease(tmp_path):
+    now = [10.0]
+    state_path = tmp_path / "provider-circuits.sqlite3"
+    store = PersistentCircuitStateStore(state_path)
+    breaker = CircuitBreaker(
+        "primary",
+        failure_threshold=1,
+        recovery_timeout=5,
+        clock=lambda: now[0],
+        state_store=store,
+    )
+    breaker.record_failure()
+    now[0] = 16.0
+    admitted, abandoned_token = breaker.try_acquire_with_probe()
+    assert admitted is True
+    assert isinstance(abandoned_token, str)
+
+    now[0] = 317.0
+    recovered = CircuitBreaker(
+        "primary",
+        failure_threshold=1,
+        recovery_timeout=5,
+        clock=lambda: now[0],
+        state_store=PersistentCircuitStateStore(state_path),
+    )
+    admitted, new_token = recovered.try_acquire_with_probe()
+    assert admitted is True
+    assert isinstance(new_token, str)
+    assert new_token != abandoned_token
+
+    # A late result from the abandoned process cannot clear the new probe.
+    breaker.record_success(abandoned_token)
+    assert recovered.try_acquire_with_probe() == (False, None)
 
