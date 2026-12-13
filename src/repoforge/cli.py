@@ -47,7 +47,7 @@ def credentials_set(
 
 @credential_app.command("remove")
 def credentials_remove(
-    provider: str = typer.Argument(..., help="Provider name whose saved token should be removed.")
+    provider: str = typer.Argument(..., help="Provider name whose saved token should be removed."),
 ) -> None:
     """Remove a provider token from the secure OS keyring."""
     from repoforge.credentials import CredentialStore
