@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable
 
 from repoforge.providers.errors import ProviderError
@@ -125,10 +125,16 @@ class ResilientStandbyProviderPool:
         recovery_timeout: float = 30.0,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        route = (primary_name,) + tuple(standby_names)
+        raw_route = (primary_name,) + tuple(standby_names)
+        if any(not isinstance(name, str) or not name.strip() for name in raw_route):
+            raise ValueError("provider route names must be non-empty strings")
+        route = tuple(name.strip().casefold() for name in raw_route)
         if len(route) != len(set(route)):
-            raise ValueError("provider route cannot contain duplicates")
-        missing = [name for name in route if name not in providers]
+            raise ValueError("provider route cannot contain duplicates after normalization")
+        normalized_providers = {
+            name.strip().casefold(): provider for name, provider in providers.items()
+        }
+        missing = [name for name in route if name not in normalized_providers]
         if missing:
             raise ValueError(
                 "provider route references unregistered providers: " + ", ".join(missing)
@@ -136,7 +142,7 @@ class ResilientStandbyProviderPool:
         if not route:
             raise ValueError("at least one provider is required")
         self.route = route
-        self.providers = {name: providers[name] for name in route}
+        self.providers = {name: normalized_providers[name] for name in route}
         self.allow_rate_limit_fallback = allow_rate_limit_fallback
         self.breakers = {
             name: CircuitBreaker(
@@ -166,15 +172,24 @@ class ResilientStandbyProviderPool:
             from repoforge.providers.factory import ProviderFactory
 
             factory = ProviderFactory()
-        overrides = model_overrides or {}
-        names = (primary_name,) + tuple(standby_names)
+        raw_names = (primary_name,) + tuple(standby_names)
+        if any(not isinstance(name, str) or not name.strip() for name in raw_names):
+            raise ValueError("provider route names must be non-empty strings")
+        names = tuple(name.strip().casefold() for name in raw_names)
+        if len(names) != len(set(names)):
+            raise ValueError("provider route cannot contain duplicates after normalization")
+        overrides = {
+            key.strip().casefold(): value
+            for key, value in (model_overrides or {}).items()
+            if isinstance(key, str)
+        }
         providers = {
             name: factory.get(name, model=overrides.get(name), timeout=timeout) for name in names
         }
         return cls(
-            primary_name=primary_name,
+            primary_name=names[0],
             providers=providers,
-            standby_names=standby_names,
+            standby_names=names[1:],
             allow_rate_limit_fallback=allow_rate_limit_fallback,
             failure_threshold=failure_threshold,
             recovery_timeout=recovery_timeout,
@@ -199,6 +214,9 @@ class ResilientStandbyProviderPool:
                 breaker.record_success()
             elif attempt.error_type in retryable:
                 breaker.record_failure()
+            else:
+                # A terminal provider error must not strand a half-open probe.
+                breaker.release_probe()
 
     def generate_with_report(
         self,
@@ -232,12 +250,38 @@ class ResilientStandbyProviderPool:
         except ProviderFailoverExhaustedError as exc:
             self._record_attempts(exc.attempts, eligible)
             raise
-        except ProviderError:
-            # Non-retryable errors intentionally do not open a circuit.
+        except ProviderError as exc:
+            # Record transient failures that preceded a terminal provider error.
+            attempts = getattr(exc, "attempts", ())
+            if attempts:
+                self._record_attempts(tuple(attempts), eligible)
+            else:
+                for name in eligible:
+                    self.breakers[name].release_probe()
+            raise
+        except Exception:
+            # Unexpected adapter/programming errors must release every reserved probe.
             for name in eligible:
                 self.breakers[name].release_probe()
             raise
         self._record_attempts(result.attempts, eligible)
+
+        if eligible[0] != self.route[0]:
+            skipped: list[ProviderAttempt] = []
+            for name in self.route:
+                if name == eligible[0]:
+                    break
+                if name not in eligible:
+                    skipped.append(
+                        ProviderAttempt(
+                            provider_name=name,
+                            model="unknown",
+                            status="skipped",
+                            error_type="CircuitOpen",
+                        )
+                    )
+            if skipped:
+                result = replace(result, attempts=tuple(skipped) + result.attempts)
         return result
 
     def generate(self, prompt: str, system_prompt: str = "", **kwargs: Any) -> str:
