@@ -189,3 +189,29 @@ def test_sarvam_model_can_be_overridden(monkeypatch):
     ProviderFactory().get("sarvam", model="sarvam-105b")
 
     assert captured["model"] == "sarvam-105b"
+
+
+def test_sarvam_provider_uses_keyring_when_environment_key_is_missing(monkeypatch):
+    monkeypatch.delenv("SARVAM_API_KEY", raising=False)
+    import repoforge.credentials as credentials_module
+
+    class FakeCredentialStore:
+        def get(self, provider):
+            assert provider == "sarvam"
+            return "keyring-sarvam-token"
+
+    captured = {}
+    monkeypatch.setattr(credentials_module, "CredentialStore", FakeCredentialStore)
+    monkeypatch.setattr(
+        factory_module,
+        "OpenAICompatibleProvider",
+        lambda **kwargs: captured.update(kwargs) or kwargs,
+    )
+
+    factory = ProviderFactory()
+    status = next(item for item in factory.list_status() if item["name"] == "sarvam")
+    factory.get("sarvam")
+
+    assert status["configured"] is True
+    assert status["keyring_configured"] is True
+    assert captured["api_key"] == "keyring-sarvam-token"
