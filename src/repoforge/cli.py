@@ -386,11 +386,11 @@ def test_command(
     execute: bool = typer.Option(
         False,
         "--execute",
-        help="Execute detected test commands. Only use this for repositories you trust.",
+        help="Execution is blocked until a verified OS-isolation backend is available.",
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
 ) -> None:
-    """Discover test commands; execution is opt-in and is not sandboxed."""
+    """Discover test commands; execution fails closed until OS isolation is verified."""
     from repoforge.testing import TestForge
 
     try:
