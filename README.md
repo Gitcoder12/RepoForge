@@ -661,6 +661,8 @@ repoforge generate "Review this patch" --route-config configs/model_failover.jso
 
 See `configs/model_failover.json` for the sample route policy. Standby routing is not a guarantee that different models are semantically equivalent; quality checks, cost budgets and data-residency rules remain operator responsibilities.
 
+The CLI persists circuit state between invocations in `~/.repoforge/circuit-state.sqlite3` (or the equivalent home directory on Windows). It stores provider names, failure counts, cooldown timestamps and short-lived probe leases only—never prompts, responses, API keys or credentials. Remove this file to reset local breaker history. Python API users can supply their own `PersistentCircuitStateStore` or omit it for in-memory state.
+
 ---
 
 ## Examples Used
