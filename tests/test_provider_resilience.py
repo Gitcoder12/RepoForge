@@ -335,3 +335,48 @@ def test_persistent_circuit_state_reclaims_abandoned_probe_lease(tmp_path):
     breaker.record_success(abandoned_token)
     assert recovered.try_acquire_with_probe() == (False, None)
 
+def test_resilient_pool_reuses_persistent_state_across_instances(tmp_path):
+    now = [100.0]
+    state_path = tmp_path / "cli-circuit-state.sqlite3"
+    primary = FlakyProvider(failing=True)
+    standby = FlakyProvider(response="standby")
+
+    first_pool = ResilientStandbyProviderPool(
+        primary_name="primary",
+        providers={"primary": primary, "standby": standby},
+        standby_names=("standby",),
+        failure_threshold=1,
+        recovery_timeout=30,
+        clock=lambda: now[0],
+        state_store=PersistentCircuitStateStore(state_path),
+    )
+    assert first_pool.generate("first command") == "standby"
+    assert len(primary.calls) == 1
+
+    second_pool = ResilientStandbyProviderPool(
+        primary_name="primary",
+        providers={"primary": primary, "standby": standby},
+        standby_names=("standby",),
+        failure_threshold=1,
+        recovery_timeout=30,
+        clock=lambda: now[0],
+        state_store=PersistentCircuitStateStore(state_path),
+    )
+    assert second_pool.generate("second command") == "standby"
+    assert len(primary.calls) == 1
+
+    now[0] = 131.0
+    primary.failing = False
+    recovered_pool = ResilientStandbyProviderPool(
+        primary_name="primary",
+        providers={"primary": primary, "standby": standby},
+        standby_names=("standby",),
+        failure_threshold=1,
+        recovery_timeout=30,
+        clock=lambda: now[0],
+        state_store=PersistentCircuitStateStore(state_path),
+    )
+    assert recovered_pool.generate("recovery command") == "ok"
+    assert len(primary.calls) == 2
+    assert recovered_pool.health()[0].state == "closed"
+
