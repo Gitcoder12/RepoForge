@@ -168,7 +168,9 @@ def test_testforge_reports_timeout_and_kills_process(tmp_path: Path, monkeypatch
     monkeypatch.setattr(subprocess, "Popen", lambda *args, **kwargs: fake_process)
     monkeypatch.setattr(
         subprocess, "run",
-        lambda *args, **kwargs: subprocess.CompletedProcess(args[0], 1, stdout=b"", stderr=b"denied"),
+        lambda *args, **kwargs: subprocess.CompletedProcess(
+            args[0], 1, stdout=b"", stderr=b"denied"
+        ),
     )
     report = TestForge(tmp_path).run(execute=True, timeout=2)
 
