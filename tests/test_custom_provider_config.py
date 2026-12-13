@@ -140,7 +140,7 @@ def test_custom_provider_cannot_override_a_builtin(tmp_path):
         [
             {
                 "name": "openai",
-                "env": "OTHER_OPENAI_KEY",
+                "env": "REPOFORGE_CUSTOM_OPENAI_API_KEY",
                 "base_url": "https://example.com/v1",
                 "model": "other-model",
                 "kind": "remote",
