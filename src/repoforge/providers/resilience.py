@@ -344,8 +344,9 @@ class CircuitBreaker:
                 self._legacy_probe_token = None
             return
         with self._lock:
-            if token is not None:
-                if token is not self._probe_token:
+            reservation = token if token is not None else self._legacy_probe_token
+            if reservation is not None:
+                if reservation is not self._probe_token:
                     return
                 self._probe_token = None
                 self._legacy_probe_token = None
@@ -371,12 +372,17 @@ class CircuitBreaker:
                 self._legacy_probe_token = None
             return
         with self._lock:
-            if token is not None and token is not self._probe_token:
+            reservation = token if token is not None else self._legacy_probe_token
+            if reservation is not None and reservation is not self._probe_token:
                 return
             self._failures += 1
-            if self._failures >= self.failure_threshold or self._opened_at is not None or token is not None:
+            if (
+                self._failures >= self.failure_threshold
+                or self._opened_at is not None
+                or reservation is not None
+            ):
                 self._opened_at = self._clock()
-            if token is not None:
+            if reservation is not None:
                 self._probe_token = None
                 self._legacy_probe_token = None
 
