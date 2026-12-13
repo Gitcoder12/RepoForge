@@ -120,6 +120,13 @@ class ProviderFactory:
             raise ProviderConfigurationError(
                 f"Remote custom provider {name!r} requires an environment-variable name."
             )
+        if kind == "remote":
+            expected_env = f"REPOFORGE_CUSTOM_{name.upper().replace('-', '_')}_API_KEY"
+            if env_name != expected_env:
+                raise ProviderConfigurationError(
+                    f"Custom provider {name!r} must use its dedicated credential variable "
+                    f"{expected_env!r}; shared process secrets are not permitted."
+                )
 
         base_url = record.get("base_url")
         if not isinstance(base_url, str) or not base_url.strip():
