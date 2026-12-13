@@ -288,3 +288,25 @@ def test_large_static_validation_runs_concurrently_and_keeps_all_results(tmp_pat
     assert {row["file"] for row in result["results"]} == {
         f"module_{index:02}.py" for index in range(12)
     }
+
+def test_testforge_cli_returns_nonzero_when_execution_is_blocked(tmp_path) -> None:
+    result = CliRunner().invoke(app, ["test", str(tmp_path), "--execute"])
+
+    assert result.exit_code == 1
+    assert "blocked_unisolated" in result.output
+
+
+def test_forge_rejects_target_test_execution_before_planning(tmp_path) -> None:
+    import pytest
+
+    from repoforge.forge import Forge
+
+    with pytest.raises(ValueError, match="verified OS isolation backend"):
+        Forge().run(
+            tmp_path,
+            "inspect this repository",
+            provider="mock",
+            apply=True,
+            run_tests=True,
+        )
+
