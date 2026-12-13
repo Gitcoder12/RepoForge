@@ -314,8 +314,14 @@ def test_forge_rejects_target_test_execution_before_planning(tmp_path) -> None:
 
 
 def test_legacy_utils_validator_fails_closed_without_subprocess(tmp_path, monkeypatch) -> None:
-    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "src"))
-    from utils.validator import Validator as LegacyValidator
+    from importlib.util import module_from_spec, spec_from_file_location
+
+    legacy_path = Path(__file__).resolve().parents[1] / "src" / "utils" / "validator.py"
+    spec = spec_from_file_location("repoforge_legacy_utils_validator", legacy_path)
+    assert spec is not None and spec.loader is not None
+    legacy_module = module_from_spec(spec)
+    spec.loader.exec_module(legacy_module)
+    LegacyValidator = legacy_module.Validator
 
     create_process = AsyncMock(side_effect=AssertionError("legacy pytest must not execute"))
     monkeypatch.setattr(asyncio, "create_subprocess_exec", create_process)
