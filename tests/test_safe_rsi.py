@@ -108,7 +108,6 @@ def test_safe_rsi_step_restores_only_approved_path_after_partial_apply(tmp_path,
         approved_paths={"baseline.py"},
         apply=True,
     )
-    assert report["status"] in ("rolled_back", "rollback_conflict")
-    if report["status"] == "rolled_back":
-        assert report["rollback"]["restored_paths"] == ["baseline.py"]
-        assert target.read_text(encoding="utf-8") == original   
+    assert report["status"] == "rolled_back"
+    assert report["rollback"]["restored_paths"] == ["baseline.py"]
+    assert target.read_text(encoding="utf-8") == original
