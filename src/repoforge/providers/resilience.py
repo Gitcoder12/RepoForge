@@ -7,8 +7,8 @@ import sqlite3
 import threading
 import time
 import uuid
-from contextlib import contextmanager
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from dataclasses import dataclass, replace
 from typing import Any, Callable
