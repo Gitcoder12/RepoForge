@@ -218,6 +218,7 @@ def test_sarvam_provider_uses_keyring_when_environment_key_is_missing(monkeypatc
     assert status["keyring_configured"] is True
     assert captured["api_key"] == "keyring-sarvam-token"
 
+
 def test_custom_provider_cannot_read_builtin_keyring_credentials(monkeypatch, tmp_path):
     config = write_config(
         tmp_path,
@@ -293,6 +294,7 @@ def test_sarvam_cli_respects_explicit_token_budget(monkeypatch):
         max_tokens=4096,
     )
 
+
 def test_custom_provider_cannot_alias_builtin_or_shared_environment_secrets(tmp_path):
     config = write_config(
         tmp_path,
@@ -309,4 +311,3 @@ def test_custom_provider_cannot_alias_builtin_or_shared_environment_secrets(tmp_
 
     with pytest.raises(ProviderConfigurationError, match="dedicated credential variable"):
         ProviderFactory(config)
-
