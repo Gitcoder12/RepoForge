@@ -195,4 +195,3 @@ def test_factory_rejects_provider_aliases_that_normalize_to_duplicates():
             factory=factory,
         )
     assert factory.calls == 0
-
