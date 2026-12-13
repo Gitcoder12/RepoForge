@@ -195,8 +195,8 @@ def generate(
                 raise ValueError(
                     "Use either --route-config or explicit --provider/--standby options, not both"
                 )
+            from repoforge.providers.resilience import PersistentCircuitStateStore
             from repoforge.providers.resilience import (
-                PersistentCircuitStateStore,
                 ResilientStandbyProviderPool as StandbyProviderPool,
             )
 
