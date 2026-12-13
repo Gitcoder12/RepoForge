@@ -49,13 +49,9 @@ class PersistentCircuitStateStore:
                 )
                 """
             )
-            columns = {
-                row[1] for row in connection.execute("PRAGMA table_info(provider_circuits)")
-            }
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(provider_circuits)")}
             if "probe_started_at" not in columns:
-                connection.execute(
-                    "ALTER TABLE provider_circuits ADD COLUMN probe_started_at REAL"
-                )
+                connection.execute("ALTER TABLE provider_circuits ADD COLUMN probe_started_at REAL")
         if os.name != "nt":
             try:
                 os.chmod(self.path.parent, 0o700)
