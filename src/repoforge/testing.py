@@ -401,7 +401,7 @@ class TestForge:
         return result
 
     def run(self, *, execute: bool = False, timeout: int = 120) -> dict[str, Any]:
-        """Plan tests, or run detected commands after explicit opt-in."""
+        """Plan tests; fail closed when execution is requested without OS isolation."""
         if not isinstance(execute, bool):
             raise ValueError("execute must be a boolean")
         if isinstance(timeout, bool) or not isinstance(timeout, int) or not 1 <= timeout <= 1800:
