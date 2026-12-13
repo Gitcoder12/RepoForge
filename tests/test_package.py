@@ -300,10 +300,10 @@ def test_testforge_cli_returns_nonzero_when_execution_is_blocked(tmp_path) -> No
 def test_forge_rejects_target_test_execution_before_planning(tmp_path) -> None:
     import pytest
 
-    from repoforge.forge import Forge
+    from repoforge.forge import ForgeWorkflow
 
     with pytest.raises(ValueError, match="verified OS isolation backend"):
-        Forge().run(
+        ForgeWorkflow().run(
             tmp_path,
             "inspect this repository",
             provider="mock",
