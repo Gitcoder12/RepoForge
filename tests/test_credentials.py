@@ -13,7 +13,8 @@ class FakeKeyring:
     def __init__(self, priority: float = 1.0):
         self.backend = SimpleNamespace(priority=priority)
         self.values = {}
-        self.errors = SimpleNamespace(PasswordDeleteError=type("PasswordDeleteError", (Exception,), {}))
+        delete_error = type("PasswordDeleteError", (Exception,), {})
+        self.errors = SimpleNamespace(PasswordDeleteError=delete_error)
 
     def get_keyring(self):
         return self.backend
