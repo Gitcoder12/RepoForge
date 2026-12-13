@@ -42,6 +42,12 @@ PROVIDER_DEFINITIONS: dict[str, dict[str, Any]] = {
         "model": "openai/gpt-oss-120b",
         "kind": "remote",
     },
+    "sarvam": {
+        "env": "SARVAM_API_KEY",
+        "base_url": "https://api.sarvam.ai/v2",
+        "model": "glm5.3",
+        "kind": "remote",
+    },
     "ollama": {
         "env": None,
         "base_url": "http://localhost:11434/v1",
@@ -189,11 +195,21 @@ class ProviderFactory:
         status = []
         for name, definition in self._definitions.items():
             env_name = definition["env"]
-            configured = bool(os.getenv(env_name, "").strip()) if env_name else True
+            environment_configured = bool(os.getenv(env_name, "").strip()) if env_name else True
+            keyring_configured = False
+            if env_name and not environment_configured:
+                try:
+                    from repoforge.credentials import CredentialStore
+
+                    keyring_configured = CredentialStore().get(name) is not None
+                except (ImportError, RuntimeError):
+                    keyring_configured = False
             status.append(
                 {
                     "name": name,
-                    "configured": configured,
+                    "configured": environment_configured or keyring_configured,
+                    "environment_configured": environment_configured,
+                    "keyring_configured": keyring_configured,
                     "kind": definition["kind"],
                     "credential_variable": env_name,
                 }
@@ -220,8 +236,16 @@ class ProviderFactory:
         if env_name:
             api_key = os.getenv(env_name, "").strip()
             if not api_key:
+                try:
+                    from repoforge.credentials import CredentialStore
+
+                    api_key = CredentialStore().get(name) or ""
+                except (ImportError, RuntimeError):
+                    api_key = ""
+            if not api_key:
                 raise ProviderConfigurationError(
-                    f"{name} is not configured. Set {env_name}; no mock response will be used."
+                    f"{name} is not configured. Set {env_name} or install the vault extra "
+                    f"and run 'repoforge credentials set {name}'; no mock response will be used."
                 )
         else:
             # Local OpenAI-compatible servers may not use authentication.
