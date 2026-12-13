@@ -415,6 +415,8 @@ class TestForge:
                 "increase max_files or fix the traversal errors before relying on results."
             )
             return report
+        if not execute:
+            return report
         if execute:
             report["status"] = "blocked_unisolated"
             report["execution_blocked"] = True
