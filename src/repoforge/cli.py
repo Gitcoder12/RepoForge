@@ -93,6 +93,13 @@ def validate(
             test_timeout=test_timeout,
         )
     )
+    if result.get("test_run", {}).get("status") == "blocked_unisolated":
+        typer.echo(
+            "Target test execution is blocked: no verified OS isolation backend.",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
     if result.get("passed"):
         typer.echo("Static validation passed.")
         test_status = result.get("test_run", {}).get("status")
@@ -393,7 +400,7 @@ def test_command(
         raise typer.Exit(code=2) from exc
 
     typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
-    if execute and result["status"] in {"failed", "scan_incomplete"}:
+    if execute and result["status"] in {"failed", "scan_incomplete", "blocked_unisolated"}:
         raise typer.Exit(code=1)
 
 
