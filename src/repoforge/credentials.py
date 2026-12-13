@@ -12,6 +12,11 @@ from typing import Any
 
 _PROVIDER_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 _SERVICE_NAME = "repoforge"
+_SECURE_BACKEND_MODULES = {
+    "keyring.backends.Windows",
+    "keyring.backends.macOS",
+    "keyring.backends.SecretService",
+}
 
 
 class CredentialStoreError(RuntimeError):
@@ -33,10 +38,15 @@ class CredentialStore:
         self._keyring = keyring_module
         try:
             backend = self._keyring.get_keyring()
-            if float(getattr(backend, "priority", 0)) <= 0:
+            backend_module = type(backend).__module__
+            if (
+                float(getattr(backend, "priority", 0)) <= 0
+                or backend_module not in _SECURE_BACKEND_MODULES
+            ):
                 raise CredentialStoreError(
-                    "No secure OS keyring backend is available. Configure Windows "
-                    "Credential Manager, macOS Keychain, or Linux Secret Service."
+                    "No supported secure OS keyring backend is available. Configure Windows "
+                    "Credential Manager, macOS Keychain, or Linux Secret Service; "
+                    "plaintext and third-party file backends are not accepted."
                 )
         except CredentialStoreError:
             raise
@@ -56,11 +66,17 @@ class CredentialStore:
         name = self._validate_provider(provider)
         if not isinstance(token, str) or not token.strip():
             raise ValueError("Token must be a non-empty string.")
-        self._keyring.set_password(_SERVICE_NAME, name, token.strip())
+        try:
+            self._keyring.set_password(_SERVICE_NAME, name, token.strip())
+        except Exception as exc:
+            raise CredentialStoreError("Could not write to the OS credential store.") from exc
 
     def get(self, provider: str) -> str | None:
         name = self._validate_provider(provider)
-        value = self._keyring.get_password(_SERVICE_NAME, name)
+        try:
+            value = self._keyring.get_password(_SERVICE_NAME, name)
+        except Exception as exc:
+            raise CredentialStoreError("Could not read from the OS credential store.") from exc
         return value if isinstance(value, str) and value.strip() else None
 
     def delete(self, provider: str) -> bool:
@@ -69,4 +85,6 @@ class CredentialStore:
             self._keyring.delete_password(_SERVICE_NAME, name)
         except self._keyring.errors.PasswordDeleteError:
             return False
+        except Exception as exc:
+            raise CredentialStoreError("Could not delete from the OS credential store.") from exc
         return True
