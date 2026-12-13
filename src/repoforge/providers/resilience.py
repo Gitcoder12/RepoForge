@@ -55,38 +55,66 @@ class CircuitBreaker:
         self._clock = clock
         self._failures = 0
         self._opened_at: float | None = None
-        self._probe_in_flight = False
+        self._probe_token: object | None = None
+        self._legacy_probe_token: object | None = None
         self._lock = threading.Lock()
 
-    def try_acquire(self) -> bool:
-        """Allow normal calls while closed and one probe after cooldown."""
+    def try_acquire_with_probe(self) -> tuple[bool, object | None]:
+        """Admit a call and return a token only when this call reserves a probe."""
         with self._lock:
             if self._opened_at is None:
-                return True
+                return True, None
             if self._clock() - self._opened_at < self.recovery_timeout:
-                return False
-            if self._probe_in_flight:
-                return False
-            self._probe_in_flight = True
-            return True
+                return False, None
+            if self._probe_token is not None:
+                return False, None
+            token = object()
+            self._probe_token = token
+            return True, token
 
-    def release_probe(self) -> None:
-        """Release a reserved half-open probe when routing never reached it."""
-        with self._lock:
-            self._probe_in_flight = False
+    def try_acquire(self) -> bool:
+        """Compatibility wrapper for callers that only need an admission boolean."""
+        allowed, token = self.try_acquire_with_probe()
+        if token is not None:
+            with self._lock:
+                self._legacy_probe_token = token
+        return allowed
 
-    def record_success(self) -> None:
+    def release_probe(self, token: object | None = None) -> None:
+        """Release only the half-open probe reserved by the matching request."""
         with self._lock:
+            reservation = token if token is not None else self._legacy_probe_token
+            if reservation is not None and reservation is self._probe_token:
+                self._probe_token = None
+            if reservation is self._legacy_probe_token:
+                self._legacy_probe_token = None
+
+    def record_success(self, token: object | None = None) -> None:
+        with self._lock:
+            if token is not None:
+                if token is not self._probe_token:
+                    return
+                self._probe_token = None
+                self._legacy_probe_token = None
+                self._failures = 0
+                self._opened_at = None
+                return
+            # A late success from a normal closed-state request must not close
+            # a circuit opened by another request or clear its reserved probe.
+            if self._opened_at is not None or self._probe_token is not None:
+                return
             self._failures = 0
-            self._opened_at = None
-            self._probe_in_flight = False
 
-    def record_failure(self) -> None:
+    def record_failure(self, token: object | None = None) -> None:
         with self._lock:
+            if token is not None and token is not self._probe_token:
+                return
             self._failures += 1
-            if self._failures >= self.failure_threshold or self._probe_in_flight:
+            if self._failures >= self.failure_threshold or self._opened_at is not None or token is not None:
                 self._opened_at = self._clock()
-            self._probe_in_flight = False
+            if token is not None:
+                self._probe_token = None
+                self._legacy_probe_token = None
 
     def snapshot(self) -> CircuitSnapshot:
         with self._lock:
@@ -195,28 +223,26 @@ class ResilientStandbyProviderPool:
             recovery_timeout=recovery_timeout,
         )
 
-    def _record_attempts(self, attempts: tuple[Any, ...], eligible: list[str]) -> None:
-        retryable = {
-            "ProviderConnectionError",
-            "ProviderTimeoutError",
-            "ProviderResponseError",
-            "InvalidProviderResponse",
-        }
-        if self.allow_rate_limit_fallback:
-            retryable.add("ProviderRateLimitError")
+    def _record_attempts(
+        self,
+        attempts: tuple[Any, ...],
+        eligible: list[str],
+        probe_tokens: dict[str, object],
+    ) -> None:
         attempted = {attempt.provider_name for attempt in attempts}
         for name in eligible:
             if name not in attempted:
-                self.breakers[name].release_probe()
+                self.breakers[name].release_probe(probe_tokens.get(name))
         for attempt in attempts:
             breaker = self.breakers[attempt.provider_name]
+            token = probe_tokens.get(attempt.provider_name)
             if attempt.status == "success":
-                breaker.record_success()
-            elif attempt.error_type in retryable:
-                breaker.record_failure()
+                breaker.record_success(token)
+            elif attempt.retryable:
+                breaker.record_failure(token)
             else:
-                # A terminal provider error must not strand a half-open probe.
-                breaker.release_probe()
+                # A terminal provider error must not strand this request's probe.
+                breaker.release_probe(token)
 
     def generate_with_report(
         self,
@@ -224,7 +250,14 @@ class ResilientStandbyProviderPool:
         system_prompt: str = "",
         **kwargs: Any,
     ) -> GenerationResult:
-        eligible = [name for name in self.route if self.breakers[name].try_acquire()]
+        eligible: list[str] = []
+        probe_tokens: dict[str, object] = {}
+        for name in self.route:
+            allowed, token = self.breakers[name].try_acquire_with_probe()
+            if allowed:
+                eligible.append(name)
+                if token is not None:
+                    probe_tokens[name] = token
         if not eligible:
             snapshots = [self.breakers[name].snapshot() for name in self.route]
             raise ProviderFailoverExhaustedError(
@@ -248,23 +281,23 @@ class ResilientStandbyProviderPool:
         try:
             result = pool.generate_with_report(prompt, system_prompt, **kwargs)
         except ProviderFailoverExhaustedError as exc:
-            self._record_attempts(exc.attempts, eligible)
+            self._record_attempts(exc.attempts, eligible, probe_tokens)
             raise
         except ProviderError as exc:
             # Record transient failures that preceded a terminal provider error.
             attempts = getattr(exc, "attempts", ())
             if attempts:
-                self._record_attempts(tuple(attempts), eligible)
+                self._record_attempts(tuple(attempts), eligible, probe_tokens)
             else:
                 for name in eligible:
-                    self.breakers[name].release_probe()
+                    self.breakers[name].release_probe(probe_tokens.get(name))
             raise
         except Exception:
             # Unexpected adapter/programming errors must release every reserved probe.
             for name in eligible:
                 self.breakers[name].release_probe()
             raise
-        self._record_attempts(result.attempts, eligible)
+        self._record_attempts(result.attempts, eligible, probe_tokens)
 
         if eligible[0] != self.route[0]:
             skipped: list[ProviderAttempt] = []
