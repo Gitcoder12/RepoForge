@@ -196,6 +196,19 @@ class Validator:
                 },
             }
 
+        return {
+            "passed": False,
+            "reason": "test_execution_blocked",
+            "results": results,
+            "test_run": {
+                "status": "blocked_unisolated",
+                "reason": (
+                    "Target test execution is disabled until a verified OS-isolation "
+                    "backend is implemented. No repository-controlled code was executed."
+                ),
+            },
+        }
+
         logger.warning(
             "Executing tests in %s. This is not a sandbox; run only trusted repositories.",
             self.repo_path,
