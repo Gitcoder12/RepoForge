@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from repoforge.providers.errors import ProviderAuthenticationError, ProviderConnectionError
+from repoforge.providers.errors import (
+    ProviderAuthenticationError,
+    ProviderConnectionError,
+)
 from repoforge.providers.mock import MockProvider
 from repoforge.providers.resilience import CircuitBreaker, ResilientStandbyProviderPool
 
@@ -74,10 +77,12 @@ def test_only_one_half_open_probe_is_admitted():
     breaker.record_failure()
     now[0] = 6.0
 
-    assert breaker.try_acquire() is True
-    assert breaker.try_acquire() is False
-    breaker.release_probe()
-    assert breaker.try_acquire() is True
+    admitted, token = breaker.try_acquire_with_probe()
+    assert admitted is True
+    assert token is not None
+    assert breaker.try_acquire_with_probe() == (False, None)
+    breaker.release_probe(token)
+    assert breaker.try_acquire_with_probe()[0] is True
 
 
 def test_open_circuit_does_not_leak_failure_details():
@@ -196,3 +201,56 @@ def test_factory_rejects_provider_aliases_that_normalize_to_duplicates():
             factory=factory,
         )
     assert factory.calls == 0
+
+def test_closed_request_cannot_release_another_requests_half_open_probe():
+    now = [0.0]
+    breaker = CircuitBreaker(
+        "provider",
+        failure_threshold=1,
+        recovery_timeout=5,
+        clock=lambda: now[0],
+    )
+
+    admitted, normal_token = breaker.try_acquire_with_probe()
+    assert admitted is True
+    assert normal_token is None
+    breaker.record_failure(normal_token)
+
+    now[0] = 6.0
+    admitted, probe_token = breaker.try_acquire_with_probe()
+    assert admitted is True
+    assert probe_token is not None
+
+    # A late cleanup from the original closed-state request must not clear
+    # the probe reservation made by the later request.
+    breaker.release_probe(normal_token)
+    assert breaker.try_acquire_with_probe() == (False, None)
+
+    breaker.release_probe(probe_token)
+    assert breaker.try_acquire_with_probe()[0] is True
+
+
+def test_retryable_provider_error_subclass_opens_the_circuit():
+    class CustomConnectionError(ProviderConnectionError):
+        pass
+
+    class CustomFailingProvider(MockProvider):
+        def generate(self, prompt: str, system_prompt: str = "", **kwargs) -> str:
+            raise CustomConnectionError("custom transient outage")
+
+    primary = CustomFailingProvider(response="unused")
+    standby = FlakyProvider(response="standby")
+    pool = ResilientStandbyProviderPool(
+        primary_name="primary",
+        providers={"primary": primary, "standby": standby},
+        standby_names=("standby",),
+        failure_threshold=1,
+        recovery_timeout=30,
+    )
+
+    result = pool.generate_with_report("task")
+
+    assert result.provider_name == "standby"
+    assert pool.health()[0].state == "open"
+    assert result.attempts[0].retryable is True
+
