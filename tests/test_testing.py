@@ -367,4 +367,16 @@ def test_testforge_uses_windows_process_tree_termination(monkeypatch):
 
     assert captured["command"] == ["taskkill", "/PID", "321", "/T", "/F"]
     assert captured["timeout"] == 10
-    assert process.killed is True   
+    assert process.killed is True
+
+def test_testforge_does_not_select_unix_gradle_wrapper_on_windows(tmp_path: Path, monkeypatch):
+    (tmp_path / "gradlew").write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+    test_dir = tmp_path / "service" / "src" / "test" / "java"
+    test_dir.mkdir(parents=True)
+    (test_dir / "ServiceTest.java").write_text("class ServiceTest {}\\n", encoding="utf-8")
+    monkeypatch.setattr(testing_module.os, "name", "nt")
+
+    commands = TestForge(tmp_path).plan()["commands"]
+
+    assert not any(item["ecosystem"] == "java-gradle" for item in commands)
+
