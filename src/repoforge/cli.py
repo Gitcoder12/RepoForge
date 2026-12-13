@@ -252,13 +252,19 @@ def generate(
         help="Permit standby after quota/rate-limit failures; may incur additional charges.",
     ),
     timeout: float = typer.Option(45.0, "--timeout", min=1.0, max=180.0),
-    max_tokens: int = typer.Option(2048, "--max-tokens", min=1, max=32768),
+    max_tokens: int | None = typer.Option(None, "--max-tokens", min=1, max=32768),
 ) -> None:
     """Generate with one explicit provider or a declared primary/standby route."""
     from repoforge.orchestrator import AIOrchestrator
     from repoforge.providers.errors import ProviderError
 
     _load_environment()
+
+    def output_budget(provider_names: tuple[str, ...]) -> int:
+        if max_tokens is not None:
+            return max_tokens
+        return 8192 if any(name.casefold() == "sarvam" for name in provider_names) else 2048
+
     try:
         if route_config is not None:
             if provider is not None or standby or allow_rate_limit_fallback:
@@ -299,6 +305,7 @@ def generate(
             rate_limit_fallback = policy.get("fallback_on_rate_limit", False)
             if not isinstance(rate_limit_fallback, bool):
                 raise ValueError("fallback_on_rate_limit must be a boolean")
+            token_budget = output_budget((primary_name, *standby_names))
             route = StandbyProviderPool.from_factory(
                 primary_name=primary_name,
                 standby_names=tuple(standby_names),
@@ -306,7 +313,7 @@ def generate(
                 timeout=timeout,
                 allow_rate_limit_fallback=rate_limit_fallback,
             )
-            result = route.generate_with_report(prompt, max_tokens=max_tokens)
+            result = route.generate_with_report(prompt, max_tokens=token_budget)
             response = result.text
             for attempt in result.attempts:
                 typer.echo(
@@ -318,6 +325,8 @@ def generate(
             if standby:
                 from repoforge.providers.failover import StandbyProviderPool
 
+                route_names = (provider.strip().lower(), *tuple(name.strip().lower() for name in standby))
+                token_budget = output_budget(route_names)
                 route = StandbyProviderPool.from_factory(
                     primary_name=provider.strip().lower(),
                     standby_names=tuple(name.strip().lower() for name in standby),
@@ -325,7 +334,7 @@ def generate(
                     timeout=timeout,
                     allow_rate_limit_fallback=allow_rate_limit_fallback,
                 )
-                result = route.generate_with_report(prompt, max_tokens=max_tokens)
+                result = route.generate_with_report(prompt, max_tokens=token_budget)
                 response = result.text
                 for attempt in result.attempts:
                     typer.echo(
@@ -336,12 +345,13 @@ def generate(
             else:
                 if allow_rate_limit_fallback:
                     raise ValueError("--allow-rate-limit-fallback requires at least one --standby")
+                token_budget = output_budget((provider.strip().lower(),))
                 orchestrator = AIOrchestrator()
                 orchestrator.register_real_provider(provider, model=model, timeout=timeout)
                 response = orchestrator.generate(
                     prompt,
                     provider=provider.strip().lower(),
-                    max_tokens=max_tokens,
+                    max_tokens=token_budget,
                 )
         else:
             raise ValueError("Specify --provider or --route-config")
