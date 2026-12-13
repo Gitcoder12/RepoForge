@@ -238,8 +238,8 @@ class TestForge:
                 "max_files": self.max_files,
             },
             "warning": (
-                "Executing tests runs repository-controlled code. This runner is not an OS "
-                "sandbox; only use --execute for repositories you trust."
+                "Test execution is disabled until a verified OS-isolation backend exists. "
+                "The --execute option returns blocked_unisolated and starts no target process."
             ),
             "commands": commands,
             "status": (
