@@ -7,7 +7,7 @@ Install the optional vault extra to enable this feature.
 from __future__ import annotations
 
 import re
-import typing
+from typing import Any
 
 
 _PROVIDER_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -21,7 +21,7 @@ class CredentialStoreError(RuntimeError):
 class CredentialStore:
     """Store provider API keys in a secure OS keyring, never in plaintext files."""
 
-    def __init__(self, keyring_module: typing.Any | None = None) -> None:
+    def __init__(self, keyring_module: Any | None = None) -> None:
         if keyring_module is None:
             try:
                 import keyring as keyring_module
