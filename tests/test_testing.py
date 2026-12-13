@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+import repoforge.testing as testing_module
 from repoforge.testing import TestForge
 
 
