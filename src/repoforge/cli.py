@@ -99,7 +99,10 @@ def validate(
         if test_status == "passed":
             typer.echo("Target test suite passed.")
         elif test_status == "skipped":
-            typer.echo("Target tests were not executed. Use --run-tests for trusted repositories.")
+            typer.echo("Target tests were not executed.")
+        elif test_status == "blocked_unisolated":
+            typer.echo("Target test execution is blocked: no verified OS isolation backend.", err=True)
+            raise typer.Exit(code=2)
         return
 
     typer.echo(f"Validation failed: {result.get('reason')}", err=True)
