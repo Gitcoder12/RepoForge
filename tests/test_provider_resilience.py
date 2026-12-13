@@ -101,6 +101,7 @@ def test_open_circuit_does_not_leak_failure_details():
     else:
         raise AssertionError("an open-only route must fail closed")
 
+
 def test_transient_failure_is_recorded_before_terminal_standby_error():
     class AuthenticationProvider(MockProvider):
         def generate(self, prompt: str, system_prompt: str = "", **kwargs) -> str:
