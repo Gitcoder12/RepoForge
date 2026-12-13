@@ -93,6 +93,13 @@ def validate(
             test_timeout=test_timeout,
         )
     )
+    if result.get("test_run", {}).get("status") == "blocked_unisolated":
+        typer.echo(
+            "Target test execution is blocked: no verified OS isolation backend.",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
     if result.get("passed"):
         typer.echo("Static validation passed.")
         test_status = result.get("test_run", {}).get("status")
@@ -379,11 +386,11 @@ def test_command(
     execute: bool = typer.Option(
         False,
         "--execute",
-        help="Execute detected test commands. Only use this for repositories you trust.",
+        help="Execution is blocked until a verified OS-isolation backend is available.",
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
 ) -> None:
-    """Discover test commands; execution is opt-in and is not sandboxed."""
+    """Discover test commands; execution fails closed until OS isolation is verified."""
     from repoforge.testing import TestForge
 
     try:
@@ -393,7 +400,7 @@ def test_command(
         raise typer.Exit(code=2) from exc
 
     typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
-    if execute and result["status"] in {"failed", "scan_incomplete"}:
+    if execute and result["status"] in {"failed", "scan_incomplete", "blocked_unisolated"}:
         raise typer.Exit(code=1)
 
 
