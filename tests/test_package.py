@@ -98,6 +98,13 @@ def test_validator_rejects_self_referential_python_symlink(tmp_path) -> None:
     assert result["invalid_paths"][0]["file"] == "loop.py"
 
 
+def test_validator_cli_returns_nonzero_when_test_execution_is_blocked(tmp_path) -> None:
+    result = CliRunner().invoke(app, ["validate", str(tmp_path), "--run-tests"])
+
+    assert result.exit_code == 2
+    assert "blocked" in result.output.lower()
+
+
 def test_cli_shows_validation_diagnostics(tmp_path) -> None:
     result_data = {
         "passed": False,
