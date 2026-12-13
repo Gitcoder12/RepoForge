@@ -10,8 +10,14 @@ from repoforge.credentials import CredentialStore, CredentialStoreError
 
 
 class FakeKeyring:
-    def __init__(self, priority: float = 1.0):
-        self.backend = SimpleNamespace(priority=priority)
+    def __init__(
+        self,
+        priority: float = 1.0,
+        backend_module: str = "keyring.backends.SecretService",
+    ):
+        backend_type = type("FakeBackend", (), {"__module__": backend_module})
+        self.backend = backend_type()
+        self.backend.priority = priority
         self.values = {}
         delete_error = type("PasswordDeleteError", (Exception,), {})
         self.errors = SimpleNamespace(PasswordDeleteError=delete_error)
@@ -45,8 +51,28 @@ def test_credential_store_round_trip_and_delete():
 
 
 def test_credential_store_rejects_insecure_backend():
-    with pytest.raises(CredentialStoreError, match="No secure OS keyring"):
+    with pytest.raises(CredentialStoreError, match="secure OS keyring"):
         CredentialStore(FakeKeyring(priority=0))
+
+
+def test_credential_store_rejects_positive_priority_plaintext_backend():
+    with pytest.raises(CredentialStoreError, match="plaintext"):
+        CredentialStore(
+            FakeKeyring(
+                priority=0.5,
+                backend_module="keyrings.alt.file",
+            )
+        )
+
+
+def test_credential_store_wraps_locked_backend_errors():
+    class LockedKeyring(FakeKeyring):
+        def get_password(self, service, username):
+            raise type("KeyringLocked", (Exception,), {})()
+
+    store = CredentialStore(LockedKeyring())
+    with pytest.raises(CredentialStoreError, match="Could not read"):
+        store.get("sarvam")
 
 
 @pytest.mark.parametrize("provider", ["", "../sarvam", "provider name", "A" * 65])
