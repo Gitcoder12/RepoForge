@@ -415,7 +415,16 @@ class TestForge:
                 "increase max_files or fix the traversal errors before relying on results."
             )
             return report
-        if not execute or not report["commands"]:
+        if execute:
+            report["status"] = "blocked_unisolated"
+            report["execution_blocked"] = True
+            report["warning"] = (
+                "Execution is disabled: TestForge has no verified OS-isolation backend. "
+                "No repository-controlled command was started. Use plan-only mode until "
+                "a sandboxed runner is implemented and independently tested."
+            )
+            return report
+        if not report["commands"]:
             return report
 
         report["mode"] = "execute"
