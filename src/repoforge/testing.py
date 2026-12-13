@@ -193,8 +193,6 @@ class TestForge:
 
         gradle_wrapper_name = "gradlew.bat" if os.name == "nt" else "gradlew"
         gradle_wrapper = self.repo_path / gradle_wrapper_name
-        if not gradle_wrapper.is_file():
-            gradle_wrapper = self.repo_path / "gradlew"
         if gradle_wrapper.is_file() and java_test_roots:
             gradle_command = (
                 [str(gradle_wrapper), "test", "--no-daemon"]
