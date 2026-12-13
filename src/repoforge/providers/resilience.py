@@ -573,7 +573,7 @@ class ResilientStandbyProviderPool:
         except Exception:
             # Unexpected adapter/programming errors must release every reserved probe.
             for name in eligible:
-                self.breakers[name].release_probe()
+                self.breakers[name].release_probe(probe_tokens.get(name))
             raise
         self._record_attempts(result.attempts, eligible, probe_tokens)
 
