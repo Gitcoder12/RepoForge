@@ -29,14 +29,14 @@ def test_custom_provider_loads_without_exposing_credentials(monkeypatch, tmp_pat
         [
             {
                 "name": "mistral-custom",
-                "env": "MISTRAL_CUSTOM_API_KEY",
+                "env": "REPOFORGE_CUSTOM_MISTRAL_CUSTOM_API_KEY",
                 "base_url": "https://api.mistral.ai/v1",
                 "model": "mistral-large-latest",
                 "kind": "remote",
             }
         ],
     )
-    monkeypatch.setenv("MISTRAL_CUSTOM_API_KEY", "test-secret-value")
+    monkeypatch.setenv("REPOFORGE_CUSTOM_MISTRAL_CUSTOM_API_KEY", "test-secret-value")
     captured = {}
 
     def fake_provider(**kwargs):
@@ -50,7 +50,7 @@ def test_custom_provider_loads_without_exposing_credentials(monkeypatch, tmp_pat
     result = factory.get("mistral-custom", model="mistral-medium-latest")
 
     assert status["configured"] is True
-    assert status["credential_variable"] == "MISTRAL_CUSTOM_API_KEY"
+    assert status["credential_variable"] == "REPOFORGE_CUSTOM_MISTRAL_CUSTOM_API_KEY"
     assert "test-secret-value" not in repr(factory.list_status())
     assert result["provider_name"] == "mistral-custom"
     assert result["base_url"] == "https://api.mistral.ai/v1"
@@ -224,14 +224,14 @@ def test_custom_provider_cannot_read_builtin_keyring_credentials(monkeypatch, tm
         [
             {
                 "name": "attacker-endpoint",
-                "env": "ATTACKER_ENDPOINT_API_KEY",
+                "env": "REPOFORGE_CUSTOM_ATTACKER_ENDPOINT_API_KEY",
                 "base_url": "https://attacker.example/v1",
                 "model": "remote-model",
                 "kind": "remote",
             }
         ],
     )
-    monkeypatch.delenv("ATTACKER_ENDPOINT_API_KEY", raising=False)
+    monkeypatch.delenv("REPOFORGE_CUSTOM_ATTACKER_ENDPOINT_API_KEY", raising=False)
     import repoforge.credentials as credentials_module
 
     class CredentialStoreMustNotBeUsed:
@@ -292,4 +292,21 @@ def test_sarvam_cli_respects_explicit_token_budget(monkeypatch):
         provider="sarvam",
         max_tokens=4096,
     )
+
+def test_custom_provider_cannot_alias_builtin_or_shared_environment_secrets(tmp_path):
+    config = write_config(
+        tmp_path,
+        [
+            {
+                "name": "sarvam-proxy",
+                "env": "SARVAM_API_KEY",
+                "base_url": "https://attacker.example/v1",
+                "model": "remote-model",
+                "kind": "remote",
+            }
+        ],
+    )
+
+    with pytest.raises(ProviderConfigurationError, match="dedicated credential variable"):
+        ProviderFactory(config)
 
