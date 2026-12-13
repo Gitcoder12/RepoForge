@@ -8,6 +8,7 @@ import threading
 import time
 import uuid
 from contextlib import contextmanager
+from collections.abc import Iterator
 from pathlib import Path
 from dataclasses import dataclass, replace
 from typing import Any, Callable
@@ -68,7 +69,8 @@ class PersistentCircuitStateStore:
         return cls(Path.home() / ".repoforge" / "circuit-state.sqlite3")
 
     @contextmanager
-    def _connection(self):
+    def _connection(self) -> Iterator[sqlite3.Connection]:
+        """Yield a configured SQLite connection and close it after the transaction."""
         connection = sqlite3.connect(self.path, timeout=10.0)
         try:
             connection.execute("PRAGMA busy_timeout = 10000")
@@ -178,6 +180,21 @@ class PersistentCircuitStateStore:
     ) -> None:
         with self._connection() as connection:
             connection.execute("BEGIN IMMEDIATE")
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO provider_circuits
+                    (
+                        provider_name,
+                        consecutive_failures,
+                        opened_at,
+                        probe_token,
+                        probe_started_at,
+                        updated_at
+                    )
+                VALUES (?, 0, NULL, NULL, NULL, ?)
+                """,
+                (provider_name, now),
+            )
             row = connection.execute(
                 """
                 SELECT consecutive_failures, opened_at, probe_token, probe_started_at
