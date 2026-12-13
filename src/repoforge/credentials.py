@@ -31,8 +31,7 @@ class CredentialStore:
                 import keyring as keyring_module
             except ImportError as exc:
                 raise CredentialStoreError(
-                    'Secure credential storage is optional. Install with '
-                    'pip install -e ".[vault]".'
+                    'Secure credential storage is optional. Install with pip install -e ".[vault]".''
                 ) from exc
         self._keyring = keyring_module
         try:
