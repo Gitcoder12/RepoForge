@@ -155,3 +155,37 @@ def test_custom_config_requires_supported_schema(tmp_path):
 
     with pytest.raises(ProviderConfigurationError, match="schema_version=1"):
         ProviderFactory(path)
+
+
+def test_sarvam_token_factory_provider_uses_v2_endpoint(monkeypatch):
+    monkeypatch.setenv("SARVAM_API_KEY", "sarvam-test-token")
+    captured = {}
+    monkeypatch.setattr(
+        factory_module,
+        "OpenAICompatibleProvider",
+        lambda **kwargs: captured.update(kwargs) or kwargs,
+    )
+
+    factory = ProviderFactory()
+    status = next(item for item in factory.list_status() if item["name"] == "sarvam")
+    result = factory.get("sarvam")
+
+    assert status["configured"] is True
+    assert result["provider_name"] == "sarvam"
+    assert captured["base_url"] == "https://api.sarvam.ai/v2"
+    assert captured["model"] == "glm5.3"
+    assert captured["api_key"] == "sarvam-test-token"
+
+
+def test_sarvam_model_can_be_overridden(monkeypatch):
+    monkeypatch.setenv("SARVAM_API_KEY", "sarvam-test-token")
+    captured = {}
+    monkeypatch.setattr(
+        factory_module,
+        "OpenAICompatibleProvider",
+        lambda **kwargs: captured.update(kwargs) or kwargs,
+    )
+
+    ProviderFactory().get("sarvam", model="sarvam-105b")
+
+    assert captured["model"] == "sarvam-105b"
