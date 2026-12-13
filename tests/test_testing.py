@@ -26,6 +26,7 @@ def test_testforge_plans_python_tests_without_executing(tmp_path: Path, monkeypa
     assert report["mode"] == "plan_only"
     assert report["status"] == "planned"
     assert report["execution_is_sandboxed"] is False
+    assert "execution is disabled" in report["warning"].lower()
     assert report["commands"][0]["ecosystem"] == "python"
     assert report["commands"][0]["command"][-2:] == ["pytest", "-q"]
 
