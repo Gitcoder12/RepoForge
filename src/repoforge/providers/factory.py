@@ -197,7 +197,7 @@ class ProviderFactory:
             env_name = definition["env"]
             environment_configured = bool(os.getenv(env_name, "").strip()) if env_name else True
             keyring_configured = False
-            if env_name and not environment_configured:
+            if env_name and not environment_configured and name in PROVIDER_DEFINITIONS:
                 try:
                     from repoforge.credentials import CredentialStore
 
@@ -235,7 +235,7 @@ class ProviderFactory:
         env_name = definition["env"]
         if env_name:
             api_key = os.getenv(env_name, "").strip()
-            if not api_key:
+            if not api_key and name in PROVIDER_DEFINITIONS:
                 try:
                     from repoforge.credentials import CredentialStore
 
