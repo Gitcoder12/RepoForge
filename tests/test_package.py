@@ -289,6 +289,7 @@ def test_large_static_validation_runs_concurrently_and_keeps_all_results(tmp_pat
         f"module_{index:02}.py" for index in range(12)
     }
 
+
 def test_testforge_cli_returns_nonzero_when_execution_is_blocked(tmp_path) -> None:
     result = CliRunner().invoke(app, ["test", str(tmp_path), "--execute"])
 
@@ -309,4 +310,3 @@ def test_forge_rejects_target_test_execution_before_planning(tmp_path) -> None:
             apply=True,
             run_tests=True,
         )
-
