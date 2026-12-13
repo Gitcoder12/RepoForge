@@ -175,6 +175,8 @@ class StandbyProviderPool:
                     )
                 )
                 if not self._is_retryable(exc):
+                    # Preserve prior transient failures for circuit-breaker accounting.
+                    exc.attempts = tuple(attempts)
                     raise
                 if index == len(self.route) - 1:
                     raise ProviderFailoverExhaustedError(tuple(attempts)) from exc
