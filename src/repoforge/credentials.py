@@ -6,8 +6,9 @@ Install the optional vault extra to enable this feature.
 
 from __future__ import annotations
 
-import re
 from typing import Any
+
+import re
 
 
 _PROVIDER_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
