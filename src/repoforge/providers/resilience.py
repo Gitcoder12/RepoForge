@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import os
+import sqlite3
 import threading
 import time
+import uuid
+from contextlib import contextmanager
+from pathlib import Path
 from dataclasses import dataclass, replace
 from typing import Any, Callable
 
@@ -24,6 +29,195 @@ class CircuitSnapshot:
     retry_after_seconds: float
 
 
+class PersistentCircuitStateStore:
+    """SQLite-backed breaker state shared by separate CLI invocations."""
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path).expanduser()
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self._connection() as connection:
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS provider_circuits (
+                    provider_name TEXT PRIMARY KEY,
+                    consecutive_failures INTEGER NOT NULL DEFAULT 0,
+                    opened_at REAL,
+                    probe_token TEXT,
+                    updated_at REAL NOT NULL
+                )
+                """
+            )
+        if os.name != "nt":
+            try:
+                os.chmod(self.path.parent, 0o700)
+                os.chmod(self.path, 0o600)
+            except OSError:
+                pass
+
+    @classmethod
+    def default(cls) -> "PersistentCircuitStateStore":
+        """Return the per-user CLI circuit-state database."""
+        return cls(Path.home() / ".repoforge" / "circuit-state.sqlite3")
+
+    @contextmanager
+    def _connection(self):
+        connection = sqlite3.connect(self.path, timeout=10.0)
+        try:
+            connection.execute("PRAGMA busy_timeout = 10000")
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
+
+    def try_acquire(
+        self,
+        provider_name: str,
+        *,
+        recovery_timeout: float,
+        now: float,
+    ) -> tuple[bool, str | None]:
+        """Atomically admit a closed call or reserve the single half-open probe."""
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO provider_circuits
+                    (provider_name, consecutive_failures, opened_at, probe_token, updated_at)
+                VALUES (?, 0, NULL, NULL, ?)
+                """,
+                (provider_name, now),
+            )
+            row = connection.execute(
+                """
+                SELECT opened_at, probe_token
+                FROM provider_circuits
+                WHERE provider_name = ?
+                """,
+                (provider_name,),
+            ).fetchone()
+            opened_at, probe_token = row
+            if opened_at is None:
+                return True, None
+            if now - float(opened_at) < recovery_timeout or probe_token is not None:
+                return False, None
+            token = uuid.uuid4().hex
+            connection.execute(
+                """
+                UPDATE provider_circuits
+                SET probe_token = ?, updated_at = ?
+                WHERE provider_name = ? AND probe_token IS NULL
+                """,
+                (token, now, provider_name),
+            )
+            return True, token
+
+    def release_probe(self, provider_name: str, token: object | None) -> None:
+        if not isinstance(token, str):
+            return
+        with self._connection() as connection:
+            connection.execute(
+                """
+                UPDATE provider_circuits
+                SET probe_token = NULL, updated_at = ?
+                WHERE provider_name = ? AND probe_token = ?
+                """,
+                (time.time(), provider_name, token),
+            )
+
+    def record_success(self, provider_name: str, token: object | None) -> None:
+        with self._connection() as connection:
+            if isinstance(token, str):
+                connection.execute(
+                    """
+                    UPDATE provider_circuits
+                    SET consecutive_failures = 0, opened_at = NULL,
+                        probe_token = NULL, updated_at = ?
+                    WHERE provider_name = ? AND probe_token = ?
+                    """,
+                    (time.time(), provider_name, token),
+                )
+            else:
+                connection.execute(
+                    """
+                    UPDATE provider_circuits
+                    SET consecutive_failures = 0, updated_at = ?
+                    WHERE provider_name = ? AND opened_at IS NULL AND probe_token IS NULL
+                    """,
+                    (time.time(), provider_name),
+                )
+
+    def record_failure(
+        self,
+        provider_name: str,
+        *,
+        failure_threshold: int,
+        token: object | None,
+        now: float,
+    ) -> None:
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                """
+                SELECT consecutive_failures, opened_at, probe_token
+                FROM provider_circuits
+                WHERE provider_name = ?
+                """,
+                (provider_name,),
+            ).fetchone()
+            if row is None:
+                return
+            failures, opened_at, active_token = row
+            if token is not None and active_token != token:
+                return
+            failures = int(failures) + 1
+            if token is not None or opened_at is not None or failures >= failure_threshold:
+                opened_at = now
+            connection.execute(
+                """
+                UPDATE provider_circuits
+                SET consecutive_failures = ?, opened_at = ?, probe_token = ?, updated_at = ?
+                WHERE provider_name = ?
+                """,
+                (
+                    failures,
+                    opened_at,
+                    None if token is not None else active_token,
+                    now,
+                    provider_name,
+                ),
+            )
+
+    def snapshot(
+        self,
+        provider_name: str,
+        *,
+        recovery_timeout: float,
+        now: float,
+    ) -> CircuitSnapshot:
+        with self._connection() as connection:
+            row = connection.execute(
+                """
+                SELECT consecutive_failures, opened_at
+                FROM provider_circuits
+                WHERE provider_name = ?
+                """,
+                (provider_name,),
+            ).fetchone()
+        if row is None or row[1] is None:
+            return CircuitSnapshot(provider_name, "closed", 0 if row is None else int(row[0]), 0.0)
+        failures, opened_at = int(row[0]), float(row[1])
+        retry_after = max(0.0, recovery_timeout - (now - opened_at))
+        return CircuitSnapshot(
+            provider_name,
+            "open" if retry_after > 0 else "half-open",
+            failures,
+            retry_after,
+        )
+
+
 class CircuitBreaker:
     """Thread-safe per-provider breaker with a single half-open probe."""
 
@@ -34,6 +228,7 @@ class CircuitBreaker:
         failure_threshold: int = 2,
         recovery_timeout: float = 30.0,
         clock: Callable[[], float] = time.monotonic,
+        state_store: PersistentCircuitStateStore | None = None,
     ) -> None:
         if not provider_name.strip():
             raise ValueError("provider_name must not be empty")
@@ -53,6 +248,7 @@ class CircuitBreaker:
         self.failure_threshold = int(failure_threshold)
         self.recovery_timeout = float(recovery_timeout)
         self._clock = clock
+        self._state_store = state_store
         self._failures = 0
         self._opened_at: float | None = None
         self._probe_token: object | None = None
@@ -61,6 +257,12 @@ class CircuitBreaker:
 
     def try_acquire_with_probe(self) -> tuple[bool, object | None]:
         """Admit a call and return a token only when this call reserves a probe."""
+        if self._state_store is not None:
+            return self._state_store.try_acquire(
+                self.provider_name,
+                recovery_timeout=self.recovery_timeout,
+                now=self._clock(),
+            )
         with self._lock:
             if self._opened_at is None:
                 return True, None
@@ -82,6 +284,9 @@ class CircuitBreaker:
 
     def release_probe(self, token: object | None = None) -> None:
         """Release only the half-open probe reserved by the matching request."""
+        if self._state_store is not None:
+            self._state_store.release_probe(self.provider_name, token)
+            return
         with self._lock:
             reservation = token if token is not None else self._legacy_probe_token
             if reservation is not None and reservation is self._probe_token:
@@ -90,6 +295,9 @@ class CircuitBreaker:
                 self._legacy_probe_token = None
 
     def record_success(self, token: object | None = None) -> None:
+        if self._state_store is not None:
+            self._state_store.record_success(self.provider_name, token)
+            return
         with self._lock:
             if token is not None:
                 if token is not self._probe_token:
@@ -106,6 +314,14 @@ class CircuitBreaker:
             self._failures = 0
 
     def record_failure(self, token: object | None = None) -> None:
+        if self._state_store is not None:
+            self._state_store.record_failure(
+                self.provider_name,
+                failure_threshold=self.failure_threshold,
+                token=token,
+                now=self._clock(),
+            )
+            return
         with self._lock:
             if token is not None and token is not self._probe_token:
                 return
@@ -117,6 +333,12 @@ class CircuitBreaker:
                 self._legacy_probe_token = None
 
     def snapshot(self) -> CircuitSnapshot:
+        if self._state_store is not None:
+            return self._state_store.snapshot(
+                self.provider_name,
+                recovery_timeout=self.recovery_timeout,
+                now=self._clock(),
+            )
         with self._lock:
             if self._opened_at is None:
                 state, retry_after = "closed", 0.0
@@ -152,6 +374,7 @@ class ResilientStandbyProviderPool:
         failure_threshold: int = 2,
         recovery_timeout: float = 30.0,
         clock: Callable[[], float] = time.monotonic,
+        state_store: PersistentCircuitStateStore | None = None,
     ) -> None:
         raw_route = (primary_name,) + tuple(standby_names)
         if any(not isinstance(name, str) or not name.strip() for name in raw_route):
@@ -178,6 +401,7 @@ class ResilientStandbyProviderPool:
                 failure_threshold=failure_threshold,
                 recovery_timeout=recovery_timeout,
                 clock=clock,
+                state_store=state_store,
             )
             for name in route
         }
@@ -194,6 +418,8 @@ class ResilientStandbyProviderPool:
         failure_threshold: int = 2,
         recovery_timeout: float = 30.0,
         factory: Any = None,
+        state_store: PersistentCircuitStateStore | None = None,
+        clock: Callable[[], float] = time.monotonic,
     ) -> "ResilientStandbyProviderPool":
         """Build only explicitly named providers from the configured factory."""
         if factory is None:
@@ -221,6 +447,8 @@ class ResilientStandbyProviderPool:
             allow_rate_limit_fallback=allow_rate_limit_fallback,
             failure_threshold=failure_threshold,
             recovery_timeout=recovery_timeout,
+            state_store=state_store,
+            clock=clock,
         )
 
     def _record_attempts(
