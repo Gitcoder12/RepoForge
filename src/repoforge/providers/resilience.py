@@ -48,6 +48,13 @@ class PersistentCircuitStateStore:
                 )
                 """
             )
+            columns = {
+                row[1] for row in connection.execute("PRAGMA table_info(provider_circuits)")
+            }
+            if "probe_started_at" not in columns:
+                connection.execute(
+                    "ALTER TABLE provider_circuits ADD COLUMN probe_started_at REAL"
+                )
         if os.name != "nt":
             try:
                 os.chmod(self.path.parent, 0o700)
@@ -86,8 +93,15 @@ class PersistentCircuitStateStore:
             connection.execute(
                 """
                 INSERT OR IGNORE INTO provider_circuits
-                    (provider_name, consecutive_failures, opened_at, probe_token, updated_at)
-                VALUES (?, 0, NULL, NULL, ?)
+                    (
+                        provider_name,
+                        consecutive_failures,
+                        opened_at,
+                        probe_token,
+                        probe_started_at,
+                        updated_at
+                    )
+                VALUES (?, 0, NULL, NULL, NULL, ?)
                 """,
                 (provider_name, now),
             )
@@ -166,7 +180,7 @@ class PersistentCircuitStateStore:
             connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
                 """
-                SELECT consecutive_failures, opened_at, probe_token
+                SELECT consecutive_failures, opened_at, probe_token, probe_started_at
                 FROM provider_circuits
                 WHERE provider_name = ?
                 """,
@@ -174,7 +188,7 @@ class PersistentCircuitStateStore:
             ).fetchone()
             if row is None:
                 return
-            failures, opened_at, active_token = row
+            failures, opened_at, active_token, probe_started_at = row
             if token is not None and active_token != token:
                 return
             failures = int(failures) + 1
@@ -191,12 +205,7 @@ class PersistentCircuitStateStore:
                     failures,
                     opened_at,
                     None if token is not None else active_token,
-                    None if token is not None else (
-                        connection.execute(
-                            "SELECT probe_started_at FROM provider_circuits WHERE provider_name = ?",
-                            (provider_name,),
-                        ).fetchone()[0]
-                    ),
+                    None if token is not None else probe_started_at,
                     now,
                     provider_name,
                 ),
@@ -219,7 +228,8 @@ class PersistentCircuitStateStore:
                 (provider_name,),
             ).fetchone()
         if row is None or row[1] is None:
-            return CircuitSnapshot(provider_name, "closed", 0 if row is None else int(row[0]), 0.0)
+            failures = 0 if row is None else int(row[0])
+            return CircuitSnapshot(provider_name, "closed", failures, 0.0)
         failures, opened_at = int(row[0]), float(row[1])
         retry_after = max(0.0, recovery_timeout - (now - opened_at))
         return CircuitSnapshot(
@@ -297,7 +307,10 @@ class CircuitBreaker:
     def release_probe(self, token: object | None = None) -> None:
         """Release only the half-open probe reserved by the matching request."""
         if self._state_store is not None:
-            self._state_store.release_probe(self.provider_name, token)
+            reservation = token if token is not None else self._legacy_probe_token
+            self._state_store.release_probe(self.provider_name, reservation)
+            if reservation is self._legacy_probe_token:
+                self._legacy_probe_token = None
             return
         with self._lock:
             reservation = token if token is not None else self._legacy_probe_token
@@ -308,7 +321,10 @@ class CircuitBreaker:
 
     def record_success(self, token: object | None = None) -> None:
         if self._state_store is not None:
-            self._state_store.record_success(self.provider_name, token)
+            reservation = token if token is not None else self._legacy_probe_token
+            self._state_store.record_success(self.provider_name, reservation)
+            if reservation is self._legacy_probe_token:
+                self._legacy_probe_token = None
             return
         with self._lock:
             if token is not None:
@@ -327,12 +343,15 @@ class CircuitBreaker:
 
     def record_failure(self, token: object | None = None) -> None:
         if self._state_store is not None:
+            reservation = token if token is not None else self._legacy_probe_token
             self._state_store.record_failure(
                 self.provider_name,
                 failure_threshold=self.failure_threshold,
-                token=token,
+                token=reservation,
                 now=self._clock(),
             )
+            if reservation is self._legacy_probe_token:
+                self._legacy_probe_token = None
             return
         with self._lock:
             if token is not None and token is not self._probe_token:
