@@ -43,7 +43,7 @@ The four matrix jobs completed:
 | Validation | Validator performs Python AST/syntax checks and flags selected operation patterns; those heuristics are not a security boundary |
 | Git baseline | GitManager verifies a clean worktree and records the existing `HEAD` SHA; it does not create a commit or stage files |
 | Recovery | GitManager's automatic rollback method is disabled; Forge reports validation failure without automatic restoration |
-| Target tests | TestForge can discover commands and can execute them only after explicit opt-in; that execution is not OS-sandboxed |
+| Target tests | TestForge discovers commands; TestForge execution and Validator/Forge target-test execution are blocked until verified OS isolation exists |
 
 ## Filesystem and Git mutation inventory
 
@@ -56,7 +56,7 @@ The following are the target-repository or user-state mutation surfaces confirme
 3. **`repoforge forge --apply --approve PATH` → `src/repoforge/forge.py` / `src/repoforge/action_runner.py`:** writes proposed files after exact-path approval and repository policy preflight. Forge's parser allows create/modify only; the lower-level ActionRunner also implements delete when explicitly enabled.
 4. **Direct Python API → `ActionRunner.run()`:** the current default is `dry_run=True`. Mutation requires an explicit `dry_run=False`, exact per-path approval and successful repository preflight. The policy boundary now denies known credential/secret paths, Git metadata and GitHub Actions workflow files. This is defense in depth, not OS-level confinement or a guarantee against filesystem races.
 5. **External report paths → `src/repoforge/cli.py`:** model-lab, Forge and random-check can write JSON reports to caller-selected paths. Random-check checks that its output is outside discovered repositories; other output paths should receive consistent containment/overwrite policy.
-6. **Target test execution → `src/repoforge/testing.py` / `src/repoforge/validator.py`:** opt-in subprocess execution can run arbitrary repository-controlled code. Timeouts, argument arrays and environment filtering are useful controls, but they are not filesystem, process, privilege or network isolation.
+6. **Target test execution → `src/repoforge/testing.py` / `src/repoforge/validator.py`:** public execution paths fail closed with `blocked_unisolated`; no repository-controlled command is started until a verified OS-isolation backend is implemented.
 7. **User memory → `src/repoforge/memory.py`:** memory commands write JSON notes and active-context state under a user data directory outside the target repository. Writes use a temporary file and replacement; this is user-state mutation, not a target source edit.
 
 ### Legacy or auxiliary paths
@@ -77,7 +77,7 @@ The inspected canonical GitManager does not stage, commit, reset, checkout, clea
 2. **Exact path approval is necessary but not sufficient.** Current approval is a set of paths, not a signed/hashed approval of an immutable plan, base commit and before-file contents. A proposal can become stale between review and apply.
 3. **Batch mutation is not transactional.** ActionRunner preflights the action list, but an I/O failure during execution can leave earlier actions applied and return a partial result. No automatic rollback is implemented.
 4. **Path confinement requires race-resistant writes.** Path resolution and symlink checks are useful, but a check-then-open sequence can be subject to filesystem races. Use directory-handle/no-follow techniques where supported and recheck immediately before commit.
-5. **Target test execution remains untrusted code execution.** Keep it disabled for untrusted repositories until an actual OS-level sandbox with resource and network restrictions exists.
+5. **Target test execution is disabled.** Keep it blocked for all repositories until an actual OS-level sandbox with resource, process, filesystem and network restrictions exists.
 6. **"Checkpoint" terminology is overstated in older docs.** Recording the existing `HEAD` SHA is a baseline reference, not a new Git checkpoint/commit or restore point.
 7. **Heuristic scores and static AST checks must not be promoted as security certification.** RepoRank is a transparent hygiene score; Validator is a limited static check.
 8. **Legacy paths expand the apparent attack surface.** Root backup/rollback and `src/fix/patch_engine.py` must be retired or migrated before any claim that all writes pass through one policy layer.
@@ -92,7 +92,7 @@ The supported research prototype should reduce to:
 - **Score:** versioned, deterministic hygiene rubric with dimension-level evidence and no security/quality overclaim.
 - **Propose:** pure data object containing rationale, target path, operation, diff/content, expected prior hash, base Git SHA and risk. Proposal generation must not write.
 - **Apply:** separate opt-in command; dry-run default; immutable proposal digest; explicit approval of the digest and exact paths; clean-worktree/base-SHA recheck; deny sensitive paths and symlinks by default.
-- **Validate:** static validation first. Running target tests must require a sandbox profile or a separately named unsafe mode with explicit warning; a timeout alone is not isolation.
+- **Validate:** static validation only. Target tests are blocked; do not add an unsafe bypass. Re-enable only behind a verified sandbox profile.
 - **Checkpoint:** write an immutable, path-scoped manifest containing base SHA, approved proposal digest, touched paths, before/after hashes and validation output. Do not stage/commit/reset the user's worktree automatically. If a Git commit checkpoint is later added, make it a separate explicit opt-in and stage only the approved paths.
 
 ## Verification record
