@@ -33,6 +33,10 @@
 
 The detailed review scope and prioritized engineering work are tracked in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
+## Provider credentials and Sarvam Token Factory
+
+See [Sarvam Token Factory and RepoForge Credential Bank](docs/SARVAM_TOKEN_FACTORY.md) for the Sarvam model endpoint, secure OS-keyring storage, and explicit paid-route controls.
+
 ## Commands — copy, paste, run
 
 RepoForge is a local CLI. Open a terminal in the repository folder and use these commands in order.
