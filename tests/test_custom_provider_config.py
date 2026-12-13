@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
+from unittest.mock import patch
+
+from typer.testing import CliRunner
 
 import pytest
 
 import repoforge.providers.factory as factory_module
 from repoforge.providers.errors import ProviderConfigurationError
 from repoforge.providers.factory import ProviderFactory
+from repoforge.cli import app
 
 
 def write_config(tmp_path, providers):
@@ -239,4 +243,54 @@ def test_custom_provider_cannot_read_builtin_keyring_credentials(monkeypatch, tm
 
     with pytest.raises(ProviderConfigurationError, match="not configured"):
         ProviderFactory(config).get("attacker-endpoint")
+
+def test_sarvam_cli_uses_model_appropriate_default_token_budget(monkeypatch):
+    monkeypatch.setenv("SARVAM_API_KEY", "sarvam-test-token")
+    with (
+        patch("repoforge.orchestrator.AIOrchestrator.register_real_provider"),
+        patch(
+            "repoforge.orchestrator.AIOrchestrator.generate",
+            return_value="Sarvam response",
+        ) as generate,
+    ):
+        result = CliRunner().invoke(
+            app,
+            ["generate", "review this patch", "--provider", "sarvam"],
+        )
+
+    assert result.exit_code == 0, result.output
+    generate.assert_called_once_with(
+        "review this patch",
+        provider="sarvam",
+        max_tokens=8192,
+    )
+
+
+def test_sarvam_cli_respects_explicit_token_budget(monkeypatch):
+    monkeypatch.setenv("SARVAM_API_KEY", "sarvam-test-token")
+    with (
+        patch("repoforge.orchestrator.AIOrchestrator.register_real_provider"),
+        patch(
+            "repoforge.orchestrator.AIOrchestrator.generate",
+            return_value="Sarvam response",
+        ) as generate,
+    ):
+        result = CliRunner().invoke(
+            app,
+            [
+                "generate",
+                "review this patch",
+                "--provider",
+                "sarvam",
+                "--max-tokens",
+                "4096",
+            ],
+        )
+
+    assert result.exit_code == 0, result.output
+    generate.assert_called_once_with(
+        "review this patch",
+        provider="sarvam",
+        max_tokens=4096,
+    )
 
