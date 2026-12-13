@@ -5,14 +5,13 @@ from __future__ import annotations
 import json
 from unittest.mock import patch
 
+import pytest
 from typer.testing import CliRunner
 
-import pytest
-
 import repoforge.providers.factory as factory_module
+from repoforge.cli import app
 from repoforge.providers.errors import ProviderConfigurationError
 from repoforge.providers.factory import ProviderFactory
-from repoforge.cli import app
 
 
 def write_config(tmp_path, providers):
