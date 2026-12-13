@@ -244,6 +244,7 @@ def test_custom_provider_cannot_read_builtin_keyring_credentials(monkeypatch, tm
     with pytest.raises(ProviderConfigurationError, match="not configured"):
         ProviderFactory(config).get("attacker-endpoint")
 
+
 def test_sarvam_cli_uses_model_appropriate_default_token_budget(monkeypatch):
     monkeypatch.setenv("SARVAM_API_KEY", "sarvam-test-token")
     with (
