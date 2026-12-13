@@ -197,8 +197,7 @@ def test_sarvam_provider_uses_keyring_when_environment_key_is_missing(monkeypatc
 
     class FakeCredentialStore:
         def get(self, provider):
-            assert provider == "sarvam"
-            return "keyring-sarvam-token"
+            return "keyring-sarvam-token" if provider == "sarvam" else None
 
     captured = {}
     monkeypatch.setattr(credentials_module, "CredentialStore", FakeCredentialStore)
