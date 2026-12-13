@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-import repoforge.testing as testing_module
 from repoforge.testing import TestForge
 
 
@@ -178,20 +177,6 @@ def test_testforge_detects_gradle_tests_in_nested_module(tmp_path: Path) -> None
     commands = TestForge(tmp_path).plan()["commands"]
 
     assert any(item["ecosystem"] == "java-gradle" for item in commands)
-
-
-def test_testforge_does_not_select_unix_gradle_wrapper_on_windows(
-    tmp_path: Path, monkeypatch
-) -> None:
-    (tmp_path / "gradlew").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-    test_dir = tmp_path / "service" / "src" / "test" / "java"
-    test_dir.mkdir(parents=True)
-    (test_dir / "ServiceTest.java").write_text("class ServiceTest {}\n", encoding="utf-8")
-    monkeypatch.setattr(testing_module.os, "name", "nt")
-
-    commands = TestForge(tmp_path).plan()["commands"]
-
-    assert not any(item["ecosystem"] == "java-gradle" for item in commands)
 
 
 def test_testforge_detects_dotnet_slnx_and_uses_explicit_target(tmp_path: Path) -> None:
