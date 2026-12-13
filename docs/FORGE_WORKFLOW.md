@@ -40,8 +40,9 @@ Application requires a clean Git working tree, a non-protected branch, and
 approval for every exact target path. Deletions are disabled. The action runner
 preflights the full batch before writing. A blocked action batch is not applied.
 
-Add `--run-tests` only for repositories you trust. Target tests execute
-repository-controlled code and are **not OS-sandboxed**. This command is not
+`--run-tests` is currently blocked because target tests execute
+repository-controlled code and no verified OS sandbox exists. The CLI returns a
+nonzero status rather than launching target code. This command is not
 a security boundary and is not a production autonomous coding guarantee.
 
 ## Report file
