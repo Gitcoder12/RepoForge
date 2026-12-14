@@ -93,6 +93,13 @@ def validate(
             test_timeout=test_timeout,
         )
     )
+    if result.get("test_run", {}).get("status") == "blocked_unisolated":
+        typer.echo(
+            "Target test execution is blocked: no verified OS isolation backend.",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
     if result.get("passed"):
         typer.echo("Static validation passed.")
         test_status = result.get("test_run", {}).get("status")
@@ -379,11 +386,11 @@ def test_command(
     execute: bool = typer.Option(
         False,
         "--execute",
-        help="Execute detected test commands. Only use this for repositories you trust.",
+        help="Execution is blocked until a verified OS-isolation backend is available.",
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
 ) -> None:
-    """Discover test commands; execution is opt-in and is not sandboxed."""
+    """Discover test commands; execution fails closed until OS isolation is verified."""
     from repoforge.testing import TestForge
 
     try:
@@ -393,7 +400,7 @@ def test_command(
         raise typer.Exit(code=2) from exc
 
     typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
-    if execute and result["status"] in {"failed", "scan_incomplete"}:
+    if execute and result["status"] in {"failed", "scan_incomplete", "blocked_unisolated"}:
         raise typer.Exit(code=1)
 
 
@@ -755,57 +762,106 @@ def favorite_remove(
     typer.echo("Favourite removed." if removed else "Favourite not found.")
 
 
-@app.command("quasar")
-def quasar_command(
-    repo_path: Path = typer.Argument(Path("."), exists=True, file_okay=False, readable=True),
-    max_files: int = typer.Option(20_000, "--max-files", min=1, max=200_000),
-    max_file_bytes: int = typer.Option(2_000_000, "--max-file-bytes", min=1),
-    max_depth: int = typer.Option(12, "--max-depth", min=0, max=30),
-    output: Path | None = typer.Option(None, "--output", "-o", help="Optional JSON report path."),
-) -> None:
-    """Run QUASAR's bounded, read-only repository quality analysis."""
-    from repoforge.quasar import QuasarEngine
-
-    try:
-        report = QuasarEngine(
-            repo_path,
-            max_files=max_files,
-            max_file_bytes=max_file_bytes,
-            max_depth=max_depth,
-        ).run()
-        rendered = json.dumps(report, indent=2, ensure_ascii=False)
-        if output is not None:
-            destination = output.expanduser()
-            if destination.is_symlink():
-                raise ValueError("report output must not be a symlink")
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            destination.write_text(rendered + "\n", encoding="utf-8")
-            typer.echo(f"QUASAR report written to {destination}")
-        else:
-            typer.echo(rendered)
-    except (OSError, ValueError) as exc:
-        typer.echo(f"QUASAR failed safely: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
-
-
-@app.command("quasar-learn")
-def quasar_learn_command(
-    report_path: Path = typer.Argument(..., exists=True, dir_okay=False, readable=True),
-    history: Path = typer.Option(
-        Path.home() / ".repoforge" / "quasar" / "history.json",
-        "--history",
-        help="Bounded feedback history path; keep it outside scanned repositories.",
+@app.command("repos")
+def repos_command(
+    query: str = typer.Argument(..., help="GitHub repository search expression."),
+    output: Path = typer.Option(
+        Path.home() / ".repoforge" / "repositories.json",
+        "--output",
+        help="Local metadata inventory destination.",
     ),
+    token: str | None = typer.Option(
+        None,
+        "--token",
+        envvar="GITHUB_TOKEN",
+        help="Optional GitHub token; never written to the inventory.",
+    ),
+    max_pages: int = typer.Option(3, "--max-pages", min=1, max=10),
+    per_page: int = typer.Option(100, "--per-page", min=1, max=100),
+    timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
 ) -> None:
-    """Run QUASAR's NEUTRON feedback loop; never modify source code."""
-    from repoforge.quasar import QuasarFeedback
+    """Discover public GitHub repositories and merge metadata into the local Repos Box."""
+    from repoforge.repo_inventory import (
+        discover_github_repositories,
+        load_repository_inventory,
+        merge_repository_inventory,
+        save_repository_inventory,
+    )
 
     try:
-        report = json.loads(report_path.read_text(encoding="utf-8"))
-        if not isinstance(report, dict):
-            raise ValueError("report must be a JSON object")
-        result = QuasarFeedback(history).observe(report)
-    except (OSError, json.JSONDecodeError, ValueError) as exc:
-        typer.echo(f"QUASAR feedback failed safely: {exc}", err=True)
+        discovered = discover_github_repositories(
+            query,
+            token=token,
+            timeout=timeout,
+            max_pages=max_pages,
+            per_page=per_page,
+        )
+        existing = load_repository_inventory(output)
+        merged = merge_repository_inventory(existing, discovered["repositories"])
+        save_repository_inventory(output, merged)
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Repository discovery failed safely: {exc}", err=True)
         raise typer.Exit(code=2) from exc
-    typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
+
+    report = {
+        "query": discovered["query"],
+        "discovered_count": discovered.get("returned_count", len(discovered["repositories"])),
+        "inventory_total": len(merged),
+        "pages_fetched": discovered["pages_fetched"],
+        "total_count_reported": discovered["total_count_reported"],
+        "partial": discovered["partial"],
+        "output": str(output.expanduser()),
+        "repositories": merged,
+    }
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
+@app.command("models")
+def models_command(
+    query: str = typer.Argument("", help="Optional model ID/name search text."),
+    provider: str | None = typer.Option(None, "--provider", help="Filter by provider."),
+    refresh: bool = typer.Option(
+        False,
+        "--refresh",
+        help="Fetch public provider catalogues; offline unless --refresh is set.",
+    ),
+    output: Path = typer.Option(
+        Path("data/discovered_models.json"),
+        "--output",
+        help="Local model catalogue path.",
+    ),
+    timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
+) -> None:
+    """Search the local model catalogue; refresh from public sources only when requested."""
+    from repoforge.model_discovery import discover_models, load_catalog, merge_catalog, save_catalog
+
+    try:
+        records = load_catalog(output)
+        if refresh:
+            records = merge_catalog(records, discover_models(timeout=timeout))
+            save_catalog(output, records)
+        query_value = query.casefold().strip()
+        provider_value = provider.casefold().strip() if provider else ""
+        matches = [
+            row
+            for row in records
+            if (not provider_value or str(row.get("provider", "")).casefold() == provider_value)
+            and (
+                not query_value
+                or query_value
+                in " ".join(
+                    str(row.get(field, "")) for field in ("provider", "model_id", "name")
+                ).casefold()
+            )
+        ]
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Model catalogue operation failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    report = {
+        "catalog_total": len(records),
+        "matching_count": len(matches),
+        "refreshed": refresh,
+        "models": matches,
+    }
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))

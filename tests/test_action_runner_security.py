@@ -12,7 +12,7 @@ from repoforge.action_runner import (
 
 def _git_repo(path: Path) -> None:
     subprocess.run(
-        ["git", "init", "-b", "feature/action-runner-tests"],
+        ["git", "init", "-b", "repoforge/repair/security-tests"],
         cwd=path,
         check=True,
         capture_output=True,

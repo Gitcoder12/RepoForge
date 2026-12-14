@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - "test/ark-repoforge-cross-platform-*"
-      - "quasar/*"
   pull_request:
     branches: [main]
 

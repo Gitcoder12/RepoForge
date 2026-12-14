@@ -3,7 +3,7 @@ import subprocess
 from repoforge.action_runner import ActionRunner
 
 
-def _git_repo(path, branch="feature/constitutional-policy"):
+def _git_repo(path, branch="repoforge/repair/test-task"):
     subprocess.run(["git", "init", "-b", branch], cwd=path, check=True, capture_output=True)
     subprocess.run(["git", "config", "user.email", "tests@example.invalid"], cwd=path, check=True)
     subprocess.run(["git", "config", "user.name", "RepoForge Tests"], cwd=path, check=True)
