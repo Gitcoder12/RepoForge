@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
+import functools
 import re
-from functools import lru_cache
 
 
 _TOKEN_PATTERN = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]+")
 
 
-@lru_cache(maxsize=16_384)
+@functools.lru_cache(maxsize=16_384)
 def tokenize(text: str) -> frozenset[str]:
     """Cache immutable normalized tokens for repeated path/symbol ranking."""
     if not isinstance(text, str):
