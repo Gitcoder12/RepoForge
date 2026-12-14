@@ -14,6 +14,7 @@ from repoforge.blacksmith import Blacksmith
 from repoforge.dictionary import CodebaseIndexer
 from repoforge.iteration import revolve_by_goal
 from repoforge.memory import MemoryContextStore
+from repoforge.performance import token_cache_info, tokenize
 from repoforge.testing import TestForge
 from repoforge.validator import Validator
 
@@ -232,7 +233,7 @@ class ForgeWorkflow:
         request: str, repository_dictionary: dict[str, Any], *, limit: int = 16
     ) -> list[str]:
         """Prioritize indexed files whose paths or symbols resemble the requested task."""
-        terms = set(re.findall(r"[a-zA-Z_][a-zA-Z0-9_]+", request.casefold()))
+        terms = set(tokenize(request))
         if "route" in terms:
             terms.add("router")
         if "router" in terms:
@@ -240,13 +241,11 @@ class ForgeWorkflow:
         ranked: list[tuple[int, str]] = []
         for item in repository_dictionary.get("files", []):
             path = item.get("path", "")
-            path_terms = set(re.findall(r"[a-zA-Z_][a-zA-Z0-9_]+", path.casefold()))
+            path_terms = set(tokenize(path))
             symbol_terms = {
                 token
                 for symbol in item.get("symbols", [])
-                for token in re.findall(
-                    r"[a-zA-Z_][a-zA-Z0-9_]+", symbol.get("name", "").casefold()
-                )
+                for token in tokenize(symbol.get("name", ""))
             }
             score = len(terms.intersection(path_terms)) * 3
             score += len(terms.intersection(symbol_terms))
@@ -398,6 +397,7 @@ class ForgeWorkflow:
             "preflight_validation": validation,
             "context_files": [item["path"] for item in repository_context],
             "dictionary_source": dictionary_source,
+            "performance": {"token_cache": token_cache_info()},
             "dictionary_summary": repository_dictionary.get("summary", {}),
             "memory_context": (
                 {
