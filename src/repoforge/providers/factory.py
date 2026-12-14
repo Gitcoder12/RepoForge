@@ -26,7 +26,7 @@ PROVIDER_DEFINITIONS: dict[str, dict[str, Any]] = {
     },
     "openai": {
         "env": "OPENAI_API_KEY",
-        "base_url": None,
+        "base_url": "https://api.openai.com/v1",
         "model": "gpt-4o-mini",
         "kind": "remote",
     },
