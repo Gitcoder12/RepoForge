@@ -22,76 +22,6 @@ def version() -> None:
     typer.echo(f"RepoForge {__version__}")
 
 
-
-deps_app = typer.Typer(
-    name="deps",
-    help="Share downloaded package artifacts while keeping target environments isolated.",
-    no_args_is_help=True,
-    add_completion=False,
-)
-app.add_typer(deps_app, name="deps")
-
-
-@deps_app.command("install")
-def deps_install(
-    repo_path: Path = typer.Argument(..., exists=True, file_okay=False, readable=True),
-    requirements: str = typer.Option("requirements.txt", "--requirements", "-r"),
-    dry_run: bool = typer.Option(False, "--dry-run", help="Resolve without installing packages."),
-    timeout: int = typer.Option(600, "--timeout", min=1, max=1800),
-) -> None:
-    """Install target requirements through the shared cache into that repo's .venv."""
-    from repoforge.dependency_box import DependencyBox, DependencyBoxError
-
-    try:
-        box = DependencyBox()
-        result = box.install(repo_path, requirements, dry_run=dry_run, timeout=timeout)
-    except DependencyBoxError as exc:
-        typer.echo(f"DependencyBox stopped safely: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
-    typer.echo(result.stdout, nl=False)
-    if result.stderr:
-        typer.echo(result.stderr, err=result.returncode != 0, nl=False)
-    typer.echo(f"Shared cache: {box.cache_dir}")
-    if result.returncode:
-        raise typer.Exit(code=result.returncode)
-
-
-@deps_app.command("status")
-def deps_status() -> None:
-    """Show shared package-cache usage and cached wheel count."""
-    from repoforge.dependency_box import DependencyBox, DependencyBoxError
-
-    try:
-        box = DependencyBox()
-        info = box.cache_info()
-        listing = box.cache_list()
-    except DependencyBoxError as exc:
-        typer.echo(f"DependencyBox error: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
-    typer.echo(f"Shared cache: {box.cache_dir}")
-    typer.echo(info.stdout or info.stderr)
-    entries = [line for line in listing.stdout.splitlines() if line.strip()]
-    typer.echo(f"Cache listing lines: {len(entries)}")
-    if info.returncode or listing.returncode:
-        raise typer.Exit(code=1)
-
-
-@deps_app.command("clean")
-def deps_clean(
-    confirm: bool = typer.Option(False, "--confirm", help="Required to purge cached downloads."),
-) -> None:
-    """Purge shared downloads; does not touch installed packages or project environments."""
-    from repoforge.dependency_box import DependencyBox, DependencyBoxError
-
-    try:
-        result = DependencyBox().clean(confirm=confirm)
-    except DependencyBoxError as exc:
-        typer.echo(f"DependencyBox stopped safely: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
-    typer.echo(result.stdout or result.stderr)
-    if result.returncode:
-        raise typer.Exit(code=result.returncode)
-
 @app.command("index")
 def index_command(
     repo_path: Path = typer.Argument(
@@ -823,3 +753,78 @@ def favorite_remove(
         typer.echo(f"Could not remove favourite: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo("Favourite removed." if removed else "Favourite not found.")
+
+
+@app.command("campaign")
+def campaign_command(
+    repositories: list[str] = typer.Argument(
+        ..., help="GitHub repositories in owner/name format; repeat for multiple repositories."
+    ),
+    limit: int = typer.Option(20, "--limit", min=1, max=500),
+    prepare_forks: bool = typer.Option(
+        False, "--prepare-forks", help="Create/verify personal forks and isolated issue workspaces."
+    ),
+    workspace: Path = typer.Option(
+        Path(".repoforge/campaigns"), "--workspace", help="Root for isolated per-issue clones."
+    ),
+    provider: str | None = typer.Option(None, "--provider"),
+    model: str | None = typer.Option(None, "--model"),
+    apply: bool = typer.Option(
+        False, "--apply", help="Apply only exact paths in the approvals file."
+    ),
+    approvals: Path | None = typer.Option(
+        None,
+        "--approvals",
+        exists=True,
+        dir_okay=False,
+        help="JSON map from owner/repo#issue to paths.",
+    ),
+    run_tests: bool = typer.Option(False, "--run-tests"),
+    trust_tests: bool = typer.Option(
+        False, "--trust-tests", help="Confirm that repository-controlled test code is trusted."
+    ),
+    open_prs: bool = typer.Option(
+        False, "--open-prs", help="Push validated changes to the fork and open upstream PRs."
+    ),
+    timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
+    output: Path | None = typer.Option(None, "--output"),
+) -> None:
+    """Discover GitHub issues and optionally repair them in verified personal forks."""
+    from repoforge.issue_campaign import run_issue_campaign
+
+    try:
+        approval_data = {}
+        if approvals is not None:
+            approval_data = json.loads(approvals.read_text(encoding="utf-8"))
+            if not isinstance(approval_data, dict) or any(
+                not isinstance(key, str)
+                or not isinstance(paths, list)
+                or not all(isinstance(path, str) for path in paths)
+                for key, paths in approval_data.items()
+            ):
+                raise ValueError("approvals file must map issue keys to arrays of exact paths")
+        report = run_issue_campaign(
+            repositories,
+            workspace_root=workspace,
+            max_issues_per_repo=limit,
+            prepare_forks=prepare_forks,
+            provider=provider,
+            model=model,
+            apply=apply,
+            approvals=approval_data,
+            run_tests=run_tests,
+            trust_tests=trust_tests,
+            open_prs=open_prs,
+            timeout=timeout,
+        )
+        rendered = json.dumps(report, indent=2, ensure_ascii=False, default=str)
+        if output is not None:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(rendered + "\\n", encoding="utf-8")
+            typer.echo(f"Campaign report written to {output}")
+        typer.echo(rendered)
+        if any(item["status"] == "failed" for item in report["results"]):
+            raise typer.Exit(code=1)
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Issue Campaign failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
