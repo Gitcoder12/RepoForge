@@ -74,16 +74,16 @@ SUGGESTED_MODELS = (
         "Paid OpenRouter API; check current routed pricing.",
     ),
     ModelSuggestion(
-        "Fast, cost-conscious hosted baseline",
-        "deepseek:deepseek-flash",
-        "Useful lower-cost hosted comparison against a frontier model.",
-        "Paid API; pricing and quotas are controlled by DeepSeek.",
-    ),
-    ModelSuggestion(
         "Mistral Small — balanced reasoning and coding via OpenRouter",
         "openrouter:mistralai/mistral-small-4",
         "A current Mistral model-family comparison without a separate Mistral API key.",
         "OpenRouter routed pricing applies; check the live model page before running.",
+    ),
+    ModelSuggestion(
+        "Fast, cost-conscious hosted baseline",
+        "deepseek:deepseek-flash",
+        "Useful lower-cost hosted comparison against a frontier model.",
+        "Paid API; pricing and quotas are controlled by DeepSeek.",
     ),
     ModelSuggestion(
         "Local / privacy-oriented baseline",

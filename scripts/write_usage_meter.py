@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 
@@ -22,29 +23,54 @@ def main() -> int:
         except (OSError, json.JSONDecodeError):
             results_payload = {"report_read_error": True}
 
+    if not isinstance(results_payload, dict):
+        results_payload = {}
+    raw_results = results_payload.get("results", [])
+    if not isinstance(raw_results, list):
+        raw_results = []
+
     key_status = openrouter_key_snapshot(os.getenv("OPENROUTER_API_KEY", "").strip())
     model_rows = []
-    for result in results_payload.get("results", []):
+    for result in raw_results:
+        if not isinstance(result, dict):
+            continue
         cases = result.get("cases", [])
+        if not isinstance(cases, list):
+            cases = []
         limit_errors = [
             case
             for case in cases
-            if "RateLimit" in str(case.get("detail", ""))
-            or "quota" in str(case.get("detail", "")).lower()
-            or "HTTP 402" in str(case.get("detail", ""))
-            or "HTTP 429" in str(case.get("detail", ""))
+            if isinstance(case, dict)
+            and (
+                "RateLimit" in str(case.get("detail", ""))
+                or "quota" in str(case.get("detail", "")).lower()
+                or "HTTP 402" in str(case.get("detail", ""))
+                or "HTTP 429" in str(case.get("detail", ""))
+            )
         ]
         model_rows.append(
             {
-                "provider": result.get("provider"),
-                "model": result.get("model"),
+                "provider": result.get("provider") if isinstance(result.get("provider"), str) else None,
+                "model": result.get("model") if isinstance(result.get("model"), str) else None,
                 "evaluation_status": result.get("status", "not_run"),
-                "passed": result.get("passed", 0),
-                "failed": result.get("failed", 0),
-                "errors": result.get("errors", 0),
-                "average_latency_ms": result.get("average_latency_ms"),
+                "passed": result.get("passed", 0)
+                if isinstance(result.get("passed", 0), int) and not isinstance(result.get("passed", 0), bool)
+                else 0,
+                "failed": result.get("failed", 0)
+                if isinstance(result.get("failed", 0), int) and not isinstance(result.get("failed", 0), bool)
+                else 0,
+                "errors": result.get("errors", 0)
+                if isinstance(result.get("errors", 0), int) and not isinstance(result.get("errors", 0), bool)
+                else 0,
+                "average_latency_ms": result.get("average_latency_ms")
+                if isinstance(result.get("average_latency_ms"), (int, float))
+                and not isinstance(result.get("average_latency_ms"), bool)
+                and math.isfinite(float(result.get("average_latency_ms")))
+                else None,
                 "limit_hit_detected": bool(limit_errors),
-                "limit_error_cases": [case.get("case_id") for case in limit_errors],
+                "limit_error_cases": [
+                    case["case_id"] for case in limit_errors if isinstance(case.get("case_id"), str)
+                ],
             }
         )
 

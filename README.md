@@ -1,26 +1,118 @@
-# RepoForge
+# RepoForge Omega
 
-**Local-first repository engineering toolkit** for inspecting repository structure, measuring engineering-hygiene signals, proposing bounded repairs, and comparing possible repository combinations.
+**Repository engineering with evidence, bounded operations and explicit human control.**
+RepoForge inspects codebases, builds structural context, plans engineering work and supports narrowly approved actions. Its default stance is inspect first—not autonomous mutation by default.
 
-## Quick start
+> **Inspect → Index → Plan → Policy → Approval → Validate → Report**
+
+## Quickstart
+
+Python 3.10+.
 
 ```bash
+git clone https://github.com/Gitcoder12/RepoForge.git && cd RepoForge
 python -m pip install -e ".[dev]"
-repoforge --help
-repoforge blacksmith /path/to/repository
-repoforge megazords /path/to/repository-a /path/to/repository-b
+repoforge forge . "Inspect this repository and propose prioritized improvements"
 ```
 
-## Documentation
+The Forge command defaults to read-only inspection and proposal. Review the plan before considering any write-enabled workflow.
 
-- [User guide](docs/USER_GUIDE.md) — install, CLI, providers, workflows, and safe usage
-- [Omega 1.0 scope and stop line](docs/OMEGA_SCOPE.md) — exactly what works and what does not
-- [Blacksmith & Megazords reference](docs/BLACKSMITH_MEGazords.md) — scoring, repair and comparison behavior
-- [Release readiness](docs/RELEASE_READINESS.md) — acceptance gates
-- [Model Lab](docs/MODEL_LAB.md) — explicit model endpoint evaluation
-- [Contributor guide](START_HERE.md) — source map and contribution workflow
-- [File index](FILE_INDEX.md) — alphabetical repository inventory
+## Core engine
 
-## Current status
+- **Blacksmith:** bounded repository inspection, engineering-signal ranking and safe repair previews; `--apply` is opt-in.
+- **RepoDictionary:** indexes source files, symbols, imports and local dependency relationships within configured scan bounds.
+- **Forge:** coordinates repository context, strategy, policy checks, approved actions and validation.
+- **Iteration engine (`repoforge.iteration`):** ROTATE strategy order, REVOLVE around an explicit goal, bounded SWEEP, capped CYCLE and RECYCLE only after validation.
+- **Performance engine:** immutable normalized path/symbol tokens use a 16,384-entry LRU cache with hit/miss telemetry.
+- **TestForge:** discovers supported test commands, including one canonical target from a root Makefile through bounded, read-only text inspection. It does not evaluate Makefile expressions during discovery.
+- **Provider routing:** explicit primary provider and optional ordered standby providers; fallback behavior is policy-controlled, not a silent mock or automatic paid-provider switch.
 
-Package metadata remains **0.6.0**. Omega 1.0 is a stabilization target, not a published or verified release. Blacksmith's automatic write is limited to creating a missing generic `.gitignore`; Megazords produces heuristic recommendations and does not combine or modify repositories. Test execution against target repositories is not OS-sandboxed.
+## Security and isolation
+
+| Boundary | Enforced behavior |
+|---|---|
+| OS credential storage | Optional `vault` extra uses Windows Credential Manager, macOS Keychain or Linux Secret Service; plaintext/file keyring backends are rejected. |
+| Built-in OpenAI | Endpoint is pinned to `https://api.openai.com/v1`; repository `.env` cannot redirect it. |
+| Custom remote providers | Require HTTPS and a dedicated `REPOFORGE_CUSTOM_<NAME>_API_KEY`; no aliasing built-in provider keys or keyring slots. |
+| Custom local providers | Must use loopback HTTP(S), declare no credential variable and receive only a non-secret no-auth placeholder. |
+| Repository `.env` | Only `REPOFORGE_PROVIDER_CONFIG` is loaded; keys, endpoint overrides, proxy and TLS variables are ignored. |
+| Mutation and tests | Forge is read-only by default; writes require explicit apply/approval policy. Test discovery is read-only; TestForge execution is currently blocked pending a verified OS-isolation backend. |
+
+Store a provider token without putting it in shell history (install the optional vault extra first):
+
+```bash
+python -m pip install -e ".[vault]"
+repoforge credentials set sarvam
+repoforge credentials list
+```
+
+## CLI and verification
+
+| Command | Purpose |
+|---|---|
+| `repoforge --help` / `repoforge version` | Discover commands / show package version. |
+| `repoforge blacksmith .` | Inspect and preview; `--apply` is explicit. |
+| `repoforge test .` | Discover test commands; no execution by default. |
+| `repoforge validate .` | Static validation; `--run-tests` is explicit opt-in. |
+| `repoforge forge . "..."` | Read-only plan by default; provider and apply options are explicit. |
+| `repoforge providers` / `repoforge generate "..." --provider sarvam` | List provider readiness / explicitly select a provider. |
+| `repoforge credentials set|list|remove <provider>` | Manage OS-keyring credentials (requires `.[vault]`). |
+
+Built-in provider IDs: `deepseek`, `openai`, `openrouter`, `groq`, `sarvam` and local `ollama`. Custom remote providers require dedicated credential slots.
+
+Run verification from the repository root:
+
+```bash
+pytest -q
+ruff check .
+ruff format --check .
+```
+
+## Engineering navigation
+
+- [Architecture mind map](docs/ARCHITECTURE_MIND_MAP.md) · [Example catalogue](docs/EXAMPLE_CATALOGUE.md).
+- [Extensions and integrations](docs/EXTENSIONS_AND_INTEGRATIONS.md) distinguishes installable extras from proposals.
+- [Benchmark evidence](docs/REPOFORGE_BENCHMARKS.md) separates CI success from unmeasured repair performance.
+- [Project status](PROJECT_STATUS.md) · [Contributor guide](START_HERE.md) · [Demos](docs/DEMOS.md).
+
+## Limits and status
+
+RepoForge `0.6.0` is an active development prototype, not a certified autonomous repair platform. A subprocess timeout is not isolation. Test execution against untrusted repositories requires a verified OS-level sandbox that this release does not claim. RepoRank is a hygiene heuristic, not a semantic quality score. Repair throughput and field regression rate remain unmeasured. Rollback has bounded regression coverage, but no crash or power-loss guarantee.
+
+
+## Provider contract
+
+Sarvam Token Factory setup, secure OS-keyring storage, and paid-route controls are documented in [Sarvam Token Factory and RepoForge Credential Bank](docs/SARVAM_TOKEN_FACTORY.md).
+
+- Provider selection is explicit. `repoforge generate` accepts `--provider`, optional `--standby` entries or `--route-config`.
+- The built-in OpenAI adapter receives its fixed official base URL; the repository config cannot replace it.
+- Custom provider definitions are metadata only: name, environment-variable name, base URL, model and `remote`/`local` kind.
+- Remote custom endpoints must use HTTPS. Local custom endpoints must resolve to loopback.
+- A custom provider cannot claim a built-in provider name or read that provider’s keyring entry.
+- Missing credentials and provider errors fail explicitly; no fake completion is substituted.
+
+## Execution contract
+
+- `repoforge forge` without `--apply` inspects and proposes; it does not perform the requested mutation.
+- A write-enabled Forge run requires explicit apply intent and exact approved paths.
+- `repoforge blacksmith` previews repairs; safe create-if-absent changes require `--apply`.
+- `repoforge test` discovers commands first. TestForge execution remains blocked until a verified OS-isolation backend is available; do not run untrusted target code.
+- `repoforge validate` is static by default; `--run-tests` is an explicit opt-in for trusted repositories and is not a sandbox.
+- Neither a timeout nor a sanitized subprocess environment makes arbitrary target code sandboxed.
+
+## Configuration boundaries
+
+- Keep provider definitions in a user-controlled JSON file referenced by `REPOFORGE_PROVIDER_CONFIG`.
+- Keep secrets in the OS keyring or the explicitly named provider environment variable—not in JSON or `.env`.
+- The `.env` allowlist is intentionally one variable wide: `REPOFORGE_PROVIDER_CONFIG`.
+- `repoforge credentials list` reports readiness only; it never prints token values.
+- If a secure OS keyring backend is unavailable, credential storage fails closed rather than falling back to plaintext.
+
+**License:** MIT — see [LICENSE](LICENSE).
+
+## Omega 1.0 stabilization
+
+Omega 1.0 is a stabilization target, not a published release. See the [scope](docs/OMEGA_SCOPE.md), [release acceptance gates](docs/RELEASE_READINESS.md), [user guide](docs/USER_GUIDE.md), [branch safety record](docs/BRANCH_CLEANUP.md), and [file index](FILE_INDEX.md). The release remains blocked until every gate is evidenced on the exact release commit.
+
+Model Lab is a bounded, explicit response-contract suite. The Usage Meter reports aggregate OpenRouter budget metadata and sanitized evaluation results; neither is a model leaderboard or a guarantee of provider quota.
+
