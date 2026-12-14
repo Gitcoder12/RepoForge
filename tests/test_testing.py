@@ -5,6 +5,7 @@ from __future__ import annotations
 import io
 import subprocess
 import sys
+from types import TracebackType
 from pathlib import Path
 
 import pytest
@@ -38,6 +39,34 @@ class FakeProcess:
 
     def kill(self) -> None:
         self.killed = True
+
+    def __enter__(self) -> FakeProcess:
+        """Return this fake process as a context manager."""
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_value: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> bool:
+        """Leave exception handling to the caller."""
+        return False
+
+    def communicate(
+        self, input: bytes | None = None, timeout: float | None = None
+    ) -> tuple[bytes, bytes]:
+        """Return empty stdout and stderr streams."""
+        return (b"", b"")
+
+    def poll(self) -> int | None:
+        """Return the fake process exit code when available."""
+        return None
+
+    @property
+    def args(self) -> list[str]:
+        """Return the command passed to the fake process."""
+        return self.command
 
 
 def test_testforge_plans_python_tests_without_executing(tmp_path: Path, monkeypatch):
@@ -150,6 +179,12 @@ def test_testforge_reports_timeout_and_kills_process(tmp_path: Path, monkeypatch
     fake_process = FakeProcess(["python", "-m", "pytest"], timeout=True)
 
     monkeypatch.setattr(subprocess, "Popen", lambda *args, **kwargs: fake_process)
+    monkeypatch.setattr(
+        subprocess, "run",
+        lambda *args, **kwargs: subprocess.CompletedProcess(
+            args[0], 1, stdout=b"", stderr=b"denied"
+        ),
+    )
     report = TestForge(tmp_path).run(execute=True, timeout=2)
 
     assert report["status"] == "failed"
@@ -333,3 +368,15 @@ def test_testforge_uses_windows_process_tree_termination(monkeypatch):
     assert captured["command"] == ["taskkill", "/PID", "321", "/T", "/F"]
     assert captured["timeout"] == 10
     assert process.killed is True
+
+def test_testforge_does_not_select_unix_gradle_wrapper_on_windows(tmp_path: Path, monkeypatch):
+    (tmp_path / "gradlew").write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+    test_dir = tmp_path / "service" / "src" / "test" / "java"
+    test_dir.mkdir(parents=True)
+    (test_dir / "ServiceTest.java").write_text("class ServiceTest {}\\n", encoding="utf-8")
+    monkeypatch.setattr(testing_module.os, "name", "nt")
+
+    commands = TestForge(tmp_path).plan()["commands"]
+
+    assert not any(item["ecosystem"] == "java-gradle" for item in commands)
+
