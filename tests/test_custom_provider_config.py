@@ -398,3 +398,4 @@ def test_repo_dotenv_cannot_supply_provider_keys_or_redirect_endpoints(monkeypat
     assert "OPENAI_BASE_URL" not in os.environ
     assert "OPENAI_API_BASE" not in os.environ
     assert os.environ["REPOFORGE_PROVIDER_CONFIG"] == "providers.json"
+    os.environ.pop("REPOFORGE_PROVIDER_CONFIG", None)
