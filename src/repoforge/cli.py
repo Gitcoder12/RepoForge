@@ -341,7 +341,9 @@ def generate(
             if standby:
                 from repoforge.providers.failover import StandbyProviderPool
 
-                token_budget = output_budget((provider.strip().lower(), *(name.strip().lower() for name in standby)))
+                token_budget = output_budget(
+                    (provider.strip().lower(), *(name.strip().lower() for name in standby))
+                )
                 route = StandbyProviderPool.from_factory(
                     primary_name=provider.strip().lower(),
                     standby_names=tuple(name.strip().lower() for name in standby),
