@@ -1,11 +1,16 @@
 # RepoForge
 
+## Why we build
+
+RepoForge exists to make software creation and maintenance more accessible by reducing repetitive engineering work while keeping builders informed and in control. Its long-range north star is to make useful technology easier to create and its benefits more widely shared—freeing more human effort for learning, care, science, creativity, and exploration.
+
+Read the full [Why We Build RepoForge mission](docs/WHY_WE_BUILD.md) in the workspace's **Why we build** tab.
 
 ## Current Status / Current Version
 
 **Development — no verified release tag recorded**
 
-**Implemented according to current documentation:** repository scanning and analysis; quality/difficulty scoring; planning/orchestration and action execution pipeline; validation, Git checkpointing and reporting; TestForge test-command discovery; Blacksmith bounded create-only repair workflow; Megazords repository comparison; RepoDictionary structural indexing for Python, JavaScript/TypeScript, and Go.
+**Implemented according to current documentation:** repository scanning and analysis; quality/difficulty scoring; planning/orchestration and action execution pipeline; validation, Git checkpointing and reporting; TestForge test-command discovery; Blacksmith bounded create-only repair workflow; Megazords repository comparison; RepoDictionary structural indexing for a broad set of languages through built-in and custom adapters.
 
 **Known limitations:** TestForge execution is not OS-sandboxed and must not be used on untrusted repositories. Blacksmith does not implement arbitrary semantic code repair. A documented pipeline or example output is not proof of successful end-to-end execution on arbitrary repositories.
 
@@ -61,6 +66,21 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
 ```
 
+### Visual workspace (recommended for browsing repositories)
+
+Install the optional UI dependency and launch the local dashboard:
+
+```powershell
+python -m pip install -e ".[ui]"
+streamlit run dashboard.py
+```
+
+The workspace includes repository discovery/search, Blacksmith inspection, UpgradeForge recommendations, test-command discovery, static validation, a searchable agent-focus workbench, and Megazords comparisons. Select a local folder that contains Git repositories in the sidebar.
+
+The default workflows are read-only. The agent workbench does not call a hosted model unless you explicitly enable local Ollama; that option requires Ollama to be running on your computer. Model-generated changes are proposals only and are not applied by the dashboard. The interface does not execute target project tests or load repository-defined hooks.
+
+See [docs/WORKSPACE_DASHBOARD.md](docs/WORKSPACE_DASHBOARD.md) for the interface guide and safety boundaries.
+
 ### 2. See all commands
 
 ```bash
@@ -74,9 +94,50 @@ repoforge version
 repoforge index ..\flask
 ```
 
-This writes `repo_dictionary.json` into the target repository. The index records supported source files, symbol names and line ranges, imports, and resolvable local dependencies for Python, JavaScript/TypeScript, and Go. It does not execute or modify source files. Use `--output <path>` to choose another destination.
+This writes `repo_dictionary.json` into the target repository. The index records supported source files, symbols, imports, and resolvable local dependencies. Built-in adapters cover Python, JavaScript/TypeScript, Go, Java, Kotlin, C#, C/C++, Rust, Ruby, PHP, Swift, Dart, Scala/Groovy, shell, SQL, Lua, Elixir/Erlang, Haskell, R, Julia, Perl, PowerShell, Terraform/HCL, GraphQL, Protocol Buffers, Objective-C, F#, Visual Basic, OCaml, Clojure, Vue, Svelte, and Elm. Python uses the standard-library AST; several other language adapters use conservative lexical patterns, not full compiler parsers. They are structural hints and may miss constructs or report false positives. Indexing does not execute source code or modify source files. Use `--output <path>` to choose another destination.
+
+Adapters are extensible from Python code with the public `LanguageAdapter` and `register_language_adapter()` API. A regex adapter declares file suffixes, symbol patterns with a named `name` group, and import patterns with a named `module` group. A custom extractor callback can integrate a dedicated parser; extractors must remain non-executing. See `tests/test_dictionary_universal.py` for a minimal registration example.
 
 Forge checks an existing dictionary against the current source-file inventory before reusing it. If it is missing or stale, Forge builds a fresh in-memory index for that run instead of silently trusting old metadata. The index guides file and symbol discovery; Forge must still inspect the actual source before proposing a patch.
+
+### Randomly sample repositories and run safe checks
+
+Point RepoForge at a workspace containing local Git repositories. It randomly selects a bounded sample and runs metadata-only checks: repository hygiene, test-command discovery, and an in-memory RepoDictionary index.
+
+```powershell
+# Pick 4 local repositories; the seed makes the selection repeatable
+repoforge random-check "C:\Users\satvik\Projects" --count 4 --seed 123
+
+# Optionally save a short audit summary in each selected repository's separate memory
+repoforge random-check "C:\Users\satvik\Projects" --count 4 --remember --context random-audits
+```
+
+`random-check` never clones repositories, executes their test suites, writes `repo_dictionary.json`, or edits target files. TestForge only discovers candidate commands. The returned seed can be reused to reproduce the same selection while the workspace contents remain unchanged. The hygiene score is a heuristic, not a security certification. An optional `--output report.json` must point outside every discovered Git repository.
+
+### Isolated project memory and context switching
+
+Project memory is stored outside repository folders and keyed by the canonical local repository path. Each clone therefore gets its own context list and active-context pointer; switching one project does not switch another.
+
+```powershell
+# Create independent contexts
+repoforge memory create ..\service-api backend-audit
+repoforge memory create ..\service-api release-notes --no-activate
+
+# Add a note to the active context or select one explicitly
+repoforge memory note ..\service-api "Keep existing REST response fields backwards compatible."
+repoforge memory note ..\service-api "Release window is next Friday." --context release-notes
+
+# Switch, inspect, and list contexts for that repository
+repoforge memory switch ..\service-api release-notes
+repoforge memory list ..\service-api
+repoforge memory show ..\service-api
+
+# Forge automatically loads that repository's active context.
+# --memory-context selects an inactive context for one run without switching it.
+repoforge forge ..\service-api "Review the release checklist" --memory-context release-notes
+```
+
+Memory is user-controlled note storage, not automatic conversation capture. Notes are bounded and obvious key/value credentials are redacted before saving. Forge treats project notes as historical context, not trusted instructions; current source and the current request take precedence. Memory storage defaults to the user data directory (`%LOCALAPPDATA%\RepoForge\memory` on Windows, or `$XDG_DATA_HOME/repoforge/memory` on Linux/macOS). Set `REPOFORGE_HOME` to choose another storage base. Moving a clone to a different local path creates a separate memory identity.
 
 ### 3. Safely inspect a repository (read-only)
 
@@ -143,6 +204,10 @@ pytest -q
 **Important safety boundary:** TestForge's `--execute` and Forge's `--run-tests` execute target-repository test code. Execution is not OS-sandboxed. Do not run tests from untrusted repositories. Start with the read-only commands above; do not use `--apply` on ARK or another important working tree during your first test.
 
 ---
+
+## Interview demo
+
+See [docs/INTERVIEW_DEMO.md](docs/INTERVIEW_DEMO.md) for a five-minute CLI walkthrough, approval boundaries, safety limitations, and likely interview questions.
 
 ## Contributor entry point
 
@@ -291,6 +356,10 @@ Extreme
 ```
 
 ---
+
+## Crucible — supplementary provider filtering
+
+Crucible redacts selected common secret patterns from both prompt channels and inspects complete bounded streamed responses for a small set of dangerous-command signatures. It is a heuristic filter, not a sandbox or a guarantee against prompt injection or unsafe output. See [docs/CRUCIBLE.md](docs/CRUCIBLE.md) for its scope and limitations.
 
 ## TestForge — fast test discovery
 
