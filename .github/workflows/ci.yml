@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, ai-upgrade-2026-11-13, feat/repoforge-mastery-foundation]
+    branches: [main]
   pull_request:
-    branches: [main, fix/canonical-package-layout, ai-upgrade-2026-11-13]
+    branches: [main, fix/canonical-package-layout]
 
 permissions:
   contents: read
@@ -36,3 +36,5 @@ jobs:
         run: |
           repoforge --help
           repoforge version
+          repoforge providers
+          repoforge generate --help
