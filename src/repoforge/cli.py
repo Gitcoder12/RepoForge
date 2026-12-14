@@ -93,23 +93,13 @@ def validate(
             test_timeout=test_timeout,
         )
     )
-    if result.get("test_run", {}).get("status") == "blocked_unisolated":
-        typer.echo(
-            "Target test execution is blocked: no verified OS isolation backend.",
-            err=True,
-        )
-        raise typer.Exit(code=2)
-
     if result.get("passed"):
         typer.echo("Static validation passed.")
         test_status = result.get("test_run", {}).get("status")
         if test_status == "passed":
             typer.echo("Target test suite passed.")
         elif test_status == "skipped":
-            typer.echo("Target tests were not executed.")
-        elif test_status == "blocked_unisolated":
-            typer.echo("Target test execution is blocked: no verified OS isolation backend.", err=True)
-            raise typer.Exit(code=2)
+            typer.echo("Target tests were not executed. Use --run-tests for trusted repositories.")
         return
 
     typer.echo(f"Validation failed: {result.get('reason')}", err=True)
@@ -403,7 +393,7 @@ def test_command(
         raise typer.Exit(code=2) from exc
 
     typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
-    if execute and result["status"] in {"failed", "scan_incomplete", "blocked_unisolated"}:
+    if execute and result["status"] in {"failed", "scan_incomplete"}:
         raise typer.Exit(code=1)
 
 

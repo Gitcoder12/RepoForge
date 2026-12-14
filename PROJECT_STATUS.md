@@ -1,14 +1,14 @@
 # Project Status — RepoForge
 
-**Snapshot date:** 2026-12-12  
-**Reviewed default-branch commit:** `9f0c149d3f380c1e37a89e0caeecc1356157712e`  
+**Snapshot date:** 2026-12-06  
+**Reviewed default-branch commit:** `8a82a89000d09a5d40f756b4486749727d3ef8a8`  
 **Package metadata version:** `0.6.0`  
 **Status:** Active research/development prototype; not a stable release  
 **Review type:** Repository tree inventory plus targeted static source review of packaging, CLI, proposal/apply, validation, Git and legacy mutation paths. This is not a line-by-line review of every file, an independent security assessment, or a release certification.
 
 ## Verified installation and CI status
 
-The GitHub Actions workflow `.github/workflows/ci.yml` runs on Python 3.10, 3.11, 3.12 and 3.13. The latest verified main-branch CI run at this snapshot is [run #47424634007](https://github.com/Gitcoder12/RepoForge/actions/runs/47424634007), on 2026-12-04, and completed successfully. PR #110 adds further sensitive-path denial and requires its own passing CI before merge.
+The GitHub Actions workflow `.github/workflows/ci.yml` runs on Python 3.10, 3.11, 3.12 and 3.13. The latest observed main-branch CI run at the reviewed point was [run #47424634007](https://github.com/Gitcoder12/RepoForge/actions/runs/47424634007), on 2026-12-04, and completed successfully.
 
 The four matrix jobs completed:
 - editable installation with `pip install -e ".[dev]"`;
@@ -43,7 +43,7 @@ The four matrix jobs completed:
 | Validation | Validator performs Python AST/syntax checks and flags selected operation patterns; those heuristics are not a security boundary |
 | Git baseline | GitManager verifies a clean worktree and records the existing `HEAD` SHA; it does not create a commit or stage files |
 | Recovery | GitManager's automatic rollback method is disabled; Forge reports validation failure without automatic restoration |
-| Target tests | TestForge discovers commands; execution is fail-closed and blocked until a verified OS-isolation backend is implemented |
+| Target tests | TestForge can discover commands and can execute them only after explicit opt-in; that execution is not OS-sandboxed |
 
 ## Filesystem and Git mutation inventory
 
@@ -54,7 +54,7 @@ The following are the target-repository or user-state mutation surfaces confirme
 1. **`repoforge index` → `src/repoforge/cli.py` / `src/repoforge/dictionary.py`:** writes a JSON index to `<target-repository>/repo_dictionary.json` by default. `CodebaseIndexer.write_json()` creates parent directories, writes a temporary file and replaces the destination. This is a target-repository write despite indexing being described as inspection.
 2. **`repoforge blacksmith --apply` → `src/repoforge/blacksmith.py`:** creates missing parent directories and a missing `.gitignore` using exclusive file creation. It does not overwrite an existing `.gitignore` in the inspected path.
 3. **`repoforge forge --apply --approve PATH` → `src/repoforge/forge.py` / `src/repoforge/action_runner.py`:** writes proposed files after exact-path approval and repository policy preflight. Forge's parser allows create/modify only; the lower-level ActionRunner also implements delete when explicitly enabled.
-4. **Direct Python API → `ActionRunner.run()`:** the current default is `dry_run=True`. Mutation requires an explicit `dry_run=False`, exact per-path approval and successful repository preflight. The policy boundary now denies known credential/secret paths, Git metadata and GitHub Actions workflow files. This is defense in depth, not OS-level confinement or a guarantee against filesystem races.
+4. **Direct Python API sharp edge → `ActionRunner.run()`:** its current default is `dry_run=False`. A direct caller can reach mutation behavior without the safe CLI defaults; non-dry-run still requires policy checks and exact approved paths, but the API default is unsafe-by-default design.
 5. **External report paths → `src/repoforge/cli.py`:** model-lab, Forge and random-check can write JSON reports to caller-selected paths. Random-check checks that its output is outside discovered repositories; other output paths should receive consistent containment/overwrite policy.
 6. **Target test execution → `src/repoforge/testing.py` / `src/repoforge/validator.py`:** opt-in subprocess execution can run arbitrary repository-controlled code. Timeouts, argument arrays and environment filtering are useful controls, but they are not filesystem, process, privilege or network isolation.
 7. **User memory → `src/repoforge/memory.py`:** memory commands write JSON notes and active-context state under a user data directory outside the target repository. Writes use a temporary file and replacement; this is user-state mutation, not a target source edit.
