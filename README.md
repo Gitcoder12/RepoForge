@@ -82,6 +82,8 @@ RepoForge `0.6.0` is an active development prototype, not a certified autonomous
 
 ## Provider contract
 
+Sarvam Token Factory setup, secure OS-keyring storage, and paid-route controls are documented in [Sarvam Token Factory and RepoForge Credential Bank](docs/SARVAM_TOKEN_FACTORY.md).
+
 - Provider selection is explicit. `repoforge generate` accepts `--provider`, optional `--standby` entries or `--route-config`.
 - The built-in OpenAI adapter receives its fixed official base URL; the repository config cannot replace it.
 - Custom provider definitions are metadata only: name, environment-variable name, base URL, model and `remote`/`local` kind.

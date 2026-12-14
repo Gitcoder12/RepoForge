@@ -1,6 +1,7 @@
 """Stable, credential-free command-line entry point."""
 
 import json
+import os
 from pathlib import Path
 
 import typer
@@ -14,6 +15,79 @@ app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
+
+credential_app = typer.Typer(
+    name="credentials",
+    help="Manage provider API keys in the operating-system credential store.",
+    no_args_is_help=True,
+)
+app.add_typer(credential_app, name="credentials")
+
+
+@credential_app.command("set")
+def credentials_set(
+    provider: str = typer.Argument(..., help="Provider name, e.g. sarvam."),
+) -> None:
+    """Save a provider token to the secure OS keyring without exposing it in shell history."""
+    from repoforge.credentials import CredentialStore
+    from repoforge.providers.factory import PROVIDER_DEFINITIONS
+
+    _load_environment()
+    try:
+        name = provider.strip().lower()
+        if name not in PROVIDER_DEFINITIONS:
+            raise ValueError(
+                "OS-keyring credentials are supported only for built-in providers; "
+                "custom providers must use their dedicated environment variable."
+            )
+        token = typer.prompt("API token (input hidden)", hide_input=True, confirmation_prompt=True)
+        CredentialStore().set(name, token)
+    except (ValueError, RuntimeError) as exc:
+        typer.echo(f"Credential error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(f"Credential saved securely for provider '{name}'.")
+
+
+@credential_app.command("remove")
+def credentials_remove(
+    provider: str = typer.Argument(..., help="Provider name whose saved token should be removed."),
+) -> None:
+    """Remove a provider token from the secure OS keyring."""
+    from repoforge.credentials import CredentialStore
+
+    try:
+        name = provider.strip().lower()
+        if not typer.confirm(f"Remove the saved credential for '{name}'?", default=False):
+            raise typer.Abort()
+        removed = CredentialStore().delete(name)
+    except (ValueError, RuntimeError) as exc:
+        typer.echo(f"Credential error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    message = (
+        f"Credential removed for '{name}'."
+        if removed
+        else f"No saved credential found for '{name}'."
+    )
+    typer.echo(message)
+
+
+@credential_app.command("list")
+def credentials_list() -> None:
+    """List provider credential readiness without displaying secrets."""
+    _load_environment()
+    from repoforge.providers.factory import ProviderFactory
+
+    typer.echo("Provider credential status (secret values are never displayed)")
+    for item in ProviderFactory().list_status():
+        if item["kind"] == "local":
+            state = "local endpoint"
+        elif item.get("environment_configured"):
+            state = "environment"
+        elif item.get("keyring_configured"):
+            state = "OS keyring"
+        else:
+            state = "not configured"
+        typer.echo(f"  {item['name']}: {state}")
 
 
 @app.command()
@@ -139,10 +213,16 @@ def validate(
 def _load_environment() -> None:
     """Load a local .env file without overriding variables from the shell."""
     try:
-        from dotenv import load_dotenv
+        from dotenv import dotenv_values
     except ImportError:
         return
-    load_dotenv(override=False)
+    # Repository .env is untrusted. Load only the one non-secret setting the
+    # provider factory needs; ignore proxy, TLS, credentials, and all other knobs.
+    allowed_names = {"REPOFORGE_PROVIDER_CONFIG"}
+    for name, value in dotenv_values(Path.cwd() / ".env", interpolate=False).items():
+        if value is None or name not in allowed_names:
+            continue
+        os.environ.setdefault(name, value)
 
 
 @app.command()
@@ -188,13 +268,19 @@ def generate(
         help="Permit standby after quota/rate-limit failures; may incur additional charges.",
     ),
     timeout: float = typer.Option(45.0, "--timeout", min=1.0, max=180.0),
-    max_tokens: int = typer.Option(2048, "--max-tokens", min=1, max=32768),
+    max_tokens: int | None = typer.Option(None, "--max-tokens", min=1, max=32768),
 ) -> None:
     """Generate with one explicit provider or a declared primary/standby route."""
     from repoforge.orchestrator import AIOrchestrator
     from repoforge.providers.errors import ProviderError
 
     _load_environment()
+
+    def output_budget(provider_names: tuple[str, ...]) -> int:
+        if max_tokens is not None:
+            return max_tokens
+        return 8192 if any(name.casefold() == "sarvam" for name in provider_names) else 2048
+
     try:
         if route_config is not None:
             if provider is not None or standby or allow_rate_limit_fallback:
@@ -235,6 +321,7 @@ def generate(
             rate_limit_fallback = policy.get("fallback_on_rate_limit", False)
             if not isinstance(rate_limit_fallback, bool):
                 raise ValueError("fallback_on_rate_limit must be a boolean")
+            token_budget = output_budget((primary_name, *standby_names))
             route = StandbyProviderPool.from_factory(
                 primary_name=primary_name,
                 standby_names=tuple(standby_names),
@@ -242,7 +329,7 @@ def generate(
                 timeout=timeout,
                 allow_rate_limit_fallback=rate_limit_fallback,
             )
-            result = route.generate_with_report(prompt, max_tokens=max_tokens)
+            result = route.generate_with_report(prompt, max_tokens=token_budget)
             response = result.text
             for attempt in result.attempts:
                 typer.echo(
@@ -254,6 +341,9 @@ def generate(
             if standby:
                 from repoforge.providers.failover import StandbyProviderPool
 
+                token_budget = output_budget(
+                    (provider.strip().lower(), *(name.strip().lower() for name in standby))
+                )
                 route = StandbyProviderPool.from_factory(
                     primary_name=provider.strip().lower(),
                     standby_names=tuple(name.strip().lower() for name in standby),
@@ -261,7 +351,7 @@ def generate(
                     timeout=timeout,
                     allow_rate_limit_fallback=allow_rate_limit_fallback,
                 )
-                result = route.generate_with_report(prompt, max_tokens=max_tokens)
+                result = route.generate_with_report(prompt, max_tokens=token_budget)
                 response = result.text
                 for attempt in result.attempts:
                     typer.echo(
@@ -272,12 +362,13 @@ def generate(
             else:
                 if allow_rate_limit_fallback:
                     raise ValueError("--allow-rate-limit-fallback requires at least one --standby")
+                token_budget = output_budget((provider.strip().lower(),))
                 orchestrator = AIOrchestrator()
                 orchestrator.register_real_provider(provider, model=model, timeout=timeout)
                 response = orchestrator.generate(
                     prompt,
                     provider=provider.strip().lower(),
-                    max_tokens=max_tokens,
+                    max_tokens=token_budget,
                 )
         else:
             raise ValueError("Specify --provider or --route-config")
