@@ -35,13 +35,7 @@ class ThreatVisitor(ast.NodeVisitor):
                     f"REVIEW: Network operation '{root}.{attribute}' at line {node.lineno}"
                 )
             if root in ("os", "subprocess", "shutil") and attribute in (
-                "system",
-                "popen",
-                "call",
-                "run",
-                "remove",
-                "rmtree",
-                "unlink",
+                "system", "popen", "call", "run", "remove", "rmtree", "unlink"
             ):
                 self.threats.append(
                     f"REVIEW: Potentially destructive operation "
@@ -53,14 +47,8 @@ class ThreatVisitor(ast.NodeVisitor):
 
 class Validator:
     IGNORE_DIRS = {
-        ".git",
-        ".repoforge",
-        "__pycache__",
-        "node_modules",
-        "venv",
-        ".venv",
-        "dist",
-        "build",
+        ".git", ".repoforge", "__pycache__", "node_modules",
+        "venv", ".venv", "dist", "build",
     }
 
     def __init__(self, repo_path: str = ".") -> None:
@@ -147,9 +135,7 @@ class Validator:
         logger.info("Running pytest suite...")
         try:
             process = await asyncio.create_subprocess_exec(
-                "pytest",
-                "--tb=short",
-                "-q",
+                "pytest", "--tb=short", "-q",
                 cwd=str(self.repo_path),
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,

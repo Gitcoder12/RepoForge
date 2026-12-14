@@ -5,11 +5,13 @@ Coordinates AI strategy, planning,
 routing, execution, and merging.
 """
 
+
 from repoforge.executor import AIExecutor
 from repoforge.merger import ResultMerger
 from repoforge.planner import TaskPlanner
 from repoforge.router import AIRouter
 from repoforge.strategist import AIStrategist
+
 
 
 class AIOrchestrator:
@@ -31,6 +33,7 @@ class AIOrchestrator:
     Merge Results
     """
 
+
     def __init__(self):
 
         self.strategist = AIStrategist()
@@ -43,6 +46,8 @@ class AIOrchestrator:
 
         self.merger = ResultMerger()
 
+
+
     def execute(
         self,
         prompt: str,
@@ -50,42 +55,132 @@ class AIOrchestrator:
         context: dict | None = None,
     ):
 
-        execution_plan = self.strategist.create_plan(prompt)
 
-        tasks = self.planner.plan(
-            prompt,
-            execution_plan,
+        execution_plan = (
+            self.strategist
+            .create_plan(
+                prompt
+            )
         )
+
+
+
+        tasks = (
+            self.planner
+            .plan(
+                prompt,
+                execution_plan,
+            )
+        )
+
+
 
         jobs = []
 
-        for task in tasks:
-            route = self.router.choose(task.task_type)
 
-            selected_model = model if model else route["free"][0]
+
+        for task in tasks:
+
+
+            route = (
+                self.router
+                .choose(
+                    task.task_type
+                )
+            )
+
+
+            selected_model = (
+
+                model
+
+                if model
+
+                else route["free"][0]
+
+            )
+
 
             jobs.append(
                 {
-                    "task": task.task_type,
-                    "prompt": task.title,
-                    "context": context,
-                    "provider": "openrouter",
-                    "model": selected_model,
+
+                    "task":
+                        task.task_type,
+
+
+                    "prompt":
+                        task.title,
+
+
+                    "context":
+                        context,
+
+
+                    "provider":
+                        "openrouter",
+
+
+                    "model":
+                        selected_model,
+
                 }
             )
 
-        results = self.executor.execute(jobs)
 
-        merged = self.merger.merge(results)
+
+        results = (
+            self.executor
+            .execute(
+                jobs
+            )
+        )
+
+
+
+        merged = (
+            self.merger
+            .merge(
+                results
+            )
+        )
+
+
 
         response_parts = []
 
+
         for result in results:
-            if isinstance(result, dict):
-                response_parts.append(result.get("response", ""))
+
+            if isinstance(
+                result,
+                dict
+            ):
+
+                response_parts.append(
+                    result.get(
+                        "response",
+                        ""
+                    )
+                )
+
+
 
         return {
-            "response": "\n".join(response_parts),
-            "results": results,
-            "merged": merged,
+
+            "response":
+
+                "\n".join(
+                    response_parts
+                ),
+
+
+            "results":
+
+                results,
+
+
+            "merged":
+
+                merged,
+
         }

@@ -1,8 +1,6 @@
 """Base agent with provider support."""
-
 from typing import Dict, Any, Optional
 from ..providers import get_provider
-
 
 class BaseAgent:
     """All agents inherit from this."""

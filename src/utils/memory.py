@@ -17,11 +17,14 @@ class AIMemory:
     def save(self, prompt, results):
 
         data = {
+
             "prompt": prompt,
             "results": results,
+
         }
 
         with open(self.file, "w", encoding="utf-8") as f:
+
             json.dump(
                 data,
                 f,
@@ -31,9 +34,11 @@ class AIMemory:
     def load(self):
 
         if not self.file.exists():
+
             return None
 
         with open(self.file, "r", encoding="utf-8") as f:
+
             return json.load(f)
 
     def has_memory(self):
@@ -43,12 +48,30 @@ class AIMemory:
     def clear(self):
 
         if self.file.exists():
+
             self.file.unlink()
 
 
 if __name__ == "__main__":
+
     memory = AIMemory()
 
-    memory.save("Build Netflix clone", [{"task": "backend", "response": "Completed."}])
+    memory.save(
+
+        "Build Netflix clone",
+
+        [
+
+            {
+
+                "task": "backend",
+
+                "response": "Completed."
+
+            }
+
+        ]
+
+    )
 
     print(memory.load())

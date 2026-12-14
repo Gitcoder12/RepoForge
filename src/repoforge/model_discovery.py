@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.error import URLError
@@ -59,7 +59,13 @@ def parse_openrouter_catalog(payload: Any, *, discovered_at: str) -> list[dict[s
             "enabled": False,
             "catalog_only": False,
         }
-        models[model_id.casefold()] = record
+        key = model_id.casefold()
+        previous = models.get(key, {})
+        merged = dict(previous)
+        for field, value in record.items():
+            if value not in (None, "", []):
+                merged[field] = value
+        models[key] = merged
     return [models[key] for key in sorted(models)]
 
 
@@ -118,7 +124,9 @@ def discover_models(*, timeout: float = 15.0, now: datetime | None = None) -> li
     """Discover candidates from independent public catalogs; fail if both are unavailable."""
     if timeout <= 0:
         raise ValueError("timeout must be positive")
-    timestamp = (now or datetime.now(UTC)).astimezone(UTC).isoformat(timespec="seconds")
+    timestamp = (
+        (now or datetime.now(timezone.utc)).astimezone(timezone.utc).isoformat(timespec="seconds")
+    )
     found: list[dict[str, Any]] = []
     errors: list[str] = []
     for url, parser in (
