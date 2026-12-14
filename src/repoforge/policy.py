@@ -150,32 +150,11 @@ class PolicyEngine:
         windows_path = PureWindowsPath(value)
         if windows_path.is_absolute() or windows_path.drive:
             return None
-        if PurePosixPath(value).is_absolute() or "\\x00" in value:
+        if PurePosixPath(value).is_absolute():
             return None
-        path = PurePosixPath(value.replace("\\\\", "/"))
-        # Re-check after separator normalization to reject Windows-rooted paths
-        # that are not recognized as absolute by PureWindowsPath on every host.
-        if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
+        path = PurePosixPath(value.replace("\\", "/"))
+        if any(part in ("", ".", "..") for part in path.parts):
             return None
-
-        invalid_windows_chars = set('<>:"|?*')
-        reserved_windows_names = {
-            "CON",
-            "PRN",
-            "AUX",
-            "NUL",
-            *(f"COM{number}" for number in range(1, 10)),
-            *(f"LPT{number}" for number in range(1, 10)),
-        }
-        for part in path.parts:
-            if part.endswith((" ", ".")) or any(
-                ord(char) < 32 or char in invalid_windows_chars for char in part
-            ):
-                return None
-            windows_stem = part.rstrip(" .").split(".", 1)[0].rstrip(" .").upper()
-            if windows_stem in reserved_windows_names:
-                return None
-
         return path.as_posix()
 
     def evaluate_action(

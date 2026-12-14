@@ -1,27 +1,16 @@
-"""RepoForge command-line interface."""
-
-from __future__ import annotations
+"""Stable, credential-free command-line entry point."""
 
 import json
-import uuid
-from datetime import datetime, timezone
 from pathlib import Path
 
 import typer
 
 from repoforge import __version__
-from repoforge.assembly import AssemblyPipeline, PipelineError
-from repoforge.providers.catalog import list_models
-from repoforge.providers.factory import create_provider, provider_status
-from repoforge.repository import collect_repository_context, resolve_repository
-from repoforge.turbo import apply_edit, propose_edit
 from repoforge.validator import Validator
-
-DEFAULT_STATE_FILE = Path.home() / ".repoforge" / "assembly.json"
 
 app = typer.Typer(
     name="repoforge",
-    help="Multi-model repository engineering with explicit human approval.",
+    help="Inspect, index, and validate software repositories.",
     no_args_is_help=True,
     add_completion=False,
 )
@@ -33,173 +22,113 @@ def version() -> None:
     typer.echo(f"RepoForge {__version__}")
 
 
-@app.command()
-def models() -> None:
-    """Show supported providers and whether their environment is configured."""
-    for item in provider_status():
-        state = "configured" if item["configured"] else "not configured"
-        typer.echo(f"{item['provider']}: {state} | model: {item['model']}")
-
-
-@app.command("models-list")
-def models_list(
-    provider: str = typer.Option("openrouter", "--provider"),
-    base_url: str | None = typer.Option(None, "--base-url"),
-    limit: int = typer.Option(40, "--limit", min=1, max=500),
+@app.command("index")
+def index_command(
+    repo_path: Path = typer.Argument(
+        ...,
+        exists=True,
+        file_okay=False,
+        readable=True,
+        help="Repository to index using the built-in or registered language adapters.",
+    ),
+    output: Path | None = typer.Option(
+        None,
+        "--output",
+        "-o",
+        help="JSON destination; defaults to <repository>/repo_dictionary.json.",
+    ),
+    max_files: int = typer.Option(10_000, "--max-files", min=1, max=100_000),
+    max_file_bytes: int = typer.Option(1_000_000, "--max-file-bytes", min=1),
 ) -> None:
-    """List model IDs exposed by a live provider catalog endpoint."""
-    try:
-        catalog = list_models(provider, base_url=base_url)
-    except Exception as exc:
-        typer.echo(f"Model catalog request failed: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
-
-    typer.echo(f"Models exposed by {provider}: {len(catalog)}")
-    for item in catalog[:limit]:
-        owner = item.get("owned_by") or "unknown owner"
-        typer.echo(f"{item['id']}  ({owner})")
-    if len(catalog) > limit:
-        typer.echo(f"... {len(catalog) - limit} more; increase --limit to display them")
-
-
-@app.command()
-def inspect(
-    repository: str = typer.Argument(..., help="Local path, GitHub URL, or owner/repo."),
-    cache_dir: Path | None = typer.Option(None, "--cache-dir"),
-) -> None:
-    """Resolve a repository and show a bounded, secret-filtered context summary."""
-    try:
-        target = resolve_repository(repository, cache_dir=cache_dir)
-        context = collect_repository_context(target.path)
-    except (OSError, ValueError, RuntimeError) as exc:
-        typer.echo(f"Repository intake failed: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
-
-    typer.echo(f"Repository: {context['repository_name']}")
-    typer.echo(f"Path: {target.path}")
-    source_label = f"cloned from {target.remote_url}" if target.cloned else "local"
-    typer.echo(f"Source: {source_label}")
-    typer.echo(f"Files discovered: {context['file_count']}")
-    typer.echo(f"Languages: {', '.join(context['languages']) or 'not detected'}")
-    typer.echo(f"Context files included: {len(context['files'])}")
-    for relative in context["files"]:
-        typer.echo(f"  - {relative}")
-
-
-@app.command()
-def forge(
-    repository: str = typer.Argument(..., help="Local path, GitHub URL, or owner/repo."),
-    task: str = typer.Argument(..., help="Engineering task to plan and implement."),
-    architect_provider: str = typer.Option("openrouter", "--architect-provider"),
-    architect_model: str | None = typer.Option(None, "--architect-model"),
-    coder_provider: str = typer.Option("openrouter", "--coder-provider"),
-    coder_model: str | None = typer.Option(None, "--coder-model"),
-    reviewer_provider: str = typer.Option("openrouter", "--reviewer-provider"),
-    reviewer_model: str | None = typer.Option(None, "--reviewer-model"),
-    cache_dir: Path | None = typer.Option(None, "--cache-dir"),
-    max_revisions: int = typer.Option(1, "--max-revisions", min=0, max=5),
-) -> None:
-    """Run architect/coder/reviewer agents and save a proposal without editing files."""
-    from repoforge.agents.coding import CodingSuperAgent
+    """Build a JSON dictionary of source files, symbols, imports, and local dependencies."""
+    from repoforge.dictionary import CodebaseIndexer
 
     try:
-        target = resolve_repository(repository, cache_dir=cache_dir)
-        context = collect_repository_context(target.path)
-        architect = create_provider(architect_provider, model=architect_model)
-        coder = create_provider(coder_provider, model=coder_model)
-        reviewer = create_provider(reviewer_provider, model=reviewer_model)
-        result = CodingSuperAgent(
-            architect_provider=architect,
-            coder_provider=coder,
-            reviewer_provider=reviewer,
-        ).build_feature(task, context=context, max_revisions=max_revisions)
-    except Exception as exc:
-        typer.echo(f"Forge failed: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
+        indexer = CodebaseIndexer(
+            repo_path,
+            max_files=max_files,
+            max_file_bytes=max_file_bytes,
+        )
+        index = indexer.build()
+        destination = output or (repo_path / "repo_dictionary.json")
+        written = indexer.write_json(index, destination)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Index failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
 
-    proposal_dir = Path.home() / ".repoforge" / "proposals"
-    proposal_dir.mkdir(parents=True, exist_ok=True)
-    run_id = uuid.uuid4().hex
-    proposal_path = proposal_dir / f"{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}-{run_id}.json"
-    artifact = {
-        "schema_version": 1,
-        "run_id": run_id,
-        "repository": str(target.path),
-        "remote_url": target.remote_url,
-        "task": task,
-        "providers": {
-            "architect": {"name": architect.name, "models": architect.models},
-            "coder": {"name": coder.name, "models": coder.models},
-            "reviewer": {"name": reviewer.name, "models": reviewer.models},
-        },
-        "result": result,
-        "execution_verified": False,
-        "applied": False,
-    }
-    serialized = json.dumps(artifact, indent=2, ensure_ascii=False) + "\n"
-    proposal_path.write_text(serialized, encoding="utf-8")
-    typer.echo(f"Repository: {target.path}")
-    typer.echo(f"Review passed: {result['review_passed']}")
-    typer.echo("Execution verified: no (this command generates a proposal only)")
-    typer.echo(f"Proposal: {proposal_path}")
-    typer.echo("No repository files were changed.")
-
-
-@app.command()
-def turbo(
-    repository: str = typer.Argument(..., help="Local path, GitHub URL, or owner/repo."),
-    file_path: str = typer.Argument(..., help="Repository-relative path to an existing file."),
-    instruction: str = typer.Argument(..., help="Requested change."),
-    provider_name: str = typer.Option("openrouter", "--provider"),
-    model: str | None = typer.Option(None, "--model"),
-    cache_dir: Path | None = typer.Option(None, "--cache-dir"),
-) -> None:
-    """Propose a single-file edit, show a diff, and apply only after confirmation."""
-    try:
-        target = resolve_repository(repository, cache_dir=cache_dir)
-        provider = create_provider(provider_name, model=model)
-        proposal = propose_edit(target.path, file_path, instruction, provider)
-    except Exception as exc:
-        typer.echo(f"Turbo failed: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
-
-    if not proposal.diff:
-        typer.echo("No changes proposed.")
-        return
-    typer.echo(proposal.diff)
-    approval = typer.prompt("Apply this edit? Type 'yes' to continue", default="no")
-    if approval.strip().lower() != "yes":
-        typer.echo("Proposal rejected. No repository files were changed.")
-        return
-    try:
-        backup = apply_edit(proposal)
-    except (OSError, RuntimeError, ValueError) as exc:
-        typer.echo(f"Apply failed: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
-    typer.echo(f"Updated: {proposal.path}")
-    typer.echo(f"Backup: {backup}")
-    typer.echo("No commit, push, or pull request was created.")
+    summary = index["summary"]
+    typer.echo(
+        f"Indexed {summary['indexed_files']} files, {summary['symbols']} symbols, "
+        f"{summary['dependency_edges']} local dependency edges."
+    )
+    if summary["skipped_files"]:
+        typer.echo(f"Skipped {summary['skipped_files']} files (limits or unsupported content).")
+    if summary["parse_errors"]:
+        typer.echo(f"Source parse errors: {summary['parse_errors']}.")
+    typer.echo(f"Dictionary written: {written}")
 
 
 @app.command()
 def validate(
     repo_path: Path = typer.Argument(Path("."), exists=True, file_okay=False, readable=True),
+    run_tests: bool = typer.Option(
+        False,
+        "--run-tests",
+        help="Execute the target repository's pytest suite (only for trusted repositories).",
+    ),
+    test_timeout: int = typer.Option(
+        120,
+        "--test-timeout",
+        min=1,
+        max=1800,
+        help="Maximum seconds to wait when --run-tests is enabled.",
+    ),
 ) -> None:
-    """Run static validation and the repository's pytest suite."""
+    """Run static validation; target tests require explicit --run-tests opt-in."""
     import asyncio
 
-    result = asyncio.run(Validator(str(repo_path)).validate())
+    result = asyncio.run(
+        Validator(str(repo_path)).validate(
+            run_tests=run_tests,
+            test_timeout=test_timeout,
+        )
+    )
+    if result.get("test_run", {}).get("status") == "blocked_unisolated":
+        typer.echo(
+            "Target test execution is blocked: no verified OS isolation backend.",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
     if result.get("passed"):
-        typer.echo("Validation passed.")
+        typer.echo("Static validation passed.")
+        test_status = result.get("test_run", {}).get("status")
+        if test_status == "passed":
+            typer.echo("Target test suite passed.")
+        elif test_status == "skipped":
+            typer.echo("Target tests were not executed. Use --run-tests for trusted repositories.")
         return
 
     typer.echo(f"Validation failed: {result.get('reason')}", err=True)
-    for key in ("results", "invalid_paths"):
-        for item in result.get(key, []):
-            if isinstance(item, dict):
-                location = item.get("file", item.get("path", "unknown"))
-                detail = item.get("error", item.get("reason", "validation failed"))
-                typer.echo(f"  {location}: {detail}", err=True)
+    for item in result.get("results", []):
+        if not isinstance(item, dict) or item.get("passed") is True:
+            continue
+        if item.get("passed") is not False and not item.get("error") and not item.get("threats"):
+            continue
+        location = item.get("file", "unknown")
+        threats = item.get("threats", [])
+        if isinstance(threats, list) and threats:
+            for threat in threats:
+                typer.echo(f"  {location}: {threat}", err=True)
+        else:
+            detail = item.get("error", item.get("reason", "validation failed"))
+            typer.echo(f"  {location}: {detail}", err=True)
+
+    for item in result.get("invalid_paths", []):
+        if isinstance(item, dict):
+            location = item.get("file", item.get("path", "unknown"))
+            detail = item.get("error", item.get("reason", "invalid path"))
+            typer.echo(f"  {location}: {detail}", err=True)
     output = result.get("output")
     if isinstance(output, str) and output.strip():
         typer.echo("Test output:", err=True)
@@ -207,114 +136,732 @@ def validate(
     raise typer.Exit(code=1)
 
 
-pipeline_app = typer.Typer(
-    name="pipeline",
-    help="Run the five-stage, approval-gated project assembly workflow.",
+def _load_environment() -> None:
+    """Load a local .env file without overriding variables from the shell."""
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        return
+    load_dotenv(override=False)
+
+
+@app.command()
+def providers() -> None:
+    """Show provider configuration without displaying API keys."""
+    from repoforge.providers.factory import ProviderFactory
+
+    _load_environment()
+    typer.echo("RepoForge model providers")
+    for item in ProviderFactory().list_status():
+        if item["kind"] == "local":
+            state = "local endpoint (connectivity not checked)"
+        else:
+            state = "configured" if item["configured"] else f"missing {item['credential_variable']}"
+        typer.echo(f"  {item['name']}: {state}")
+
+
+@app.command()
+def generate(
+    prompt: str = typer.Argument(..., help="Prompt to send to the selected model."),
+    provider: str | None = typer.Option(
+        None, "--provider", "-p", help="Primary provider name; selection is explicit."
+    ),
+    model: str | None = typer.Option(
+        None, "--model", help="Override the primary provider's default model."
+    ),
+    standby: list[str] = typer.Option(
+        [],
+        "--standby",
+        help="Explicit standby provider; repeat the option to declare an ordered route.",
+    ),
+    route_config: Path | None = typer.Option(
+        None,
+        "--route-config",
+        exists=True,
+        dir_okay=False,
+        readable=True,
+        help="Load the explicit provider route from a JSON config file.",
+    ),
+    allow_rate_limit_fallback: bool = typer.Option(
+        False,
+        "--allow-rate-limit-fallback",
+        help="Permit standby after quota/rate-limit failures; may incur additional charges.",
+    ),
+    timeout: float = typer.Option(45.0, "--timeout", min=1.0, max=180.0),
+    max_tokens: int = typer.Option(2048, "--max-tokens", min=1, max=32768),
+) -> None:
+    """Generate with one explicit provider or a declared primary/standby route."""
+    from repoforge.orchestrator import AIOrchestrator
+    from repoforge.providers.errors import ProviderError
+
+    _load_environment()
+    try:
+        if route_config is not None:
+            if provider is not None or standby or allow_rate_limit_fallback:
+                raise ValueError(
+                    "Use either --route-config or explicit --provider/--standby options, not both"
+                )
+            from repoforge.providers.failover import StandbyProviderPool
+
+            config = json.loads(route_config.read_text(encoding="utf-8"))
+            primary = config.get("primary")
+            if not isinstance(primary, dict) or not isinstance(primary.get("provider"), str):
+                raise ValueError("route config requires primary.provider")
+            standby_entries = config.get("standby", [])
+            if not isinstance(standby_entries, list):
+                raise ValueError("route config standby must be a JSON array")
+            standby_names = []
+            model_overrides = {}
+            for entry in standby_entries:
+                if not isinstance(entry, dict) or not isinstance(entry.get("provider"), str):
+                    raise ValueError("each standby entry requires a provider name")
+                if entry.get("enabled", True):
+                    name = entry["provider"].strip().lower()
+                    standby_names.append(name)
+                    override = entry.get("model_override")
+                    if override is not None:
+                        if not isinstance(override, str) or not override.strip():
+                            raise ValueError("standby model_override must be a non-empty string")
+                        model_overrides[name] = override
+            primary_name = primary["provider"].strip().lower()
+            primary_model = primary.get("model_override")
+            if primary_model is not None:
+                if not isinstance(primary_model, str) or not primary_model.strip():
+                    raise ValueError("primary model_override must be a non-empty string")
+                model_overrides[primary_name] = primary_model
+            policy = config.get("policy", {})
+            if not isinstance(policy, dict):
+                raise ValueError("route config policy must be a JSON object")
+            rate_limit_fallback = policy.get("fallback_on_rate_limit", False)
+            if not isinstance(rate_limit_fallback, bool):
+                raise ValueError("fallback_on_rate_limit must be a boolean")
+            route = StandbyProviderPool.from_factory(
+                primary_name=primary_name,
+                standby_names=tuple(standby_names),
+                model_overrides=model_overrides,
+                timeout=timeout,
+                allow_rate_limit_fallback=rate_limit_fallback,
+            )
+            result = route.generate_with_report(prompt, max_tokens=max_tokens)
+            response = result.text
+            for attempt in result.attempts:
+                typer.echo(
+                    f"Route: {attempt.provider_name} / {attempt.model} — {attempt.status}"
+                    + (f" ({attempt.error_type})" if attempt.error_type else ""),
+                    err=True,
+                )
+        elif provider is not None:
+            if standby:
+                from repoforge.providers.failover import StandbyProviderPool
+
+                route = StandbyProviderPool.from_factory(
+                    primary_name=provider.strip().lower(),
+                    standby_names=tuple(name.strip().lower() for name in standby),
+                    model_overrides={provider.strip().lower(): model} if model else {},
+                    timeout=timeout,
+                    allow_rate_limit_fallback=allow_rate_limit_fallback,
+                )
+                result = route.generate_with_report(prompt, max_tokens=max_tokens)
+                response = result.text
+                for attempt in result.attempts:
+                    typer.echo(
+                        f"Route: {attempt.provider_name} / {attempt.model} — {attempt.status}"
+                        + (f" ({attempt.error_type})" if attempt.error_type else ""),
+                        err=True,
+                    )
+            else:
+                if allow_rate_limit_fallback:
+                    raise ValueError("--allow-rate-limit-fallback requires at least one --standby")
+                orchestrator = AIOrchestrator()
+                orchestrator.register_real_provider(provider, model=model, timeout=timeout)
+                response = orchestrator.generate(
+                    prompt,
+                    provider=provider.strip().lower(),
+                    max_tokens=max_tokens,
+                )
+        else:
+            raise ValueError("Specify --provider or --route-config")
+    except (ProviderError, ValueError, OSError, json.JSONDecodeError) as exc:
+        typer.echo(f"Provider error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    typer.echo(response)
+
+
+@app.command("blacksmith")
+def blacksmith_command(
+    repo_path: Path = typer.Argument(
+        Path("."),
+        exists=True,
+        file_okay=False,
+        readable=True,
+        help="Local repository to inspect.",
+    ),
+    apply_fixes: bool = typer.Option(
+        False,
+        "--apply",
+        help="Apply safe create-if-absent repairs. The default is a dry run.",
+    ),
+) -> None:
+    """Rank a repository and report bounded repairs plus selectable upgrade paths."""
+    from repoforge.blacksmith import Blacksmith
+
+    try:
+        result = Blacksmith(repo_path).run(apply_fixes=apply_fixes)
+    except ValueError as exc:
+        typer.echo(f"Blacksmith error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+@app.command("upgrade")
+def upgrade_command(
+    repo_path: Path = typer.Argument(
+        Path("."),
+        exists=True,
+        file_okay=False,
+        readable=True,
+        help="Local repository to assess and plan upgrades for.",
+    ),
+    profile: str = typer.Option(
+        "all",
+        "--profile",
+        help="Upgrade path: all, foundation, security, quality, delivery, or maintainability.",
+    ),
+    select: str | None = typer.Option(
+        None,
+        "--select",
+        help="Comma-separated option IDs to select from the generated upgrade catalogue.",
+    ),
+) -> None:
+    """Rank available repository upgrades and produce a review-only plan."""
+    from repoforge.blacksmith import Blacksmith
+    from repoforge.upgrades import UpgradePlanner
+
+    try:
+        snapshot = Blacksmith(repo_path).inspect()
+        planner = UpgradePlanner()
+        report = planner.build(snapshot)
+        option_ids = (
+            [item.strip() for item in select.split(",") if item.strip()] if select else None
+        )
+        result = planner.select(report, profile=profile, option_ids=option_ids)
+    except ValueError as exc:
+        typer.echo(f"UpgradeForge error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+@app.command("megazords")
+def megazords_command(
+    repo_paths: list[Path] = typer.Argument(
+        ...,
+        exists=True,
+        file_okay=False,
+        readable=True,
+        help="Two or more local repositories to compare.",
+    ),
+    top_k: int = typer.Option(10, "--top", min=1, max=100),
+) -> None:
+    """Suggest complementary repository combinations without modifying them."""
+    from repoforge.megazord import MegazordEngine
+
+    try:
+        result = MegazordEngine().suggest(repo_paths, top_k=top_k)
+    except ValueError as exc:
+        typer.echo(f"Megazord error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+@app.command("test")
+def test_command(
+    repo_path: Path = typer.Argument(
+        Path("."),
+        exists=True,
+        file_okay=False,
+        readable=True,
+        help="Local repository to inspect or test.",
+    ),
+    execute: bool = typer.Option(
+        False,
+        "--execute",
+        help="Execution is blocked until a verified OS-isolation backend is available.",
+    ),
+    timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
+) -> None:
+    """Discover test commands; execution fails closed until OS isolation is verified."""
+    from repoforge.testing import TestForge
+
+    try:
+        result = TestForge(repo_path).run(execute=execute, timeout=timeout)
+    except ValueError as exc:
+        typer.echo(f"TestForge error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
+    if execute and result["status"] in {"failed", "scan_incomplete", "blocked_unisolated"}:
+        raise typer.Exit(code=1)
+
+
+@app.command("model-lab")
+def model_lab_command(
+    target: list[str] = typer.Option(
+        [],
+        "--target",
+        "-t",
+        help="Explicit provider:model target; repeat to compare several models.",
+    ),
+    catalog: bool = typer.Option(
+        False,
+        "--catalog",
+        help="Show suggested model targets and provider configuration status.",
+    ),
+    timeout: float = typer.Option(45.0, "--timeout", min=1.0, max=180.0),
+    output: Path | None = typer.Option(
+        None,
+        "--output",
+        help="Optional path for the JSON evaluation report.",
+    ),
+) -> None:
+    """Compare selected model endpoints on the deterministic Model Lab smoke suite."""
+    from repoforge.model_lab import ModelLab, ModelTarget, suggested_models
+
+    _load_environment()
+    if catalog:
+        from repoforge.providers.factory import ProviderFactory
+
+        typer.echo("Suggested model starting points")
+        for item in suggested_models():
+            typer.echo(f"  {item['role']}: {item['target']}")
+            typer.echo(f"    {item['reason']} {item['cost_note']}")
+        typer.echo("\nProvider configuration")
+        for item in ProviderFactory().list_status():
+            state = (
+                "local endpoint (connectivity not checked)"
+                if item["kind"] == "local"
+                else "configured"
+                if item["configured"]
+                else f"missing {item['credential_variable']}"
+            )
+            typer.echo(f"  {item['name']}: {state}")
+        return
+
+    if not target:
+        typer.echo("Select at least one model with --target provider:model.", err=True)
+        raise typer.Exit(code=2)
+
+    try:
+        selected = [ModelTarget.parse(item) for item in target]
+        report = ModelLab().run(selected, timeout=timeout)
+        rendered = json.dumps(report, indent=2, ensure_ascii=False)
+        if output is not None:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(rendered + "\n", encoding="utf-8")
+            typer.echo(f"Report written to {output}")
+        typer.echo(rendered)
+    except (ValueError, OSError) as exc:
+        typer.echo(f"Model Lab error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+
+@app.command("forge")
+def forge_command(
+    repo_path: Path = typer.Argument(
+        ...,
+        exists=True,
+        file_okay=False,
+        readable=True,
+        help="Local Git repository to inspect and improve.",
+    ),
+    request: str = typer.Argument(..., help="Requested repository improvement."),
+    provider: str | None = typer.Option(
+        None, "--provider", help="Explicit model provider; omitted means read-only inspection."
+    ),
+    model: str | None = typer.Option(None, "--model", help="Optional model override."),
+    apply: bool = typer.Option(
+        False, "--apply", help="Apply proposed changes after exact path approvals."
+    ),
+    approve: list[str] = typer.Option(
+        [], "--approve", help="Exact repository-relative path to approve; repeat as needed."
+    ),
+    run_tests: bool = typer.Option(
+        False, "--run-tests", help="Run target tests after apply; only for trusted repositories."
+    ),
+    timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
+    output: Path | None = typer.Option(None, "--output", help="Optional JSON report path."),
+    memory_context_name: str | None = typer.Option(
+        None,
+        "--memory-context",
+        help="Use this repository-specific memory context; otherwise use the active context.",
+    ),
+) -> None:
+    """Run the integrated inspect → plan → propose → approve → validate workflow."""
+    from repoforge.forge import ForgeWorkflow
+
+    try:
+        report = ForgeWorkflow().run(
+            repo_path,
+            request,
+            provider=provider,
+            model=model,
+            apply=apply,
+            approved_paths=set(approve),
+            run_tests=run_tests,
+            timeout=timeout,
+            memory_context_name=memory_context_name,
+        )
+        rendered = json.dumps(report, indent=2, ensure_ascii=False, default=str)
+        if output is not None:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(rendered + "\n", encoding="utf-8")
+            typer.echo(f"Report written to {output}")
+        typer.echo(rendered)
+    except (ValueError, OSError, RuntimeError) as exc:
+        typer.echo(f"Forge failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+
+memory_app = typer.Typer(
+    name="memory",
+    help="Manage isolated, local project memory contexts.",
     no_args_is_help=True,
     add_completion=False,
 )
-app.add_typer(pipeline_app, name="pipeline")
+app.add_typer(memory_app, name="memory")
 
 
-def _load_pipeline(state_file: Path) -> AssemblyPipeline:
-    try:
-        return AssemblyPipeline(state_file)
-    except (OSError, ValueError, PipelineError) as exc:
-        typer.echo(f"Pipeline error: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
-
-
-@pipeline_app.command("init")
-def pipeline_init(
-    project_name: str = typer.Option(..., "--project-name"),
-    description: str = typer.Option(..., "--description"),
-    target_environment: str = typer.Option(..., "--target-environment"),
-    stack_requirements: str = typer.Option(..., "--stack"),
-    edge_cases: str = typer.Option(..., "--edge-cases"),
-    state_file: Path = typer.Option(DEFAULT_STATE_FILE, "--state-file"),
+@memory_app.command("list")
+def memory_list(
+    repo_path: Path = typer.Argument(..., exists=True, file_okay=False, readable=True),
 ) -> None:
+    """List memory contexts for exactly this repository path."""
+    from repoforge.memory import MemoryContextStore
+
     try:
-        pipeline = AssemblyPipeline.create(
-            state_file,
-            project_name,
-            description,
-            target_environment,
-            stack_requirements,
-            edge_cases,
-        )
+        result = MemoryContextStore().list_contexts(repo_path)
     except (OSError, ValueError) as exc:
-        typer.echo(f"Pipeline initialization failed: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
-    typer.echo(f"Assembly initialized: {pipeline.state['run_id']}")
-    typer.echo(f"State file: {state_file}")
+        typer.echo(f"Memory error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
 
 
-@pipeline_app.command("prompt")
-def pipeline_prompt(
-    state_file: Path = typer.Option(DEFAULT_STATE_FILE, "--state-file"),
+@memory_app.command("create")
+def memory_create(
+    repo_path: Path = typer.Argument(..., exists=True, file_okay=False, readable=True),
+    name: str = typer.Argument(..., help="Context name, e.g. backend-audit or research."),
+    activate: bool = typer.Option(True, "--activate/--no-activate"),
 ) -> None:
-    pipeline = _load_pipeline(state_file)
+    """Create a separate project context and optionally make it active."""
+    from repoforge.memory import MemoryContextStore
+
     try:
-        typer.echo(pipeline.prompt_for_current_stage())
-    except PipelineError as exc:
-        typer.echo(f"Pipeline error: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
+        result = MemoryContextStore().create(repo_path, name, switch=activate)
+    except (FileExistsError, OSError, ValueError) as exc:
+        typer.echo(f"Memory error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(
+        json.dumps(
+            {"repository": result["repository"], "context": name, "active": activate},
+            indent=2,
+        )
+    )
 
 
-@pipeline_app.command("submit")
-def pipeline_submit(
-    artifact_file: Path = typer.Option(
-        ...,
-        "--artifact-file",
-        exists=True,
-        file_okay=True,
-        readable=True,
+@memory_app.command("switch")
+def memory_switch(
+    repo_path: Path = typer.Argument(..., exists=True, file_okay=False, readable=True),
+    name: str = typer.Argument(..., help="Existing context to activate for this repository."),
+) -> None:
+    """Switch the active context for one repository without affecting any other project."""
+    from repoforge.memory import MemoryContextStore
+
+    try:
+        result = MemoryContextStore().switch(repo_path, name)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Memory error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2))
+
+
+@memory_app.command("note")
+def memory_note(
+    repo_path: Path = typer.Argument(..., exists=True, file_okay=False, readable=True),
+    note: str = typer.Argument(..., help="User-authored note to remember for this project."),
+    context: str | None = typer.Option(
+        None, "--context", help="Context name; defaults to this repository's active context."
     ),
-    state_file: Path = typer.Option(DEFAULT_STATE_FILE, "--state-file"),
 ) -> None:
-    pipeline = _load_pipeline(state_file)
+    """Append a note to one repository's active or explicitly named context."""
+    from repoforge.memory import MemoryContextStore
+
     try:
-        artifact = artifact_file.read_text(encoding="utf-8")
-        stage = pipeline.submit_output(artifact)
-    except (OSError, ValueError, PipelineError) as exc:
-        typer.echo(f"Submission failed: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
-    typer.echo(f"Stage submitted for human approval: {stage}")
+        result = MemoryContextStore().add_note(repo_path, note, name=context)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Memory error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps({"saved": True, **result}, indent=2, ensure_ascii=False))
 
 
-@pipeline_app.command("approve")
-def pipeline_approve(
-    note: str = typer.Option("", "--note"),
-    state_file: Path = typer.Option(DEFAULT_STATE_FILE, "--state-file"),
+@memory_app.command("show")
+def memory_show(
+    repo_path: Path = typer.Argument(..., exists=True, file_okay=False, readable=True),
+    context: str | None = typer.Option(
+        None, "--context", help="Context name; defaults to this repository's active context."
+    ),
 ) -> None:
-    pipeline = _load_pipeline(state_file)
+    """Show only the selected repository's active or named context."""
+    from repoforge.memory import MemoryContextStore
+
     try:
-        stage = pipeline.approve_current(note)
-    except PipelineError as exc:
-        typer.echo(f"Approval failed: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
-    next_stage = pipeline.current_stage()
-    typer.echo(f"Approved: {stage}")
-    typer.echo(f"Next stage: {next_stage or 'all stages approved'}")
+        result = MemoryContextStore().show(repo_path, name=context)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Memory error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    if result is None:
+        typer.echo("No active memory context for this repository.")
+        return
+    typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
 
 
-@pipeline_app.command("reject")
-def pipeline_reject(
-    feedback: str = typer.Option(..., "--feedback"),
-    state_file: Path = typer.Option(DEFAULT_STATE_FILE, "--state-file"),
+@app.command("random-check")
+def random_check_command(
+    workspace: Path = typer.Argument(
+        ...,
+        exists=True,
+        file_okay=False,
+        readable=True,
+        help="Workspace containing local Git repositories to sample.",
+    ),
+    count: int = typer.Option(3, "--count", "-n", min=1, max=100),
+    seed: int | None = typer.Option(None, "--seed", help="Integer seed for a reproducible sample."),
+    max_depth: int = typer.Option(5, "--max-depth", min=0, max=12),
+    max_files: int = typer.Option(20_000, "--max-files", min=1, max=100_000),
+    remember: bool = typer.Option(
+        False, "--remember", help="Save a short audit summary in each repository's isolated memory."
+    ),
+    context: str = typer.Option(
+        "random-audits", "--context", help="Per-repository memory context used with --remember."
+    ),
+    output: Path | None = typer.Option(
+        None, "--output", help="Optional JSON report path outside every discovered Git repository."
+    ),
 ) -> None:
-    pipeline = _load_pipeline(state_file)
+    """Randomly sample local Git repositories and run static, read-only checks only."""
+    from repoforge.random_audit import discover_repositories, run_random_audit
+
     try:
-        stage = pipeline.reject_current(feedback)
-    except (ValueError, PipelineError) as exc:
-        typer.echo(f"Rejection failed: {exc}", err=True)
-        raise typer.Exit(code=1) from exc
-    typer.echo(f"Stage rejected and unlocked for revision: {stage}")
+        if output is not None:
+            destination = output.expanduser()
+            if destination.is_symlink():
+                raise ValueError("report output must not be a symlink")
+            destination = destination.resolve(strict=False)
+            candidates = discover_repositories(workspace, max_depth=max_depth)
+            for repository in candidates:
+                try:
+                    destination.relative_to(repository)
+                except ValueError:
+                    continue
+                raise ValueError(
+                    f"report output must be outside scanned repositories: {repository}"
+                )
+
+        report = run_random_audit(
+            workspace,
+            count=count,
+            seed=seed,
+            max_depth=max_depth,
+            max_files=max_files,
+            remember=remember,
+            memory_context=context,
+        )
+        rendered = json.dumps(report, indent=2, ensure_ascii=False)
+        if output is not None:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            if destination.exists() and destination.is_symlink():
+                raise ValueError("report output must not be a symlink")
+            destination.write_text(rendered + "\n", encoding="utf-8")
+            typer.echo(f"Report written to {destination}")
+        if output is None:
+            typer.echo(rendered)
+        else:
+            typer.echo(f"Audited {report['selected_count']} repositories.")
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Random audit failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
 
 
-@pipeline_app.command("status")
-def pipeline_status(
-    state_file: Path = typer.Option(DEFAULT_STATE_FILE, "--state-file"),
+favorite_app = typer.Typer(
+    name="favorite",
+    help="Save and manage favourite model endpoints and repositories.",
+    no_args_is_help=True,
+)
+app.add_typer(favorite_app, name="favorite")
+
+
+@favorite_app.command("add")
+def favorite_add(
+    kind: str = typer.Argument(..., help="Item type: model or repo."),
+    target: str = typer.Argument(
+        ..., help="Model reference (provider:model) or repository URL/path."
+    ),
+    label: str | None = typer.Option(None, "--label", help="Short display name."),
+    note: str | None = typer.Option(
+        None, "--note", help="Personal note; never used as an instruction."
+    ),
+    tag: list[str] = typer.Option([], "--tag", help="Optional tag; repeat for multiple tags."),
 ) -> None:
-    pipeline = _load_pipeline(state_file)
-    typer.echo(json.dumps(pipeline.status(), indent=2))
+    """Save a model or repository to the local favourites library."""
+    from repoforge.favorites import FavoritesStore
+
+    try:
+        item = FavoritesStore().add(kind, target, label=label, note=note, tags=tag)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not save favourite: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(f"Saved {item['kind']}: {item['label'] or item['target']}")
+
+
+@favorite_app.command("list")
+def favorite_list(
+    kind: str | None = typer.Option(None, "--kind", help="Filter by model or repo."),
+    tag: str | None = typer.Option(None, "--tag", help="Show only items with this tag."),
+) -> None:
+    """List saved models and repositories."""
+    from repoforge.favorites import FavoritesStore
+
+    try:
+        items = FavoritesStore().list(kind=kind, tag=tag)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not read favourites: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    if not items:
+        typer.echo("No favourites saved.")
+        return
+    for item in items:
+        title = item["label"] or item["target"]
+        tags = f" [{', '.join(item['tags'])}]" if item["tags"] else ""
+        typer.echo(f"{item['kind']:5}  {title}  —  {item['target']}{tags}")
+        if item["note"]:
+            typer.echo(f"       Note: {item['note']}")
+
+
+@favorite_app.command("remove")
+def favorite_remove(
+    kind: str = typer.Argument(..., help="Item type: model or repo."),
+    target: str = typer.Argument(..., help="Exact saved model reference or repository URL/path."),
+) -> None:
+    """Remove a model or repository from the local favourites library."""
+    from repoforge.favorites import FavoritesStore
+
+    try:
+        removed = FavoritesStore().remove(kind, target)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not remove favourite: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo("Favourite removed." if removed else "Favourite not found.")
+
+
+@app.command("repos")
+def repos_command(
+    query: str = typer.Argument(..., help="GitHub repository search expression."),
+    output: Path = typer.Option(
+        Path.home() / ".repoforge" / "repositories.json",
+        "--output",
+        help="Local metadata inventory destination.",
+    ),
+    token: str | None = typer.Option(
+        None,
+        "--token",
+        envvar="GITHUB_TOKEN",
+        help="Optional GitHub token; never written to the inventory.",
+    ),
+    max_pages: int = typer.Option(3, "--max-pages", min=1, max=10),
+    per_page: int = typer.Option(100, "--per-page", min=1, max=100),
+    timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
+) -> None:
+    """Discover public GitHub repositories and merge metadata into the local Repos Box."""
+    from repoforge.repo_inventory import (
+        discover_github_repositories,
+        load_repository_inventory,
+        merge_repository_inventory,
+        save_repository_inventory,
+    )
+
+    try:
+        discovered = discover_github_repositories(
+            query,
+            token=token,
+            timeout=timeout,
+            max_pages=max_pages,
+            per_page=per_page,
+        )
+        existing = load_repository_inventory(output)
+        merged = merge_repository_inventory(existing, discovered["repositories"])
+        save_repository_inventory(output, merged)
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Repository discovery failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    report = {
+        "query": discovered["query"],
+        "discovered_count": discovered.get("returned_count", len(discovered["repositories"])),
+        "inventory_total": len(merged),
+        "pages_fetched": discovered["pages_fetched"],
+        "total_count_reported": discovered["total_count_reported"],
+        "partial": discovered["partial"],
+        "output": str(output.expanduser()),
+        "repositories": merged,
+    }
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
+@app.command("models")
+def models_command(
+    query: str = typer.Argument("", help="Optional model ID/name search text."),
+    provider: str | None = typer.Option(None, "--provider", help="Filter by provider."),
+    refresh: bool = typer.Option(
+        False,
+        "--refresh",
+        help="Fetch public provider catalogues; offline unless --refresh is set.",
+    ),
+    output: Path = typer.Option(
+        Path("data/discovered_models.json"),
+        "--output",
+        help="Local model catalogue path.",
+    ),
+    timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
+) -> None:
+    """Search the local model catalogue; refresh from public sources only when requested."""
+    from repoforge.model_discovery import discover_models, load_catalog, merge_catalog, save_catalog
+
+    try:
+        records = load_catalog(output)
+        if refresh:
+            records = merge_catalog(records, discover_models(timeout=timeout))
+            save_catalog(output, records)
+        query_value = query.casefold().strip()
+        provider_value = provider.casefold().strip() if provider else ""
+        matches = [
+            row
+            for row in records
+            if (not provider_value or str(row.get("provider", "")).casefold() == provider_value)
+            and (
+                not query_value
+                or query_value
+                in " ".join(
+                    str(row.get(field, "")) for field in ("provider", "model_id", "name")
+                ).casefold()
+            )
+        ]
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Model catalogue operation failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    report = {
+        "catalog_total": len(records),
+        "matching_count": len(matches),
+        "refreshed": refresh,
+        "models": matches,
+    }
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
