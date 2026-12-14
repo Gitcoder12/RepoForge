@@ -70,7 +70,7 @@ def test_absolute_and_parent_traversal_paths_are_denied():
         r"C:\\Windows\\system.ini",
         r"C:relative-secret.txt",
         r"\\rooted\\secret.txt",
-        "nul\\x00byte.txt",
+        "nul\x00byte.txt",
         "CON",
         "con.txt",
         "NUL.log",
