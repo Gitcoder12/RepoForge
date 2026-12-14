@@ -1,3 +1,5 @@
+import pytest
+
 from repoforge.iteration import (
     StrategyRotator,
     recycle_validated,
@@ -17,7 +19,6 @@ def test_strategy_rotator_cycles_deterministically_and_resets():
 
 
 def test_strategy_rotator_rejects_duplicate_or_empty_names():
-    import pytest
     with pytest.raises(ValueError):
         StrategyRotator([])
     with pytest.raises(ValueError):
