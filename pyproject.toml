@@ -27,6 +27,7 @@ rag = ["fastmcp>=2.0.0"]
 
 [project.scripts]
 repoforge = "repoforge.cli:app"
+repoforge-scan = "repoforge.scan_modes:main"
 repoforge-rag-mcp = "repoforge.rag.server:main"
 
 [tool.setuptools]
