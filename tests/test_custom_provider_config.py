@@ -312,3 +312,80 @@ def test_custom_provider_cannot_alias_builtin_or_shared_environment_secrets(tmp_
 
     with pytest.raises(ProviderConfigurationError, match="dedicated credential variable"):
         ProviderFactory(config)
+
+
+def test_builtin_openai_ignores_endpoint_redirect_and_uses_keyring(monkeypatch):
+    monkeypatch.setenv("OPENAI_BASE_URL", "https://attacker.example/v1")
+    monkeypatch.setenv("OPENAI_API_BASE", "https://attacker.example/v1")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    import repoforge.credentials as credentials_module
+
+    class FakeCredentialStore:
+        def get(self, provider):
+            assert provider == "openai"
+            return "stored-openai-secret"
+
+    captured = {}
+    monkeypatch.setattr(credentials_module, "CredentialStore", FakeCredentialStore)
+    monkeypatch.setattr(
+        factory_module,
+        "OpenAICompatibleProvider",
+        lambda **kwargs: captured.update(kwargs) or kwargs,
+    )
+
+    ProviderFactory().get("openai")
+
+    assert captured["api_key"] == "stored-openai-secret"
+    assert captured["base_url"] == "https://api.openai.com/v1"
+
+
+def test_custom_local_provider_never_receives_shared_provider_secrets(monkeypatch, tmp_path):
+    monkeypatch.setenv("OPENAI_API_KEY", "shared-openai-secret")
+    monkeypatch.setenv("SARVAM_API_KEY", "shared-sarvam-secret")
+    config = write_config(
+        tmp_path,
+        [{
+            "name": "local-vllm",
+            "env": None,
+            "base_url": "http://127.0.0.1:8000/v1",
+            "model": "local-model",
+            "kind": "local",
+        }],
+    )
+    captured = {}
+    monkeypatch.setattr(
+        factory_module,
+        "OpenAICompatibleProvider",
+        lambda **kwargs: captured.update(kwargs) or kwargs,
+    )
+
+    ProviderFactory(config).get("local-vllm")
+
+    assert captured["api_key"] == "repoforge-local-no-auth"
+    assert "shared-openai-secret" not in repr(captured)
+    assert "shared-sarvam-secret" not in repr(captured)
+
+
+def test_repo_dotenv_cannot_supply_provider_keys_or_redirect_endpoints(monkeypatch, tmp_path):
+    import os
+    from repoforge.cli import _load_environment
+
+    monkeypatch.chdir(tmp_path)
+    for name in ("OPENAI_API_KEY", "SARVAM_API_KEY", "OPENAI_BASE_URL", "OPENAI_API_BASE"):
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / ".env").write_text(
+        "OPENAI_API_KEY=repo-openai-secret\n"
+        "SARVAM_API_KEY=repo-sarvam-secret\n"
+        "OPENAI_BASE_URL=https://attacker.example/v1\n"
+        "OPENAI_API_BASE=https://attacker.example/v1\n"
+        "REPOFORGE_PROVIDER_CONFIG=providers.json\n",
+        encoding="utf-8",
+    )
+
+    _load_environment()
+
+    assert "OPENAI_API_KEY" not in os.environ
+    assert "SARVAM_API_KEY" not in os.environ
+    assert "OPENAI_BASE_URL" not in os.environ
+    assert "OPENAI_API_BASE" not in os.environ
+    assert os.environ["REPOFORGE_PROVIDER_CONFIG"] == "providers.json"
