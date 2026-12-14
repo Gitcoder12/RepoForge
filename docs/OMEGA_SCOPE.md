@@ -1,46 +1,42 @@
-# RepoForge Omega 1.0 — Scope and Stop Line
+# RepoForge Omega 1.0 — Stabilization Scope
 
-**Branch:** `release/omega-1.0`  
-**Package version:** `0.6.0`  
-**Release state:** stabilization in progress; not a release candidate or published 1.0.0.
+**Status:** stabilization target; not a published release.  
+**Current package version:** 0.6.0.
 
-This is the capability contract for Omega. Implemented code, CI evidence, and operational limitations are deliberately distinguished.
+## Purpose
 
-## What works now
+Omega 1.0 is a reliability and usability milestone for the existing RepoForge product. The goal is a clean installation, understandable CLI, safe bounded repository workflows, reproducible tests, and honest documentation.
 
-| Component | Verified implementation boundary | What it does not mean |
-|---|---|---|
-| Blacksmith scan | Bounded local file walk; ignores common generated directories and does not follow symlinks | Not a full static analyzer or security audit |
-| RepoRank | Deterministic score from documentation, tests, CI, manifests, license, ignore rules, security process, and quality tooling | Not software quality, correctness, or security certification |
-| Blacksmith dry run | Before/after structure and a repair plan | No target file is changed |
-| Blacksmith apply | Creates a missing generic `.gitignore` with exclusive create semantics | No arbitrary code repair, overwrite, deletion, package install, or model call |
-| Megazords | Compares 2–30 local repositories and ranks pairings using heuristic capabilities and shared languages | No code copying, cloning, merging, dependency resolution, or proof of compatibility |
-| UpgradeForge | Produces a ranked recommendation catalogue with evidence and verification guidance | Does not implement recommended tests, CI, refactors, or security policies |
-| Model Lab/providers | Explicit provider/model selection for configured model endpoints | Not an automatic model router or general-purpose model ranking |
-| Forge workflow | Inspect → plan → propose → explicitly approve exact paths → validate/report | Target test execution is not OS-sandboxed; writes are not a universal transaction |
+## In scope
 
-## Where Omega stops
+- Canonical src/repoforge package and reproducible installation.
+- Blacksmith repository inspection and its single bounded .gitignore repair.
+- Megazords local repository comparison and heuristic integration-risk report.
+- Provider credential isolation, endpoint validation, explicit model selection, and quota/error reporting.
+- Model Lab contract tests with explicit targets and no hidden model fallback.
+- ActionRunner path safety, exact-path approvals, batch preflight, and application-level rollback.
+- Regression tests, Windows/macOS/Linux compatibility, CI, usage reports, and release documentation.
 
-Omega does not claim:
-- General semantic repair across arbitrary repositories or languages.
-- Autonomous multi-repository merging or integration.
-- OS isolation for test/build commands from target repositories.
-- Atomic all-or-nothing behavior across a multi-file action batch; later write failures may follow earlier applied actions.
-- A security certification or a ranking that predicts delivery quality.
-- That every UpgradeForge recommendation is implemented.
-- That external model providers are configured or reachable merely because an adapter exists.
+## Safety and execution boundaries
 
-## Functional acceptance gates
+- Blacksmith is read-only by default. Its only automatic repair creates a missing generic .gitignore; it does not overwrite or delete existing files.
+- ActionRunner is dry-run by default. Real writes require explicit approval and a clean repair branch named repoforge/repair/<task>.
+- A batch is preflighted before writes. Duplicate targets are rejected before mutation. If a later write fails, original file bytes and permissions are restored where the rollback path remains safe.
+- Rollback revalidates target paths. If a path changes or restoration cannot be completed, the result is rollback_failed; RepoForge does not claim a filesystem transaction or power-loss guarantee.
+- TestForge --execute, Validator --run-tests, and Forge --run-tests remain blocked until a verified OS-isolation backend exists. Do not run arbitrary tests or build commands from untrusted repositories.
+- Provider clients do not inherit ambient proxy/TLS environment settings. Built-in credentials may use the OS keyring; custom providers use their dedicated environment variables.
+- Model Lab is a deterministic response-contract smoke suite, not a general model leaderboard, model certification, or safety evaluation.
+- RepoRank and Megazords scores are heuristics, not proof of software quality or integration safety.
+- Usage Meter reports aggregate provider budget metadata and per-model evaluation errors. It does not predict direct-provider balances.
 
-1. Clean installation and supported Python matrix pass.
-2. Ruff lint, formatting, and full pytest suite pass.
-3. Installed CLI help, version, and provider status commands work.
-4. Blacksmith scans the real ARK and RepoForge checkouts without modifying either.
-5. Blacksmith applies its missing-`.gitignore` action only to a disposable fixture and reports the before/after rank delta.
-6. Megazords compares the real ARK and RepoForge checkouts and emits one pairing report with capabilities, score, and integration risks.
-7. Security/path tests and partial-failure behavior remain explicit; no untrusted repository tests are run.
-8. Record exact commit and CI artifact before considering a release tag.
+## Out of scope
 
-## Scoring interpretation
+- Autonomous arbitrary code repair or unrestricted repository mutation.
+- Running untrusted target-repository tests without OS isolation.
+- Automatic provider fallback, hidden retries, or silent model substitution.
+- Automatic multi-repository merging or source integration.
+- Claims of production-grade autonomous engineering, security certification, or real-world safety.
 
-RepoRank is a fixed-weight presence score, not a measured quality outcome. Megazords fit scores are heuristic hypotheses based on text and structure. A high score only means more of the configured signals matched; it is not an instruction to merge repositories.
+## Release rule
+
+No Omega 1.0 tag or production-ready claim until every release gate has evidence on the exact release commit and fresh-environment installation has been tested independently.

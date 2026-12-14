@@ -4,10 +4,27 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 
 from repoforge.usage_meter import openrouter_key_snapshot
+
+
+def _safe_count(value: object) -> int:
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    return 0
+
+
+def _safe_latency(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        return None
+    return number if math.isfinite(number) and number >= 0 else None
 
 
 def main() -> int:
@@ -22,29 +39,51 @@ def main() -> int:
         except (OSError, json.JSONDecodeError):
             results_payload = {"report_read_error": True}
 
+    if not isinstance(results_payload, dict):
+        results_payload = {}
+    raw_results = results_payload.get("results", [])
+    if not isinstance(raw_results, list):
+        raw_results = []
+
     key_status = openrouter_key_snapshot(os.getenv("OPENROUTER_API_KEY", "").strip())
     model_rows = []
-    for result in results_payload.get("results", []):
+    for result in raw_results:
+        if not isinstance(result, dict):
+            continue
         cases = result.get("cases", [])
+        if not isinstance(cases, list):
+            cases = []
         limit_errors = [
             case
             for case in cases
-            if "RateLimit" in str(case.get("detail", ""))
-            or "quota" in str(case.get("detail", "")).lower()
-            or "HTTP 402" in str(case.get("detail", ""))
-            or "HTTP 429" in str(case.get("detail", ""))
+            if isinstance(case, dict)
+            and (
+                "RateLimit" in str(case.get("detail", ""))
+                or "quota" in str(case.get("detail", "")).lower()
+                or "HTTP 402" in str(case.get("detail", ""))
+                or "HTTP 429" in str(case.get("detail", ""))
+            )
         ]
+        provider = result.get("provider")
+        model = result.get("model")
+        evaluation_status = result.get("status", "not_run")
         model_rows.append(
             {
-                "provider": result.get("provider"),
-                "model": result.get("model"),
-                "evaluation_status": result.get("status", "not_run"),
-                "passed": result.get("passed", 0),
-                "failed": result.get("failed", 0),
-                "errors": result.get("errors", 0),
-                "average_latency_ms": result.get("average_latency_ms"),
+                "provider": provider if isinstance(provider, str) else None,
+                "model": model if isinstance(model, str) else None,
+                "evaluation_status": (
+                    evaluation_status if isinstance(evaluation_status, str) else "not_run"
+                ),
+                "passed": _safe_count(result.get("passed", 0)),
+                "failed": _safe_count(result.get("failed", 0)),
+                "errors": _safe_count(result.get("errors", 0)),
+                "average_latency_ms": _safe_latency(result.get("average_latency_ms")),
                 "limit_hit_detected": bool(limit_errors),
-                "limit_error_cases": [case.get("case_id") for case in limit_errors],
+                "limit_error_cases": [
+                    case["case_id"]
+                    for case in limit_errors
+                    if isinstance(case.get("case_id"), str)
+                ],
             }
         )
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -48,6 +49,31 @@ def main() -> int:
         fixture = Path(temp_dir) / "sample-project"
         fixture.mkdir()
         (fixture / "README.md").write_text("# Disposable smoke project\n", encoding="utf-8")
+        subprocess.run(
+            ["git", "init", "-b", "repoforge/repair/blacksmith-smoke"],
+            cwd=fixture,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        subprocess.run(
+            ["git", "config", "user.name", "RepoForge Smoke"],
+            cwd=fixture,
+            check=True,
+        )
+        subprocess.run(
+            ["git", "config", "user.email", "repoforge-smoke@example.invalid"],
+            cwd=fixture,
+            check=True,
+        )
+        subprocess.run(["git", "add", "README.md"], cwd=fixture, check=True)
+        subprocess.run(
+            ["git", "commit", "-m", "Create disposable smoke baseline"],
+            cwd=fixture,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
         before = Blacksmith(fixture).inspect()
         applied = Blacksmith(fixture).run(apply_fixes=True)
         if applied["applied"] != [{"path": ".gitignore", "status": "created"}]:

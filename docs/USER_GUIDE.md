@@ -1,6 +1,6 @@
 # RepoForge User Guide
 
-The root README is intentionally short. This file is the operational manual.
+The root README is the entry point. This guide describes the supported workflows and their boundaries.
 
 ## 1. Install
 
@@ -8,106 +8,88 @@ Python 3.10 or newer is supported.
 
 ### Windows PowerShell
 
-```powershell
-git clone https://github.com/Gitcoder12/RepoForge.git
-cd RepoForge
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -e ".[dev]"
-```
+- git clone https://github.com/Gitcoder12/RepoForge.git
+- cd RepoForge
+- python -m venv .venv
+- .\.venv\Scripts\Activate.ps1
+- python -m pip install --upgrade pip
+- python -m pip install -e ".[dev]"
 
 ### macOS / Linux
 
-```bash
-git clone https://github.com/Gitcoder12/RepoForge.git
-cd RepoForge
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -e ".[dev]"
-```
+- git clone https://github.com/Gitcoder12/RepoForge.git
+- cd RepoForge
+- python3 -m venv .venv
+- source .venv/bin/activate
+- python -m pip install --upgrade pip
+- python -m pip install -e ".[dev]"
 
-## 2. Inspect with Blacksmith
+## 2. Inspect a repository with Blacksmith
 
-```bash
-repoforge blacksmith /path/to/repository
-```
+Command: repoforge blacksmith /path/to/repository --max-files 20000
 
-This is a read-only dry run. It scans bounded repository metadata, derives language and capability hints, calculates a deterministic RepoRank from engineering-hygiene signals, and shows a repair plan.
+This is read-only by default. The file limit is configurable from 1 to 500,000. RepoRank is a deterministic presence score based on configured engineering-hygiene signals; it is not a measured quality score.
 
-The only automatic repair currently supported is creating a generic `.gitignore` when one is missing:
+The only supported automatic repair creates a generic .gitignore when one is missing:
 
-```bash
-repoforge blacksmith /path/to/repository --apply
-```
+Command: repoforge blacksmith /path/to/repository --apply
 
-It does not overwrite existing files, delete files, install dependencies, run target tests, or ask a model to perform general code repair. Missing tests and CI are review-required recommendations, not generated placeholder files.
+It does not overwrite existing files, delete files, install dependencies, run target tests, or perform general model-generated code repair.
 
 ## 3. Compare repositories with Megazords
 
-```bash
-repoforge megazords /path/to/ARK /path/to/RepoForge
-```
+Command: repoforge megazords /path/to/ARK /path/to/RepoForge
 
-Supply 2–30 local repository directories. Megazords uses repository names, README text, manifests, languages, and file structure to estimate capability complementarity. It reports candidate patterns and integration risks. It does not clone, copy, merge, install, or run either repository.
+Megazords analyzes local repository metadata and documentation. It reports heuristic capability complementarity and integration risks. It does not clone, copy, merge, install, or execute either repository.
 
-## 4. Inspect providers and run model workflows
+## 4. Providers and credentials
 
-```bash
-repoforge providers
-repoforge generate --help
-repoforge model-lab --catalog
-```
+Commands: repoforge providers; repoforge generate --help; repoforge credentials list.
 
-Select providers explicitly; model requests can incur charges. Configure credentials in environment variables or a local ignored `.env` file. Never paste API keys into source code or commit them.
+Built-in providers may store credentials in the OS keyring. For example: repoforge credentials set openai.
 
-A model-target comparison uses explicit provider/model names:
+Custom providers must use their dedicated environment variable. The normalized name is uppercase and hyphens become underscores. For example, mistral-custom uses REPOFORGE_CUSTOM_MISTRAL_CUSTOM_API_KEY.
 
-```bash
-repoforge model-lab --target provider:model --output model-lab.json
-```
+Custom provider definitions are supplied through REPOFORGE_PROVIDER_CONFIG, which points to a JSON configuration file. Do not put API keys in that JSON file or commit them. Repository .env files are not trusted as a source of credential interpolation.
 
-The Model Lab is a controlled smoke suite, not a general model leaderboard or safety certification.
+Provider selection is explicit. RepoForge does not silently switch providers or retry billable requests.
 
-## 5. Run the integrated Forge workflow
+## 5. Model Lab
 
-Default preview (no provider and no target writes):
+List curated targets with repoforge model-lab --catalog.
 
-```bash
-repoforge forge /path/to/repository "Review the repository structure and propose prioritized improvements"
-```
+Run only explicitly selected targets, for example:
+repoforge model-lab --target openrouter:mistralai/mistral-small-4 --output model-lab.json
 
-For a model-generated proposal, select a provider explicitly. Apply only after reviewing the proposal and authorizing exact paths:
+The manual GitHub Actions workflow accepts at most four targets per run and requires the corresponding repository secrets. Check live provider pricing and quota before running. Model Lab is a small response-contract suite, not a general model leaderboard or safety certification.
 
-```bash
-repoforge forge /path/to/disposable-repository "Improve the README" --provider deepseek --apply --approve README.md
-```
+## 6. Forge and ActionRunner
 
-Use a disposable repository or clean feature branch for write tests. Inspect `git diff` immediately after application.
+Preview first:
+repoforge forge /path/to/repository "Review the repository and propose prioritized improvements"
 
-## 6. Test discovery and validation
+Real writes require explicit authorization, a clean repair branch named repoforge/repair/<task>, and exact path approvals. Use a disposable repository or clean repair branch, inspect git diff, and retain the generated evidence.
 
-```bash
-repoforge test /path/to/trusted-repository
-repoforge validate /path/to/trusted-repository
-```
+ActionRunner is dry-run by default. It preflights a batch, rejects duplicate targets, and attempts to restore original bytes and permissions if a later action fails. If a path changes or rollback cannot safely complete, the result is reported as rollback_failed. This is not a filesystem transaction or a guarantee against power loss.
 
-Test discovery is metadata-only. Validation is static by default. Do not add `--run-tests` or `--execute` unless you own and trust the target repository.
+## 7. Test discovery and validation
 
-## 7. Test RepoForge itself
+Commands: repoforge test /path/to/trusted-repository; repoforge validate /path/to/trusted-repository.
 
-```bash
-ruff check src/repoforge tests
-ruff format --check src/repoforge tests
-pytest -q
-repoforge --help
-repoforge version
-repoforge providers
-```
+Discovery is metadata-only and validation is static by default. TestForge --execute, Validator --run-tests, and Forge --run-tests currently fail closed until a verified OS-isolation backend is available. Do not run untrusted repository tests or build scripts.
 
-The release workflow also scans the actual ARK and RepoForge checkouts, runs Blacksmith's create-only repair against a disposable fixture, and asks Megazords to compare the two repositories. The resulting JSON is retained as a workflow artifact.
+## 8. Usage Meter
 
-## 8. Critical execution boundary
+After a Model Lab report is generated:
+python scripts/write_usage_meter.py --results model-lab.json --output usage-meter.json
 
-TestForge and Forge can execute target-repository test code only when explicitly requested. That execution is **not OS-sandboxed**. Do not run tests or arbitrary build commands from untrusted repositories. Blacksmith and Megazords are metadata-analysis workflows; they are not substitutes for security review or integration testing.
+The report contains a sanitized OpenRouter aggregate key-budget snapshot and per-model evaluation/error summaries. It does not contain API keys or raw provider error bodies. OpenRouter metadata is not a per-model quota and does not reveal direct-provider balances.
+
+## 9. Test RepoForge itself
+
+- ruff check src/repoforge tests
+- ruff format --check src/repoforge tests
+- pytest -q
+- repoforge --help
+- repoforge version
+- repoforge providers

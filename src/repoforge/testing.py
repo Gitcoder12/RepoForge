@@ -1,8 +1,8 @@
 """Fast, explicit test discovery and bounded-output execution for local repositories.
 
-TestForge plans commands without executing repository code by default. Running a
-repository's tests is arbitrary code execution, not a sandbox; use --execute only
-for repositories you trust.
+TestForge plans commands without executing repository code. Execution is blocked
+until a verified OS-isolation backend exists; --execute fails closed and starts no
+repository-controlled command.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ MAX_OUTPUT_BYTES = 8_000
 
 
 class TestForge:
-    """Detect conventional test runners and execute them only after opt-in."""
+    """Detect conventional test runners; target execution is currently blocked."""
 
     # Prevent pytest from treating this imported helper as a test class.
     __test__ = False
@@ -468,19 +468,4 @@ class TestForge:
                 "a sandboxed runner is implemented and independently tested."
             )
             return report
-        if not report["commands"]:
-            return report
-
-        report["mode"] = "execute"
-        report["results"] = []
-        report["status"] = "passed"
-        environment = self._safe_environment()
-
-        for item in report["commands"]:
-            result = self._execute_one(item, environment=environment, timeout=timeout)
-            report["results"].append(result)
-            if result["status"] != "passed":
-                report["status"] = "failed"
-                break
-
         return report

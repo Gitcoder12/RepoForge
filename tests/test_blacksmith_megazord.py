@@ -228,13 +228,13 @@ def test_blacksmith_infers_robotics_from_ros_token(tmp_path: Path):
 
 
 def test_blacksmith_marks_scan_incomplete_on_walk_error(tmp_path: Path, monkeypatch):
-    import repoforge.blacksmith as blacksmith_module
+    import repoforge.iteration as iteration_module
 
     def failing_walk(root, *, topdown, followlinks, onerror):
         onerror(PermissionError("directory unreadable"))
         yield str(root), [], []
 
-    monkeypatch.setattr(blacksmith_module.os, "walk", failing_walk)
+    monkeypatch.setattr(iteration_module.os, "walk", failing_walk)
     report = Blacksmith(tmp_path).inspect()
 
     assert report["scan_incomplete"] is True

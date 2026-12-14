@@ -15,7 +15,7 @@ put API keys or other secrets in it.
   "providers": [
     {
       "name": "mistral-custom",
-      "env": "MISTRAL_API_KEY",
+      "env": "REPOFORGE_CUSTOM_MISTRAL_CUSTOM_API_KEY",
       "base_url": "https://api.mistral.ai/v1",
       "model": "mistral-large-latest",
       "kind": "remote"
@@ -34,7 +34,7 @@ put API keys or other secrets in it.
 Set the credential in the environment, then select the exact provider and model:
 
 ```powershell
-$env:MISTRAL_API_KEY = "<your key>"
+$env:REPOFORGE_CUSTOM_MISTRAL_CUSTOM_API_KEY = "<your key>"
 $env:REPOFORGE_PROVIDER_CONFIG = "$HOME\.repoforge\providers.json"
 repoforge providers
 repoforge model-lab --target mistral-custom:mistral-large-latest
@@ -48,6 +48,7 @@ only on loopback addresses. Remote endpoints must use HTTPS.
 - Custom endpoints must implement the OpenAI-compatible Chat Completions API.
 - `name` is a lowercase provider key; `env` is an environment-variable name or
   `null` for a local endpoint without authentication.
+- Custom credential variables use the `REPOFORGE_CUSTOM_<NORMALIZED_NAME>_API_KEY` form; provider-name hyphens become underscores (for example, `mistral-custom` uses `REPOFORGE_CUSTOM_MISTRAL_CUSTOM_API_KEY`).
 - `base_url` is the API base URL, not a full `/chat/completions` URL.
 - `model` is the exact default model/deployment identifier; a caller may override
   it explicitly.
