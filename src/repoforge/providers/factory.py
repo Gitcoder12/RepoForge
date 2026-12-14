@@ -182,7 +182,7 @@ class ProviderFactory:
             payload = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             raise ProviderConfigurationError(
-                f"Could not read custom provider configuration at {path}."
+                "Could not read the custom provider configuration file."
             ) from exc
         if (
             not isinstance(payload, dict)
