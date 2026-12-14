@@ -1,4 +1,5 @@
 import asyncio
+from pathlib import Path
 from threading import Barrier
 from unittest.mock import AsyncMock, patch
 
@@ -133,26 +134,26 @@ def test_validator_does_not_execute_target_tests_by_default(tmp_path, monkeypatc
     create_process.assert_not_awaited()
 
 
-def test_validator_executes_target_tests_only_after_opt_in(tmp_path, monkeypatch) -> None:
+def test_validator_blocks_target_test_execution_without_isolation(tmp_path, monkeypatch) -> None:
     from repoforge.validator import Validator
 
     (tmp_path / "safe.py").write_text("VALUE = 1\n", encoding="utf-8")
-
-    class FakeProcess:
-        returncode = 0
-
-        async def communicate(self):
-            return b"2 passed", b""
-
-    create_process = AsyncMock(return_value=FakeProcess())
+    create_process = AsyncMock(side_effect=AssertionError("pytest must not execute"))
     monkeypatch.setattr(asyncio, "create_subprocess_exec", create_process)
 
     result = asyncio.run(Validator(str(tmp_path)).validate(run_tests=True))
 
-    assert result["passed"] is True
-    assert result["test_run"]["status"] == "passed"
-    create_process.assert_awaited_once()
-    assert create_process.await_args.args[:3] == ("pytest", "--tb=short", "-q")
+    assert result["passed"] is False
+    assert result["reason"] == "test_execution_blocked"
+    assert result["test_run"]["status"] == "blocked_unisolated"
+    create_process.assert_not_awaited()
+
+
+def test_validator_cli_returns_nonzero_when_test_execution_is_blocked(tmp_path) -> None:
+    result = CliRunner().invoke(app, ["validate", str(tmp_path), "--run-tests"])
+
+    assert result.exit_code == 2
+    assert "blocked" in result.output.lower()
 
 
 def test_validator_rejects_invalid_target_and_timeout(tmp_path) -> None:
@@ -288,3 +289,45 @@ def test_large_static_validation_runs_concurrently_and_keeps_all_results(tmp_pat
     assert {row["file"] for row in result["results"]} == {
         f"module_{index:02}.py" for index in range(12)
     }
+
+
+def test_testforge_cli_returns_nonzero_when_execution_is_blocked(tmp_path) -> None:
+    result = CliRunner().invoke(app, ["test", str(tmp_path), "--execute"])
+
+    assert result.exit_code == 1
+    assert "blocked_unisolated" in result.output
+
+
+def test_forge_rejects_target_test_execution_before_planning(tmp_path) -> None:
+    import pytest
+
+    from repoforge.forge import ForgeWorkflow
+
+    with pytest.raises(ValueError, match="verified OS isolation backend"):
+        ForgeWorkflow().run(
+            tmp_path,
+            "inspect this repository",
+            provider="mock",
+            apply=True,
+            run_tests=True,
+        )
+
+
+def test_legacy_utils_validator_fails_closed_without_subprocess(tmp_path, monkeypatch) -> None:
+    from importlib.util import module_from_spec, spec_from_file_location
+
+    legacy_path = Path(__file__).resolve().parents[1] / "src" / "utils" / "validator.py"
+    spec = spec_from_file_location("repoforge_legacy_utils_validator", legacy_path)
+    assert spec is not None and spec.loader is not None
+    legacy_module = module_from_spec(spec)
+    spec.loader.exec_module(legacy_module)
+    LegacyValidator = legacy_module.Validator
+
+    create_process = AsyncMock(side_effect=AssertionError("legacy pytest must not execute"))
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", create_process)
+
+    result = asyncio.run(LegacyValidator(str(tmp_path)).validate())
+
+    assert result["passed"] is False
+    assert result["reason"] == "test_execution_blocked"
+    create_process.assert_not_awaited()
