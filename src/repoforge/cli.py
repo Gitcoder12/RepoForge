@@ -10,7 +10,7 @@ from repoforge.validator import Validator
 
 app = typer.Typer(
     name="repoforge",
-    help="Inspect and validate Python repositories.",
+    help="Inspect, index, and validate software repositories.",
     no_args_is_help=True,
     add_completion=False,
 )
@@ -20,6 +20,52 @@ app = typer.Typer(
 def version() -> None:
     """Print the installed RepoForge version."""
     typer.echo(f"RepoForge {__version__}")
+
+
+@app.command("index")
+def index_command(
+    repo_path: Path = typer.Argument(
+        ...,
+        exists=True,
+        file_okay=False,
+        readable=True,
+        help="Repository to index using the built-in or registered language adapters.",
+    ),
+    output: Path | None = typer.Option(
+        None,
+        "--output",
+        "-o",
+        help="JSON destination; defaults to <repository>/repo_dictionary.json.",
+    ),
+    max_files: int = typer.Option(10_000, "--max-files", min=1, max=100_000),
+    max_file_bytes: int = typer.Option(1_000_000, "--max-file-bytes", min=1),
+) -> None:
+    """Build a JSON dictionary of source files, symbols, imports, and local dependencies."""
+    from repoforge.dictionary import CodebaseIndexer
+
+    try:
+        indexer = CodebaseIndexer(
+            repo_path,
+            max_files=max_files,
+            max_file_bytes=max_file_bytes,
+        )
+        index = indexer.build()
+        destination = output or (repo_path / "repo_dictionary.json")
+        written = indexer.write_json(index, destination)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Index failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    summary = index["summary"]
+    typer.echo(
+        f"Indexed {summary['indexed_files']} files, {summary['symbols']} symbols, "
+        f"{summary['dependency_edges']} local dependency edges."
+    )
+    if summary["skipped_files"]:
+        typer.echo(f"Skipped {summary['skipped_files']} files (limits or unsupported content).")
+    if summary["parse_errors"]:
+        typer.echo(f"Source parse errors: {summary['parse_errors']}.")
+    typer.echo(f"Dictionary written: {written}")
 
 
 @app.command()
@@ -57,12 +103,25 @@ def validate(
         return
 
     typer.echo(f"Validation failed: {result.get('reason')}", err=True)
-    for key in ("results", "invalid_paths"):
-        for item in result.get(key, []):
-            if isinstance(item, dict):
-                location = item.get("file", item.get("path", "unknown"))
-                detail = item.get("error", item.get("reason", "validation failed"))
-                typer.echo(f"  {location}: {detail}", err=True)
+    for item in result.get("results", []):
+        if not isinstance(item, dict) or item.get("passed") is True:
+            continue
+        if item.get("passed") is not False and not item.get("error") and not item.get("threats"):
+            continue
+        location = item.get("file", "unknown")
+        threats = item.get("threats", [])
+        if isinstance(threats, list) and threats:
+            for threat in threats:
+                typer.echo(f"  {location}: {threat}", err=True)
+        else:
+            detail = item.get("error", item.get("reason", "validation failed"))
+            typer.echo(f"  {location}: {detail}", err=True)
+
+    for item in result.get("invalid_paths", []):
+        if isinstance(item, dict):
+            location = item.get("file", item.get("path", "unknown"))
+            detail = item.get("error", item.get("reason", "invalid path"))
+            typer.echo(f"  {location}: {detail}", err=True)
     output = result.get("output")
     if isinstance(output, str) and output.strip():
         typer.echo("Test output:", err=True)
@@ -424,6 +483,11 @@ def forge_command(
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
     output: Path | None = typer.Option(None, "--output", help="Optional JSON report path."),
+    memory_context_name: str | None = typer.Option(
+        None,
+        "--memory-context",
+        help="Use this repository-specific memory context; otherwise use the active context.",
+    ),
 ) -> None:
     """Run the integrated inspect → plan → propose → approve → validate workflow."""
     from repoforge.forge import ForgeWorkflow
@@ -438,6 +502,7 @@ def forge_command(
             approved_paths=set(approve),
             run_tests=run_tests,
             timeout=timeout,
+            memory_context_name=memory_context_name,
         )
         rendered = json.dumps(report, indent=2, ensure_ascii=False, default=str)
         if output is not None:
@@ -448,3 +513,243 @@ def forge_command(
     except (ValueError, OSError, RuntimeError) as exc:
         typer.echo(f"Forge failed safely: {exc}", err=True)
         raise typer.Exit(code=2) from exc
+
+
+memory_app = typer.Typer(
+    name="memory",
+    help="Manage isolated, local project memory contexts.",
+    no_args_is_help=True,
+    add_completion=False,
+)
+app.add_typer(memory_app, name="memory")
+
+
+@memory_app.command("list")
+def memory_list(
+    repo_path: Path = typer.Argument(..., exists=True, file_okay=False, readable=True),
+) -> None:
+    """List memory contexts for exactly this repository path."""
+    from repoforge.memory import MemoryContextStore
+
+    try:
+        result = MemoryContextStore().list_contexts(repo_path)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Memory error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+@memory_app.command("create")
+def memory_create(
+    repo_path: Path = typer.Argument(..., exists=True, file_okay=False, readable=True),
+    name: str = typer.Argument(..., help="Context name, e.g. backend-audit or research."),
+    activate: bool = typer.Option(True, "--activate/--no-activate"),
+) -> None:
+    """Create a separate project context and optionally make it active."""
+    from repoforge.memory import MemoryContextStore
+
+    try:
+        result = MemoryContextStore().create(repo_path, name, switch=activate)
+    except (FileExistsError, OSError, ValueError) as exc:
+        typer.echo(f"Memory error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(
+        json.dumps(
+            {"repository": result["repository"], "context": name, "active": activate},
+            indent=2,
+        )
+    )
+
+
+@memory_app.command("switch")
+def memory_switch(
+    repo_path: Path = typer.Argument(..., exists=True, file_okay=False, readable=True),
+    name: str = typer.Argument(..., help="Existing context to activate for this repository."),
+) -> None:
+    """Switch the active context for one repository without affecting any other project."""
+    from repoforge.memory import MemoryContextStore
+
+    try:
+        result = MemoryContextStore().switch(repo_path, name)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Memory error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2))
+
+
+@memory_app.command("note")
+def memory_note(
+    repo_path: Path = typer.Argument(..., exists=True, file_okay=False, readable=True),
+    note: str = typer.Argument(..., help="User-authored note to remember for this project."),
+    context: str | None = typer.Option(
+        None, "--context", help="Context name; defaults to this repository's active context."
+    ),
+) -> None:
+    """Append a note to one repository's active or explicitly named context."""
+    from repoforge.memory import MemoryContextStore
+
+    try:
+        result = MemoryContextStore().add_note(repo_path, note, name=context)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Memory error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps({"saved": True, **result}, indent=2, ensure_ascii=False))
+
+
+@memory_app.command("show")
+def memory_show(
+    repo_path: Path = typer.Argument(..., exists=True, file_okay=False, readable=True),
+    context: str | None = typer.Option(
+        None, "--context", help="Context name; defaults to this repository's active context."
+    ),
+) -> None:
+    """Show only the selected repository's active or named context."""
+    from repoforge.memory import MemoryContextStore
+
+    try:
+        result = MemoryContextStore().show(repo_path, name=context)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Memory error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    if result is None:
+        typer.echo("No active memory context for this repository.")
+        return
+    typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
+
+
+@app.command("random-check")
+def random_check_command(
+    workspace: Path = typer.Argument(
+        ...,
+        exists=True,
+        file_okay=False,
+        readable=True,
+        help="Workspace containing local Git repositories to sample.",
+    ),
+    count: int = typer.Option(3, "--count", "-n", min=1, max=100),
+    seed: int | None = typer.Option(None, "--seed", help="Integer seed for a reproducible sample."),
+    max_depth: int = typer.Option(5, "--max-depth", min=0, max=12),
+    max_files: int = typer.Option(20_000, "--max-files", min=1, max=100_000),
+    remember: bool = typer.Option(
+        False, "--remember", help="Save a short audit summary in each repository's isolated memory."
+    ),
+    context: str = typer.Option(
+        "random-audits", "--context", help="Per-repository memory context used with --remember."
+    ),
+    output: Path | None = typer.Option(
+        None, "--output", help="Optional JSON report path outside every discovered Git repository."
+    ),
+) -> None:
+    """Randomly sample local Git repositories and run static, read-only checks only."""
+    from repoforge.random_audit import discover_repositories, run_random_audit
+
+    try:
+        if output is not None:
+            destination = output.expanduser()
+            if destination.is_symlink():
+                raise ValueError("report output must not be a symlink")
+            destination = destination.resolve(strict=False)
+            candidates = discover_repositories(workspace, max_depth=max_depth)
+            for repository in candidates:
+                try:
+                    destination.relative_to(repository)
+                except ValueError:
+                    continue
+                raise ValueError(
+                    f"report output must be outside scanned repositories: {repository}"
+                )
+
+        report = run_random_audit(
+            workspace,
+            count=count,
+            seed=seed,
+            max_depth=max_depth,
+            max_files=max_files,
+            remember=remember,
+            memory_context=context,
+        )
+        rendered = json.dumps(report, indent=2, ensure_ascii=False)
+        if output is not None:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            if destination.exists() and destination.is_symlink():
+                raise ValueError("report output must not be a symlink")
+            destination.write_text(rendered + "\n", encoding="utf-8")
+            typer.echo(f"Report written to {destination}")
+        if output is None:
+            typer.echo(rendered)
+        else:
+            typer.echo(f"Audited {report['selected_count']} repositories.")
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Random audit failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+
+favorite_app = typer.Typer(
+    name="favorite",
+    help="Save and manage favourite model endpoints and repositories.",
+    no_args_is_help=True,
+)
+app.add_typer(favorite_app, name="favorite")
+
+
+@favorite_app.command("add")
+def favorite_add(
+    kind: str = typer.Argument(..., help="Item type: model or repo."),
+    target: str = typer.Argument(
+        ..., help="Model reference (provider:model) or repository URL/path."
+    ),
+    label: str | None = typer.Option(None, "--label", help="Short display name."),
+    note: str | None = typer.Option(
+        None, "--note", help="Personal note; never used as an instruction."
+    ),
+    tag: list[str] = typer.Option([], "--tag", help="Optional tag; repeat for multiple tags."),
+) -> None:
+    """Save a model or repository to the local favourites library."""
+    from repoforge.favorites import FavoritesStore
+
+    try:
+        item = FavoritesStore().add(kind, target, label=label, note=note, tags=tag)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not save favourite: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(f"Saved {item['kind']}: {item['label'] or item['target']}")
+
+
+@favorite_app.command("list")
+def favorite_list(
+    kind: str | None = typer.Option(None, "--kind", help="Filter by model or repo."),
+    tag: str | None = typer.Option(None, "--tag", help="Show only items with this tag."),
+) -> None:
+    """List saved models and repositories."""
+    from repoforge.favorites import FavoritesStore
+
+    try:
+        items = FavoritesStore().list(kind=kind, tag=tag)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not read favourites: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    if not items:
+        typer.echo("No favourites saved.")
+        return
+    for item in items:
+        title = item["label"] or item["target"]
+        tags = f" [{', '.join(item['tags'])}]" if item["tags"] else ""
+        typer.echo(f"{item['kind']:5}  {title}  —  {item['target']}{tags}")
+        if item["note"]:
+            typer.echo(f"       Note: {item['note']}")
+
+
+@favorite_app.command("remove")
+def favorite_remove(
+    kind: str = typer.Argument(..., help="Item type: model or repo."),
+    target: str = typer.Argument(..., help="Exact saved model reference or repository URL/path."),
+) -> None:
+    """Remove a model or repository from the local favourites library."""
+    from repoforge.favorites import FavoritesStore
+
+    try:
+        removed = FavoritesStore().remove(kind, target)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not remove favourite: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo("Favourite removed." if removed else "Favourite not found.")
