@@ -256,9 +256,7 @@ class ForgeWorkflow:
         ordered_paths: list[str] = []
         for score in sorted({value for value, _ in ranked}, reverse=True):
             tied_paths = [path for value, path in ranked if value == score]
-            ordered_paths.extend(
-                revolve_by_goal(tied_paths, request, text_of=lambda path: path)
-            )
+            ordered_paths.extend(revolve_by_goal(tied_paths, request, text_of=lambda path: path))
         return ordered_paths[:limit]
 
     @staticmethod
