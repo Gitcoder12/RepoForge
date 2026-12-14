@@ -23,7 +23,7 @@ class ActionRunner:
     def run(
         self,
         actions: list[dict[str, Any]],
-        dry_run: bool = True,
+        dry_run: bool = False,
         *,
         approved_paths: set[str] | None = None,
         allow_delete: bool = False,
