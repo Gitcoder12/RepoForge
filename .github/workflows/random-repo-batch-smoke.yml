@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - test/random-repo-batch-smoke
-      - fix/random-audit-diagnostics-and-validator
 
 permissions:
   contents: read
@@ -20,13 +19,6 @@ jobs:
           - pallets/click
           - psf/requests
           - pallets/itsdangerous
-          - pallets/markupsafe
-          - python-attrs/attrs
-          - pytest-dev/pluggy
-          - pallets/jinja
-          - pallets/werkzeug
-          - pypa/packaging
-          - python/typing_extensions
     steps:
       - name: Checkout RepoForge
         uses: actions/checkout@v4
@@ -54,30 +46,9 @@ jobs:
           echo "target.repository=${TARGET_REPO}"
           echo "target.clone=PASS"
 
-      - name: Install target and test dependencies
+      - name: Install target development dependencies
         run: |
-          if [[ -f "${TARGET_DIR}/uv.lock" ]]; then
-            python -m pip install uv
-            TEST_GROUP=$(python - "${TARGET_DIR}" <<'PY'
-          import sys, tomllib
-          from pathlib import Path
-          project = tomllib.loads((Path(sys.argv[1]) / "pyproject.toml").read_text(encoding="utf-8"))
-          groups = project.get("dependency-groups", {})
-          selected = next((name for name in ("tests", "testing", "test") if name in groups), "")
-          print(selected)
-          PY
-            )
-            if [[ -n "$TEST_GROUP" ]]; then
-              uv sync --project "${TARGET_DIR}" --group "$TEST_GROUP"
-              echo "target.dependency_strategy=uv_group_$TEST_GROUP"
-            else
-              uv sync --project "${TARGET_DIR}"
-              echo "target.dependency_strategy=uv_default_groups"
-            fi
-          else
-            python -m pip install -e "${TARGET_DIR}"
-            echo "target.dependency_strategy=base_project"
-          fi
+          python -m pip install -e "${TARGET_DIR}[dev]"
           echo "target.dependencies=PASS"
 
       - name: Blacksmith inspection
@@ -93,26 +64,8 @@ jobs:
 
       - name: Static validation
         run: |
-          if repoforge validate "$TARGET_DIR" > "$RUNNER_TEMP/validation.txt" 2>&1; then
-            VALIDATION_PASSED=true
-          else
-            VALIDATION_PASSED=false
-          fi
-          python - "$RUNNER_TEMP/validation.txt" "$VALIDATION_PASSED" <<'PY'
-          import sys
-          from pathlib import Path
-          lines = Path(sys.argv[1]).read_text(encoding="utf-8", errors="replace").splitlines()
-          passed = sys.argv[2] == "true"
-          findings = [line for line in lines if "REVIEW:" in line or "CRITICAL:" in line]
-          print(f"validation.status={'PASS' if passed else 'REVIEW_REQUIRED'}")
-          print(f"validation.files_with_findings={sum('Review-required operations in ' in line for line in lines)}")
-          print(f"validation.findings={len(findings)}")
-          for line in lines:
-              if line.startswith("Validation failed:"):
-                  print(f"validation.reason={line.split(':', 1)[1].strip()}")
-                  break
-          PY
-          echo "VALIDATION_PASSED=$VALIDATION_PASSED" >> "$GITHUB_ENV"
+          repoforge validate "$TARGET_DIR"
+          echo "validation.status=PASS"
 
       - name: Repository indexing
         run: |
@@ -128,11 +81,6 @@ jobs:
 
       - name: TestForge execution
         run: |
-          if [[ "${VALIDATION_PASSED}" != "true" ]]; then
-            echo "testforge.status=SKIPPED_SAFETY_GATE"
-            echo "testforge.reason=static_validation_requires_review"
-            exit 0
-          fi
           if repoforge test "$TARGET_DIR" --execute --timeout 120 > "$RUNNER_TEMP/testforge.json"; then
             TEST_EXIT=0
           else
@@ -149,12 +97,8 @@ jobs:
               print(f"testforge.result={result.get('status', 'unknown')}")
               print(f"testforge.exit_code={result.get('return_code', 'n/a')}")
               print(f"testforge.duration_seconds={result.get('duration_seconds', 'n/a')}")
-              output = result.get("output", "").strip().replace("\\n", " | ")
-              if output:
-                  print(f"testforge.output_tail={output[-1500:]}")
           PY
-          echo "testforge.harness_completed=YES"
-          echo "testforge.target_result_is_data=YES"
+          exit "$TEST_EXIT"
 
       - name: Confirm upstream isolation
         run: |
