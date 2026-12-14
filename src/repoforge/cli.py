@@ -682,3 +682,116 @@ def random_check_command(
     except (OSError, ValueError) as exc:
         typer.echo(f"Random audit failed safely: {exc}", err=True)
         raise typer.Exit(code=2) from exc
+
+
+favorite_app = typer.Typer(
+    name="favorite",
+    help="Save and manage favourite model endpoints and repositories.",
+    no_args_is_help=True,
+)
+app.add_typer(favorite_app, name="favorite")
+
+
+@favorite_app.command("add")
+def favorite_add(
+    kind: str = typer.Argument(..., help="Item type: model or repo."),
+    target: str = typer.Argument(
+        ..., help="Model reference (provider:model) or repository URL/path."
+    ),
+    label: str | None = typer.Option(None, "--label", help="Short display name."),
+    note: str | None = typer.Option(
+        None, "--note", help="Personal note; never used as an instruction."
+    ),
+    tag: list[str] = typer.Option([], "--tag", help="Optional tag; repeat for multiple tags."),
+) -> None:
+    """Save a model or repository to the local favourites library."""
+    from repoforge.favorites import FavoritesStore
+
+    try:
+        item = FavoritesStore().add(kind, target, label=label, note=note, tags=tag)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not save favourite: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(f"Saved {item['kind']}: {item['label'] or item['target']}")
+
+
+@favorite_app.command("list")
+def favorite_list(
+    kind: str | None = typer.Option(None, "--kind", help="Filter by model or repo."),
+    tag: str | None = typer.Option(None, "--tag", help="Show only items with this tag."),
+) -> None:
+    """List saved models and repositories."""
+    from repoforge.favorites import FavoritesStore
+
+    try:
+        items = FavoritesStore().list(kind=kind, tag=tag)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not read favourites: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    if not items:
+        typer.echo("No favourites saved.")
+        return
+    for item in items:
+        title = item["label"] or item["target"]
+        tags = f" [{', '.join(item['tags'])}]" if item["tags"] else ""
+        typer.echo(f"{item['kind']:5}  {title}  —  {item['target']}{tags}")
+        if item["note"]:
+            typer.echo(f"       Note: {item['note']}")
+
+
+@favorite_app.command("remove")
+def favorite_remove(
+    kind: str = typer.Argument(..., help="Item type: model or repo."),
+    target: str = typer.Argument(..., help="Exact saved model reference or repository URL/path."),
+) -> None:
+    """Remove a model or repository from the local favourites library."""
+    from repoforge.favorites import FavoritesStore
+
+    try:
+        removed = FavoritesStore().remove(kind, target)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not remove favourite: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo("Favourite removed." if removed else "Favourite not found.")
+
+
+@app.command("scaffold-ark-experiment")
+def scaffold_ark_experiment_command(
+    spec: Path = typer.Argument(..., exists=True, file_okay=True, dir_okay=False, readable=True),
+    output_dir: Path = typer.Option(Path("tests/generated"), "--output-dir"),
+) -> None:
+    """Generate create-only pytest scaffolding from an ARK experiment JSON manifest."""
+    from repoforge.ark_experiment_scaffold import write_ark_experiment_scaffold
+
+    try:
+        destination = write_ark_experiment_scaffold(spec, output_dir)
+    except (OSError, ValueError, TypeError) as exc:
+        typer.echo(f"Scaffold generation failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(f"Created reviewable test scaffold: {destination}")
+
+
+@app.command("diff-preview")
+def diff_preview_command(
+    repo_path: Path = typer.Argument(..., exists=True, file_okay=False, readable=True),
+    actions_file: Path = typer.Argument(
+        ..., exists=True, file_okay=True, dir_okay=False, readable=True
+    ),
+    output: Path | None = typer.Option(None, "--output", help="Optional JSON report destination."),
+) -> None:
+    """Preview proposed file actions as unified diffs; never applies changes."""
+    from repoforge.diff_preview import preview_actions
+
+    try:
+        actions = json.loads(actions_file.read_text(encoding="utf-8"))
+        report = preview_actions(repo_path, actions)
+        rendered = json.dumps(report, indent=2, ensure_ascii=False)
+        if output is not None:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            if output.exists() or output.is_symlink():
+                raise FileExistsError(f"refusing to overwrite preview report: {output}")
+            output.write_text(rendered + "\n", encoding="utf-8")
+        typer.echo(rendered)
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        typer.echo(f"Diff preview failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
