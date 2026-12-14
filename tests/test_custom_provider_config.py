@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from unittest.mock import patch
 
 import pytest
@@ -367,7 +368,6 @@ def test_custom_local_provider_never_receives_shared_provider_secrets(monkeypatc
 
 
 def test_repo_dotenv_cannot_supply_provider_keys_or_redirect_endpoints(monkeypatch, tmp_path):
-    import os
     from repoforge.cli import _load_environment
 
     monkeypatch.chdir(tmp_path)
