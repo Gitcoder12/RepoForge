@@ -345,13 +345,15 @@ def test_custom_local_provider_never_receives_shared_provider_secrets(monkeypatc
     monkeypatch.setenv("SARVAM_API_KEY", "shared-sarvam-secret")
     config = write_config(
         tmp_path,
-        [{
-            "name": "local-vllm",
-            "env": None,
-            "base_url": "http://127.0.0.1:8000/v1",
-            "model": "local-model",
-            "kind": "local",
-        }],
+        [
+            {
+                "name": "local-vllm",
+                "env": None,
+                "base_url": "http://127.0.0.1:8000/v1",
+                "model": "local-model",
+                "kind": "local",
+            }
+        ],
     )
     captured = {}
     monkeypatch.setattr(
