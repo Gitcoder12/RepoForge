@@ -22,6 +22,7 @@ def test_package_version_and_cli_help() -> None:
     assert "megazords" in result.stdout
     assert "random-check" in result.stdout
     assert "memory" in result.stdout
+    assert "find" in result.stdout
 
 
 def test_offline_provider_orchestration() -> None:
@@ -264,3 +265,11 @@ def test_validate_cli_only_reports_failed_files_and_shows_threats(tmp_path) -> N
     assert "review.py: REVIEW: Potentially destructive operation" in result.output
     assert "broken.py: line 2: invalid syntax" in result.output
     assert "escape.py: path escapes repository root" in result.output
+
+
+def test_project_recall_cli_finds_pipeweb_by_purpose():
+    result = CliRunner().invoke(app, ["find", "global network flow explorer"])
+
+    assert result.exit_code == 0
+    assert "PipeWeb Gamma" in result.stdout
+    assert "https://github.com/Gitcoder12/Pipe-Web" in result.stdout

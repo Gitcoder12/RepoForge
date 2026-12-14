@@ -22,6 +22,20 @@ def version() -> None:
     typer.echo(f"RepoForge {__version__}")
 
 
+@app.command("find")
+def find_projects(
+    query: str = typer.Argument(..., help="Remembered project name, capability or description."),
+    limit: int = typer.Option(3, "--limit", min=1, max=10),
+) -> None:
+    """Find ARK Alpha, RepoForge Omega or PipeWeb Gamma by an alternate name or purpose."""
+    from repoforge.project_recall import format_project_results, search_projects
+
+    results = search_projects(query, limit=limit)
+    typer.echo(format_project_results(query, results))
+    if not results:
+        raise typer.Exit(code=1)
+
+
 @app.command("index")
 def index_command(
     repo_path: Path = typer.Argument(
