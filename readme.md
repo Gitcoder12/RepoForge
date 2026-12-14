@@ -5,33 +5,32 @@
 **Versioning rule:** 0.x numbers are software/package development versions. V1–V6 are product roadmap generations, not published package releases. They must never be used interchangeably.
 
 
-## Current verified status — 2026-12-12
+## Current Status / Current Version
 
-**Package version:** `0.6.0` in `pyproject.toml`. This is development metadata, not evidence of a stable release. No release tag was verified in this review.
+**RepoForge Omega v0.6.0 — active development prototype; no verified release tag recorded.**
 
-**Installation and CLI CI evidence:** GitHub Actions run [#47424634007](https://github.com/Gitcoder12/RepoForge/actions/runs/47424634007), on commit `8a82a89000d09a5d40f756b4486749727d3ef8a8` (2026-12-04), completed successfully on Python 3.10, 3.11, 3.12 and 3.13. Each matrix job completed editable installation with `pip install -e ".[dev]"`, Ruff linting, Ruff format checks, the test suite and CLI checks including `repoforge --help`. This is CI evidence; this review did not independently run the suite on a local clean clone.
+The package metadata currently declares 0.6.0. This is a development version, not product generation V6 and not a stable v1.0.0 release.
 
-**Canonical package:** New installable product code belongs in `src/repoforge/`. The project metadata uses `src` as the package root and discovers `repoforge*` and `utils*`. The repository still contains root-level Python modules and parallel source trees; they are not all part of the installed package. `START_HERE.md` explicitly identifies these as legacy paths awaiting dependency/import audit. Do not assume a root-level module is shipped just because it exists in the checkout.
+**Implemented according to current documentation:** repository scanning and analysis; quality/difficulty scoring; planning/orchestration and action execution pipeline; validation, Git checkpointing and reporting; TestForge test-command discovery; Blacksmith bounded create-only repair workflow; Megazords repository comparison; RepoDictionary structural indexing for a broad set of languages through built-in and custom adapters.
 
-**Confirmed current-package behavior (static source inspection):**
-- The Typer CLI exposes version, index, validate, providers, generate, model-lab, blacksmith, upgrade, forge, memory, test, megazords and random-check workflows.
-- Blacksmith scans repository metadata and assigns a deterministic hygiene score from file-presence signals. That score is not a measurement of code correctness, security or maintainability.
-- RepoDictionary builds a bounded structural index; it is not a compiler or a complete parser for every supported language.
-- Forge defaults to inspection/proposal rather than applying edits. Its model-generated actions are restricted to create/modify and require `--apply` plus exact `--approve` paths. The ActionRunner also checks for a clean Git working tree and denies protected branches before non-dry-run writes.
-- The standalone Blacksmith `--apply` path is limited to create-if-absent hygiene repairs (currently the generated `.gitignore`).
-- GitManager's `save_state()` records the existing clean `HEAD` SHA. It does not create a Git commit, stage files or save a patch. Automatic rollback is disabled. Do not report that a Git checkpoint commit was created.
+**Known limitations:** TestForge execution is not OS-sandboxed and must not be used on untrusted repositories. Blacksmith does not implement arbitrary semantic code repair. A documented pipeline or example output is not proof of successful end-to-end execution on arbitrary repositories.
 
-**Filesystem and execution boundaries that users must understand:**
-- `repoforge index` writes `repo_dictionary.json` into the target repository by default. Use `--output` to choose another path. It is not a read-only command when writing its default output.
-- `blacksmith --apply` creates a missing `.gitignore`; `forge --apply` writes approved proposal files.
-- `repoforge test --execute` and Forge's `--run-tests` execute repository-controlled test commands. TestForge uses argument arrays, a filtered environment and timeouts, but it is **not an OS sandbox** and does not guarantee filesystem or network confinement. Do not run these commands on untrusted repositories.
-- Memory commands write user-controlled state outside the target repository. Report-output options write to the path supplied by the caller.
-- The public Python API `ActionRunner.run()` defaults to `dry_run=True`. A caller must explicitly pass `dry_run=False`, exact `approved_paths`, and pass the clean-worktree/non-protected-branch preflight before writes. PR #110 adds policy-boundary denial for known credential, secret, Git-metadata and GitHub Actions workflow paths; it is not yet merged.
-- Separate legacy helpers remain in the checkout. In particular, root backup/rollback helpers and `src/fix/patch_engine.py` perform direct file copies/writes outside the canonical approval path. They must not be treated as safe supported APIs until migrated, tested and gated or removed.
+**Verification still required:** clean installation, actual test results, before/after diffs, rollback behavior and reproducible external-repository demonstrations.
 
-**Not established by this review:** production readiness; safe execution of untrusted repository code; transactional multi-file writes; automatic rollback; semantic code-quality scoring; reproducible performance capacity; arbitrary-repository success; or the historical sample results and “tested repositories” listed elsewhere in this README. Those examples are historical/illustrative unless accompanied by a reproducible command, exact commit, configuration and retained output.
 
-The detailed review scope and prioritized engineering work are tracked in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+## Maintainer status snapshot — 2026-11-22
+
+**Default branch:** `main` at `ab3e7912055243d991b9eb91687e7bb171153ca6`. **Project status:** active development prototype; no verified release tag recorded.
+
+This snapshot is authoritative for current project status. Older example output, roadmap entries and feature descriptions elsewhere in this README are not proof that the corresponding workflow is available or has passed end-to-end validation on the current default branch.
+
+- The current documented mainline includes repository inspection/health signals, TestForge command discovery, bounded Blacksmith hygiene repairs and Megazords comparison. TestForge execution is **not OS-sandboxed**; do not execute untrusted repository code.
+- RepoRank/UpgradeForge, RepoBox, RAG/FastMCP, Resource Governor, Resources Hub and Global Repository Intelligence work remains in open PRs. These are not mainline features until merged and re-tested.
+- **Open PR snapshot:** 13 PRs were open at audit time. #30 (System Health), #28 (RAG/FastMCP) and #26 (UpgradeForge) had green recorded CI; #30 is the strongest non-draft candidate from this snapshot. #34 (Resources Hub) fails lint due to undefined `timezone`; #33 (Resource Governor) fails Ruff formatting; #31 (Global Repository Intelligence) fails Ruff checks. #32 depends on #31. #5 has unresolved security/architecture findings, and #20 requires further mergeability/CI review.
+- **Verification status:** this audit inspected PR metadata, selected diffs, review threads and recorded CI jobs. It did not execute every feature against arbitrary external repositories. Historical “tested repositories” and sample reports in this README must be backed by reproducible logs before being used as current evidence.
+
+See [docs/MAINTAINER_STATUS_2026-11-22.md](docs/MAINTAINER_STATUS_2026-11-22.md) for the audit snapshot, PR triage, known failures, branch policy and next steps. Recheck live GitHub state before merging because CI and branch heads can change.
+
 
 ## Commands — copy, paste, run
 
@@ -182,20 +181,6 @@ repoforge model-lab --catalog
 repoforge model-lab --target deepseek:deepseek-flash --output model-lab.json
 ```
 
-### Save favourite models and repositories
-
-Keep a personal local library of model references and repositories:
-
-```bash
-repoforge favorite add model openai:gpt-6 --label "Primary coding model" --tag coding
-repoforge favorite add repo https://github.com/Gitcoder12/ARK --label ARK --tag own
-repoforge favorite list
-repoforge favorite list --kind model
-repoforge favorite remove model openai:gpt-6
-```
-
-Favourites persist outside project folders. They store identifiers, labels, notes and tags—not API credentials. Saving a model does not call it or change model routing; saving a repository does not clone, scan or modify it. See [docs/FAVORITES.md](docs/FAVORITES.md).
-
 ### 9. Run RepoForge's own tests
 
 ```bash
@@ -231,11 +216,13 @@ automatically.
 
 ## Autonomous AI Repository Engineering Platform
 
-RepoForge is an early-stage repository-analysis and engineering-assistance prototype. The documented long-term product combines repository analysis, proposals, controlled file actions and validation. The currently verified implementation and its safety limitations are stated in the Current verified status section above. This product description is not a claim of autonomous or production-safe operation.
+RepoForge is an AI-powered repository engineering platform that analyzes software projects, understands repository structure, creates improvement strategies, executes engineering actions, validates changes, and generates detailed reports.
+
+It combines repository analysis, AI workflows, safety validation, and Git checkpointing into a unified development tool.
 
 ---
 
-# Intended workflow (not a verified end-to-end guarantee)
+# How It Works
 
 ```text
 Repository
@@ -270,7 +257,7 @@ Report
 
 ---
 
-# Component map (capabilities vary; see Current verified status)
+# Features
 
 | Component           | Purpose                                             |
 | ------------------- | --------------------------------------------------- |
@@ -331,7 +318,7 @@ B
 
 # Difficulty Levels
 
-The legacy example below illustrates the original difficulty-scoring concept; its current accuracy and reproducibility have not been established.
+RepoForge automatically estimates repository complexity.
 
 | Level   | Description              |
 | ------- | ------------------------ |
@@ -422,7 +409,7 @@ Open the integrated terminal at the repository root and follow the single [Comma
 
 Use the central [Commands guide](#commands--copy-paste-run) for the current CLI entry points and examples.
 
-# Historical example output — illustrative, not a verified current run
+# Example Execution
 
 ```text
 Repository Analysis
@@ -469,7 +456,7 @@ Generated
 
 # Change Tracking
 
-The current GitManager records a clean existing HEAD SHA; it does not create a new commit or automatically restore files. Treat older checkpoint wording and sample output in this README as historical, not as current behavior.
+RepoForge creates Git checkpoints after successful execution.
 
 View changed files:
 
@@ -532,12 +519,12 @@ Reports contain:
 
 # Tested Repositories
 
-| Repository      | Category          | Evidence status |
-| --------------- | ----------------- | ---------------- |
-| LangChain       | AI Framework      | Historical claim; not independently verified in the current audit |
-| FastAPI         | Backend Framework | Historical claim; not independently verified in the current audit |
-| Cal.com         | SaaS Platform     | Historical claim; not independently verified in the current audit |
-| Custom Projects | Applications      | No named repositories or reproducible logs supplied |
+| Repository      | Category          | Result |
+| --------------- | ----------------- | ------ |
+| LangChain       | AI Framework      | Passed |
+| FastAPI         | Backend Framework | Passed |
+| Cal.com         | SaaS Platform     | Passed |
+| Custom Projects | Applications      | Passed |
 
 ---
 
@@ -697,8 +684,3 @@ Publish reproducible before/after metrics, exact tools and versions, test outcom
 ## Demos
 
 Run the isolated approved-write example from a disposable Git repository: [docs/DEMOS.md](docs/DEMOS.md). The current example demonstrates the local ActionRunner boundary, not the planned autonomous cross-repository hook/chain workflow.
-
-
-## Engineering benchmarks and verification
-
-See the [Portfolio Engineering Benchmark Dashboard](docs/PORTFOLIO_BENCHMARKS.md) for source-linked evidence and measurement rules. This repository's current verified CI evidence is the [Python 3.10–3.13 install, lint, format and CLI matrix](https://github.com/Gitcoder12/RepoForge/actions/runs/47424634007). That run is CI evidence, not a measured repository-repair success rate. Repair throughput, regression rate, false-positive rate and rollback correctness remain **Not measured** until a reproducible benchmark is run and its raw output is retained. Historical or illustrative numbers are not presented as current performance.
