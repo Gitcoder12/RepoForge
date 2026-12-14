@@ -49,11 +49,6 @@ def revolve_by_goal(
     goal_terms = set(goal.casefold().split())
     indexed = list(enumerate(items))
 
-    def rank(item: T) -> tuple[int, int]:
-        terms = set(text_of(item).casefold().split())
-        return (-len(goal_terms & terms), indexed_position[item])
-
-    indexed_position = {id(item): index for index, item in indexed}
     return tuple(
         item
         for _, item in sorted(
@@ -97,7 +92,8 @@ def sweep_repository(
     ):
         current_path = Path(current)
         directories[:] = sorted(
-            name for name in directories
+            name
+            for name in directories
             if name not in skip_dirs and not (current_path / name).is_symlink()
         )
         for filename in sorted(filenames):
