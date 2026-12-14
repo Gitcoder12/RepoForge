@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
-from re import compile as re_compile
 
 
-_TOKEN_PATTERN = re_compile(r"[a-zA-Z_][a-zA-Z0-9_]+")
+_TOKEN_PATTERN = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]+")
 
 
 @lru_cache(maxsize=16_384)
