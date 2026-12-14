@@ -145,7 +145,8 @@ def run_cycle(
             return CycleResult(state, iterations, True)
         state = operation(state, iterations)
         iterations += 1
-    return CycleResult(state, iterations, bool(stop_when is not None and stop_when(state)))
+    # Exhausting the budget is not early convergence; do not call stop_when again.
+    return CycleResult(state, iterations, False)
 
 
 def recycle_validated(
