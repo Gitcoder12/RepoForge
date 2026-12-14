@@ -1,75 +1,78 @@
 # AI Engineering Worklog
 
-## 2026-11-13 — Canonical package recovery
+## Audit scope
 
-### Completed
-- Added the installable `src/repoforge` package and declared `repoforge.cli:app` as the console entry point.
-- Added `python -m repoforge`, `repoforge --help`, `repoforge version`, and `repoforge validate PATH`.
-- Added deterministic offline provider/orchestrator primitives, structured logging, task stream management, typed models, validator, and packaged safety components.
-- Made provider SDKs optional extras so core installation and CLI help do not require API credentials.
-- Removed conflicting legacy `setup.py` metadata.
-- Moved API/network/manual smoke scripts out of pytest collection into `scripts/integration/`.
-- Replaced import-time logger/stream demos with deterministic unit tests.
-- Removed the obsolete warning-only Flake8 workflow (which used `--exit-zero`) and added strict CI.
-- Updated README commands to match the CLI that actually exists.
+Repository: RepoForge  
+Base audited: `main`  
+Working branch: `security/action-runner-path-guard`  
+Date: 2026-11-13
 
-### Validation
-- Exact validated code head: `68d4ed7e5ce4a2df4084a3817de6c20fd276d645`.
-- GitHub Actions run: [43411116527](https://github.com/Gitcoder12/RepoForge/actions/runs/43411116527).
-- Python 3.10, 3.11, 3.12, 3.13: editable package install passed.
-- Ruff check and Ruff format check passed on all four versions.
-- Pytest: 14 passed on each version.
-- Installed CLI `repoforge --help` and `repoforge version` passed on all four versions.
+The review covered repository structure, execution and validation paths, package metadata, tests, dependencies, and user-facing documentation.
 
-### Explicit limitations / follow-up
-- The legacy multi-agent `forge` workflow is not yet wired into the canonical CLI. The current stable CLI intentionally exposes only version and repository validation.
-- OpenAI/Anthropic/Google provider adapters remain optional and need isolated integration tests with explicit credentials or local provider services.
-- The package does not yet claim autonomous repository-editing capability from the new CLI.
-- The separate security PR #1 remains independent and unmerged; this PR does not merge it.
+## Confirmed fixes in this branch
 
-## 2026-11-13 — Portfolio audit of current main and canonical-package PR
+- Confined ActionRunner file writes and deletes to the resolved repository root; absolute paths, traversal paths, and symlink escapes are rejected.
+- Made `create` refuse to overwrite an existing file and made `modify` require an existing regular file.
+- Changed the Python AST validator to handle nested attribute calls safely rather than raising while inspecting expressions such as `os.path.join`.
+- Changed unexpected validation errors to fail closed instead of returning a successful validation result.
+- Added focused regression tests for path traversal, symlink escape, create-overwrite protection, nested AST calls, and syntax-error handling.
 
-### Audit record
-- Audited main HEAD: `51efe3251d695b696a16b42544ac6f55ae713f1c`.
-- Recursive tree: 131 tracked files, a large legacy root-level module collection, a separate `src/` tree, tests, one enforcement workflow, and conflicting packaging/documentation entry points.
-- Recommendation: IMPROVE / high-potential developer-tool flagship, but do not market autonomous repository editing as usable until the canonical package and safety gates are verified.
+## Audit findings requiring follow-up
 
-### Confirmed main-branch findings
+### Architecture and packaging — high priority
 
-#### P1 - Installed package and documented CLI mismatch
-- Main `pyproject.toml` points to `repoforge.cli:app`, but the main source tree does not contain the corresponding `src/repoforge/cli.py` package.
-- README documents `python -m repoforge --help`, but the canonical `repoforge/__main__.py` is absent on main.
-- Legacy `setup.py` points to additional `repoforge.runner` and `repoforge.batch_runner` entry points not present in the canonical source package.
-- Open issues #2 and #7 record the package-layout and test-collection failures.
+- `pyproject.toml` declares the console script as `repoforge = "repoforge.cli:app"`, but the inspected source tree contains `src/cli/cli.py`, not `src/repoforge/cli.py`.
+- The CLI module imports `..pipeline`, which needs a package layout that is not present in the inspected tree.
+- README commands such as `python -m repoforge forge ...` do not match the declared CLI interface.
+- Several modules and tests refer to `repoforge.*` while related files are stored under unrelated top-level source directories. This needs a deliberate package-layout migration, not a one-line entry-point substitution.
 
-#### P1 - Legacy ActionRunner lacks path confinement
-- Main `action_runner.py` constructs paths with `self.repo_path / filepath` and writes or deletes them without resolving and checking that the target remains inside the selected repository root.
-- Absolute paths or traversal components can escape the selected repository directory. This is a local file-integrity risk if untrusted or model-generated actions are executed.
-- Do not run the legacy action runner against important directories until path confinement and explicit approval are enforced.
+### Correctness and scoring — high priority
 
-#### P2 - Repository hygiene and documentation drift
-- `leaderboard.py` contains only whitespace.
-- A second lowercase `readme.md` exists alongside `README.md` and contains only a very small stub.
-- `features` and `usage` appear as root files rather than structured directories.
-- README claims that several external repositories were tested and passed; this audit did not find supporting reproducible test artifacts for those claims.
+- The legacy `src/analysis/repository_health.py` expects metadata keys such as `readme`, `docs`, `tests`, `docker`, and `ci`, while the scanner emits `has_readme`, `has_docs_dir`, `has_tests_dir`, `has_dockerfile`, and `has_github_actions`.
+- The same health engine reads `statistics.files` and `statistics.lines`, while the scanner emits `total_files` and `total_lines`. The result can therefore undercount repository size and mis-score health when this legacy path is used.
 
-### Existing repair work and CI evidence
-- [PR #3](https://github.com/Gitcoder12/RepoForge/pull/3) adds a canonical `src/repoforge` package, stable limited CLI, offline provider primitives, validator, tests, and strict CI. It includes AI_WORKLOG.
-- PR #3's latest inspected head is `6836ac3830476dd8555f764b0a9d44b4bcd75988`.
-- GitHub Actions run [43458170296](https://github.com/Gitcoder12/RepoForge/actions/runs/43458170296) FAILED in all four Python jobs at `ruff format --check src/repoforge tests`.
-- The log identifies two files requiring formatting: `tests/test_package.py` and `tests/test_stream.py`. Unit tests and CLI verification were skipped after the formatting failure. Lint passed; no test pass is claimed.
-- PR #1 is a separate path-confinement/security change and must be reviewed independently; PR #3 does not implicitly merge it.
+### Tests and CI — high priority
 
-### Verification
-- Inspected main README, pyproject, legacy ActionRunner, provider factory, recursive tree, open issues and PR metadata.
-- No local tests were run in this audit.
-- Independent final-head review: NOT COMPLETE.
-- Main branch package install and CLI: NOT VERIFIED.
-- PR #3 formatting check: FAILED; tests/CLI: SKIPPED.
+- The existing GitHub Actions workflow runs pytest across the repository but the current suite fails during collection. The exact branch run reported eight collection errors.
+- The existing `tests/test.py` executes a patch operation at module import time and imports `repoforge.patch_engine`, while the inspected patch engine is under `src/fix/patch_engine.py`.
+- The exact branch CI run failed because legacy tests import package modules that do not exist in the current source tree (for example `repoforge.providers`, `repoforge.logger`, `repoforge.orchestrator`, and `repoforge.stream`). The OpenAI integration script also constructs a client at import time and fails without credentials. A package migration and test-suite separation are required before a clean full-suite run can be claimed.
 
-### Next actions
-1. Format the two failing test files on PR #3 and rerun the entire Python matrix.
-2. Verify package install, `repoforge --help`, `python -m repoforge`, and `repoforge validate PATH` on the exact final head.
-3. Independently review the path-confinement implementation in PR #1 and ensure the canonical package uses the same safe boundary.
-4. Keep provider/network integrations out of unit-test collection and never require credentials for import or CLI help.
-5. Clearly document that the current canonical CLI is limited; do not claim full autonomous forge workflow support until it exists and passes integration tests.
+### Security and error handling
+
+- The root-level ActionRunner previously accepted absolute/traversal paths and wrote directly to the resulting location; this is guarded in this branch.
+- The validator previously treated unexpected validation exceptions as a passing result; this is guarded in this branch.
+- The AST checks are heuristic review signals, not a complete sandbox or security boundary. RepoForge should not execute generated code solely because these checks pass.
+
+### Dependencies, performance, and documentation
+
+- The project has runtime dependencies but no declared development extra for test/lint tooling.
+- Repository scanning reads many files repeatedly across separate passes; bounded traversal and explicit file-size limits should be unified.
+- README usage and tested-repository claims need to be reconciled with the actual installable CLI and reproducible CI evidence.
+
+## Validation status
+
+- Regression tests have been added. GitHub Actions did execute the suite on the branch, but collection failed before the tests could run because of the pre-existing import and integration-test problems described above.
+- No passing CI result is claimed for this branch.
+- The next required milestone is to establish one canonical import/package layout, add CI that installs the package and runs the complete suite, and then fix the resulting verified failures.
+
+## Nine-gate summary
+
+| Gate | Status | Finding |
+|---|---|---|
+| Architecture | Needs work | Package and CLI paths are inconsistent |
+| Correctness | Needs work | Legacy health-score input keys mismatch scanner output |
+| Tests | Needs work | Existing test entrypoint has import-time side effects and broken imports |
+| Error handling | Improved | Validator now fails closed on unexpected errors |
+| Security | Improved | ActionRunner path containment and overwrite protections added |
+| Dependencies | Needs work | No development dependency group |
+| Performance | Review needed | Multiple unbounded/repeated repository scans |
+| Documentation | Needs work | README commands and claims need reproducible verification |
+| CI/release | Blocked | No repository CI workflow found |
+
+## Next actions
+
+1. Decide and implement a single canonical Python package layout.
+2. Add an install/import smoke test and a GitHub Actions matrix.
+3. Repair the full test suite and verify the new security regression tests in CI.
+4. Align health scoring with the scanner's actual schema.
+5. Reconcile README installation and usage commands with the real CLI.
