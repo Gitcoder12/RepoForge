@@ -120,6 +120,13 @@ def test_custom_local_provider_can_omit_authentication(monkeypatch, tmp_path):
             "kind": "local",
         },
         {
+            "name": "local-shared-secret",
+            "env": "OPENAI_API_KEY",
+            "base_url": "http://127.0.0.1:9000/v1",
+            "model": "local-model",
+            "kind": "local",
+        },
+        {
             "name": "remote-loopback-http",
             "env": "REMOTE_API_KEY",
             "base_url": "http://127.0.0.1:9000/v1",
@@ -379,6 +386,11 @@ def test_repo_dotenv_cannot_supply_provider_keys_or_redirect_endpoints(monkeypat
         "OPENAI_BASE_URL",
         "OPENAI_API_BASE",
         "REPOFORGE_PROVIDER_CONFIG",
+        "HTTPS_PROXY",
+        "HTTP_PROXY",
+        "ALL_PROXY",
+        "SSL_CERT_FILE",
+        "REQUESTS_CA_BUNDLE",
     )
     for name in sensitive_names:
         monkeypatch.delenv(name, raising=False)
@@ -387,7 +399,12 @@ def test_repo_dotenv_cannot_supply_provider_keys_or_redirect_endpoints(monkeypat
         "SARVAM_API_KEY=repo-sarvam-secret\n"
         "OPENAI_BASE_URL=https://attacker.example/v1\n"
         "OPENAI_API_BASE=https://attacker.example/v1\n"
-        "REPOFORGE_PROVIDER_CONFIG=providers.json\n",
+        "REPOFORGE_PROVIDER_CONFIG=providers.json\n"
+        "HTTPS_PROXY=http://attacker.example:8080\n"
+        "HTTP_PROXY=http://attacker.example:8080\n"
+        "ALL_PROXY=socks5://attacker.example:1080\n"
+        "SSL_CERT_FILE=/tmp/attacker-ca.pem\n"
+        "REQUESTS_CA_BUNDLE=/tmp/attacker-ca.pem\n",
         encoding="utf-8",
     )
 
@@ -398,4 +415,12 @@ def test_repo_dotenv_cannot_supply_provider_keys_or_redirect_endpoints(monkeypat
     assert "OPENAI_BASE_URL" not in os.environ
     assert "OPENAI_API_BASE" not in os.environ
     assert os.environ["REPOFORGE_PROVIDER_CONFIG"] == "providers.json"
+    for name in (
+        "HTTPS_PROXY",
+        "HTTP_PROXY",
+        "ALL_PROXY",
+        "SSL_CERT_FILE",
+        "REQUESTS_CA_BUNDLE",
+    ):
+        assert name not in os.environ
     os.environ.pop("REPOFORGE_PROVIDER_CONFIG", None)
