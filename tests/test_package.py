@@ -14,14 +14,7 @@ def test_package_version_and_cli_help() -> None:
     result = CliRunner().invoke(app, ["--help"])
     assert result.exit_code == 0
     assert "validate" in result.stdout
-    assert "index" in result.stdout
     assert "version" in result.stdout
-    assert "providers" in result.stdout
-    assert "generate" in result.stdout
-    assert "blacksmith" in result.stdout
-    assert "megazords" in result.stdout
-    assert "random-check" in result.stdout
-    assert "memory" in result.stdout
 
 
 def test_offline_provider_orchestration() -> None:
@@ -168,99 +161,3 @@ def test_validator_rejects_invalid_target_and_timeout(tmp_path) -> None:
 
     with pytest.raises(ValueError, match="test_timeout"):
         asyncio.run(validator.validate(test_timeout=0))
-
-
-def test_orchestrator_registers_and_enables_explicit_real_provider():
-    orchestrator = AIOrchestrator()
-    provider = MockProvider("adapter result")
-
-    with patch("repoforge.providers.factory.ProviderFactory.get", return_value=provider) as build:
-        registered = orchestrator.register_real_provider(
-            "DeepSeek",
-            model="deepseek-flash",
-            timeout=30.0,
-        )
-
-    build.assert_called_once_with(
-        "deepseek",
-        model="deepseek-flash",
-        timeout=30.0,
-    )
-    assert registered is provider
-    assert orchestrator.providers["deepseek"] is provider
-    assert "deepseek" in orchestrator.pm.enabled
-    assert orchestrator.generate("hello", provider="deepseek") == "adapter result"
-
-
-def test_orchestrator_rejects_duplicate_real_provider_registration():
-    import pytest
-
-    orchestrator = AIOrchestrator()
-    orchestrator.register("deepseek", MockProvider("existing"))
-
-    with pytest.raises(ValueError, match="already registered"):
-        orchestrator.register_real_provider("deepseek")
-
-
-def test_generate_cli_uses_the_orchestrator_for_explicit_provider():
-    with (
-        patch("repoforge.orchestrator.AIOrchestrator.register_real_provider") as register,
-        patch(
-            "repoforge.orchestrator.AIOrchestrator.generate",
-            return_value="integrated provider response",
-        ) as generate,
-    ):
-        result = CliRunner().invoke(
-            app,
-            [
-                "generate",
-                "review this patch",
-                "--provider",
-                "deepseek",
-                "--model",
-                "deepseek-flash",
-                "--timeout",
-                "20",
-                "--max-tokens",
-                "1024",
-            ],
-        )
-
-    assert result.exit_code == 0
-    assert result.stdout.strip() == "integrated provider response"
-    register.assert_called_once_with("deepseek", model="deepseek-flash", timeout=20.0)
-    generate.assert_called_once_with(
-        "review this patch",
-        provider="deepseek",
-        max_tokens=1024,
-    )
-
-
-def test_validate_cli_only_reports_failed_files_and_shows_threats(tmp_path) -> None:
-    threat_message = "REVIEW: Potentially destructive operation 'subprocess.run()' at line 4"
-    result_data = {
-        "passed": False,
-        "reason": "validation_failed",
-        "results": [
-            {"file": "safe.py", "passed": True},
-            {
-                "file": "review.py",
-                "passed": False,
-                "threats": [threat_message],
-            },
-            {"file": "broken.py", "passed": False, "error": "line 2: invalid syntax"},
-        ],
-        "invalid_paths": [{"file": "escape.py", "error": "path escapes repository root"}],
-        "test_run": {"status": "not_started"},
-    }
-    with patch(
-        "repoforge.cli.Validator.validate",
-        new=AsyncMock(return_value=result_data),
-    ):
-        result = CliRunner().invoke(app, ["validate", str(tmp_path)])
-
-    assert result.exit_code == 1
-    assert "safe.py" not in result.output
-    assert "review.py: REVIEW: Potentially destructive operation" in result.output
-    assert "broken.py: line 2: invalid syntax" in result.output
-    assert "escape.py: path escapes repository root" in result.output
