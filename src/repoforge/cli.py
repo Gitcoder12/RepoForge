@@ -93,6 +93,13 @@ def validate(
             test_timeout=test_timeout,
         )
     )
+    if result.get("test_run", {}).get("status") == "blocked_unisolated":
+        typer.echo(
+            "Target test execution is blocked: no verified OS isolation backend.",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
     if result.get("passed"):
         typer.echo("Static validation passed.")
         test_status = result.get("test_run", {}).get("status")
@@ -379,11 +386,11 @@ def test_command(
     execute: bool = typer.Option(
         False,
         "--execute",
-        help="Execute detected test commands. Only use this for repositories you trust.",
+        help="Execution is blocked until a verified OS-isolation backend is available.",
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
 ) -> None:
-    """Discover test commands; execution is opt-in and is not sandboxed."""
+    """Discover test commands; execution fails closed until OS isolation is verified."""
     from repoforge.testing import TestForge
 
     try:
@@ -393,7 +400,7 @@ def test_command(
         raise typer.Exit(code=2) from exc
 
     typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
-    if execute and result["status"] in {"failed", "scan_incomplete"}:
+    if execute and result["status"] in {"failed", "scan_incomplete", "blocked_unisolated"}:
         raise typer.Exit(code=1)
 
 
@@ -682,3 +689,179 @@ def random_check_command(
     except (OSError, ValueError) as exc:
         typer.echo(f"Random audit failed safely: {exc}", err=True)
         raise typer.Exit(code=2) from exc
+
+
+favorite_app = typer.Typer(
+    name="favorite",
+    help="Save and manage favourite model endpoints and repositories.",
+    no_args_is_help=True,
+)
+app.add_typer(favorite_app, name="favorite")
+
+
+@favorite_app.command("add")
+def favorite_add(
+    kind: str = typer.Argument(..., help="Item type: model or repo."),
+    target: str = typer.Argument(
+        ..., help="Model reference (provider:model) or repository URL/path."
+    ),
+    label: str | None = typer.Option(None, "--label", help="Short display name."),
+    note: str | None = typer.Option(
+        None, "--note", help="Personal note; never used as an instruction."
+    ),
+    tag: list[str] = typer.Option([], "--tag", help="Optional tag; repeat for multiple tags."),
+) -> None:
+    """Save a model or repository to the local favourites library."""
+    from repoforge.favorites import FavoritesStore
+
+    try:
+        item = FavoritesStore().add(kind, target, label=label, note=note, tags=tag)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not save favourite: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(f"Saved {item['kind']}: {item['label'] or item['target']}")
+
+
+@favorite_app.command("list")
+def favorite_list(
+    kind: str | None = typer.Option(None, "--kind", help="Filter by model or repo."),
+    tag: str | None = typer.Option(None, "--tag", help="Show only items with this tag."),
+) -> None:
+    """List saved models and repositories."""
+    from repoforge.favorites import FavoritesStore
+
+    try:
+        items = FavoritesStore().list(kind=kind, tag=tag)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not read favourites: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    if not items:
+        typer.echo("No favourites saved.")
+        return
+    for item in items:
+        title = item["label"] or item["target"]
+        tags = f" [{', '.join(item['tags'])}]" if item["tags"] else ""
+        typer.echo(f"{item['kind']:5}  {title}  —  {item['target']}{tags}")
+        if item["note"]:
+            typer.echo(f"       Note: {item['note']}")
+
+
+@favorite_app.command("remove")
+def favorite_remove(
+    kind: str = typer.Argument(..., help="Item type: model or repo."),
+    target: str = typer.Argument(..., help="Exact saved model reference or repository URL/path."),
+) -> None:
+    """Remove a model or repository from the local favourites library."""
+    from repoforge.favorites import FavoritesStore
+
+    try:
+        removed = FavoritesStore().remove(kind, target)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not remove favourite: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo("Favourite removed." if removed else "Favourite not found.")
+
+
+@app.command("repos")
+def repos_command(
+    query: str = typer.Argument(..., help="GitHub repository search expression."),
+    output: Path = typer.Option(
+        Path.home() / ".repoforge" / "repositories.json",
+        "--output",
+        help="Local metadata inventory destination.",
+    ),
+    token: str | None = typer.Option(
+        None,
+        "--token",
+        envvar="GITHUB_TOKEN",
+        help="Optional GitHub token; never written to the inventory.",
+    ),
+    max_pages: int = typer.Option(3, "--max-pages", min=1, max=10),
+    per_page: int = typer.Option(100, "--per-page", min=1, max=100),
+    timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
+) -> None:
+    """Discover public GitHub repositories and merge metadata into the local Repos Box."""
+    from repoforge.repo_inventory import (
+        discover_github_repositories,
+        load_repository_inventory,
+        merge_repository_inventory,
+        save_repository_inventory,
+    )
+
+    try:
+        discovered = discover_github_repositories(
+            query,
+            token=token,
+            timeout=timeout,
+            max_pages=max_pages,
+            per_page=per_page,
+        )
+        existing = load_repository_inventory(output)
+        merged = merge_repository_inventory(existing, discovered["repositories"])
+        save_repository_inventory(output, merged)
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Repository discovery failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    report = {
+        "query": discovered["query"],
+        "discovered_count": discovered.get("returned_count", len(discovered["repositories"])),
+        "inventory_total": len(merged),
+        "pages_fetched": discovered["pages_fetched"],
+        "total_count_reported": discovered["total_count_reported"],
+        "partial": discovered["partial"],
+        "output": str(output.expanduser()),
+        "repositories": merged,
+    }
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
+@app.command("models")
+def models_command(
+    query: str = typer.Argument("", help="Optional model ID/name search text."),
+    provider: str | None = typer.Option(None, "--provider", help="Filter by provider."),
+    refresh: bool = typer.Option(
+        False,
+        "--refresh",
+        help="Fetch public provider catalogues; offline unless --refresh is set.",
+    ),
+    output: Path = typer.Option(
+        Path("data/discovered_models.json"),
+        "--output",
+        help="Local model catalogue path.",
+    ),
+    timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
+) -> None:
+    """Search the local model catalogue; refresh from public sources only when requested."""
+    from repoforge.model_discovery import discover_models, load_catalog, merge_catalog, save_catalog
+
+    try:
+        records = load_catalog(output)
+        if refresh:
+            records = merge_catalog(records, discover_models(timeout=timeout))
+            save_catalog(output, records)
+        query_value = query.casefold().strip()
+        provider_value = provider.casefold().strip() if provider else ""
+        matches = [
+            row
+            for row in records
+            if (not provider_value or str(row.get("provider", "")).casefold() == provider_value)
+            and (
+                not query_value
+                or query_value
+                in " ".join(
+                    str(row.get(field, "")) for field in ("provider", "model_id", "name")
+                ).casefold()
+            )
+        ]
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Model catalogue operation failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    report = {
+        "catalog_total": len(records),
+        "matching_count": len(matches),
+        "refreshed": refresh,
+        "models": matches,
+    }
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
