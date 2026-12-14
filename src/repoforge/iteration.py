@@ -7,6 +7,7 @@ bounded cycles, and validated evidence reuse explicit and testable.
 from __future__ import annotations
 
 import os
+import re
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
@@ -46,7 +47,11 @@ def revolve_by_goal(
     """Rank items by transparent case-insensitive token overlap with a goal."""
     if not isinstance(goal, str) or not goal.strip():
         raise ValueError("goal must be non-empty text")
-    goal_terms = set(goal.casefold().split())
+    goal_terms = set(re.findall(r"[a-zA-Z_][a-zA-Z0-9_]+", goal.casefold()))
+    if "route" in goal_terms:
+        goal_terms.add("router")
+    if "router" in goal_terms:
+        goal_terms.add("route")
     indexed = list(enumerate(items))
 
     return tuple(
@@ -54,7 +59,7 @@ def revolve_by_goal(
         for _, item in sorted(
             indexed,
             key=lambda pair: (
-                -len(goal_terms & set(text_of(pair[1]).casefold().split())),
+                -len(goal_terms & set(re.findall(r"[a-zA-Z_][a-zA-Z0-9_]+", text_of(pair[1]).casefold()))),
                 pair[0],
             ),
         )
