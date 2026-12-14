@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -473,3 +474,89 @@ def test_provider_http_client_ignores_proxy_and_tls_environment(monkeypatch):
     assert captured["httpx_options"]["trust_env"] is False
     assert captured["openai_options"]["http_client"] is not None
     assert captured["openai_options"]["base_url"] == "https://api.openai.com/v1"
+
+
+def test_custom_provider_credential_environment_names_cannot_collide(tmp_path):
+    config = write_config(
+        tmp_path,
+        [
+            {
+                "name": "foo-bar",
+                "env": "REPOFORGE_CUSTOM_FOO_BAR_API_KEY",
+                "base_url": "https://one.example/v1",
+                "model": "model-one",
+                "kind": "remote",
+            },
+            {
+                "name": "foo_bar",
+                "env": "REPOFORGE_CUSTOM_FOO_BAR_API_KEY",
+                "base_url": "https://two.example/v1",
+                "model": "model-two",
+                "kind": "remote",
+            },
+        ],
+    )
+
+    with pytest.raises(ProviderConfigurationError, match="unique credential environment variables"):
+        ProviderFactory(config)
+
+
+def test_credentials_set_rejects_custom_provider_keyring_storage(monkeypatch, tmp_path):
+    config = write_config(
+        tmp_path,
+        [
+            {
+                "name": "mistral-custom",
+                "env": "REPOFORGE_CUSTOM_MISTRAL_CUSTOM_API_KEY",
+                "base_url": "https://api.mistral.ai/v1",
+                "model": "mistral-large-latest",
+                "kind": "remote",
+            }
+        ],
+    )
+    monkeypatch.setenv("REPOFORGE_PROVIDER_CONFIG", str(config))
+
+    result = CliRunner().invoke(app, ["credentials", "set", "mistral-custom"])
+
+    assert result.exit_code == 2
+    assert "built-in providers" in result.output
+    assert "API token" not in result.output
+
+
+@pytest.mark.parametrize("route_kind", ["standby_flag", "route_config"])
+def test_sarvam_standby_receives_model_appropriate_default_token_budget(
+    monkeypatch, tmp_path, route_kind
+):
+    captured = {}
+
+    class FakeRoute:
+        def generate_with_report(self, prompt, *, max_tokens):
+            captured["prompt"] = prompt
+            captured["max_tokens"] = max_tokens
+            return SimpleNamespace(text="standby route response", attempts=[])
+
+    with patch(
+        "repoforge.providers.failover.StandbyProviderPool.from_factory",
+        return_value=FakeRoute(),
+    ):
+        arguments = ["generate", "review this patch"]
+        if route_kind == "standby_flag":
+            arguments.extend(["--provider", "deepseek", "--standby", "sarvam"])
+        else:
+            route_config = tmp_path / "route.json"
+            route_config.write_text(
+                json.dumps(
+                    {
+                        "primary": {"provider": "deepseek"},
+                        "standby": [{"provider": "sarvam", "enabled": True}],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            arguments.extend(["--route-config", str(route_config)])
+
+        result = CliRunner().invoke(app, arguments)
+
+    assert result.exit_code == 0, result.output
+    assert captured["prompt"] == "review this patch"
+    assert captured["max_tokens"] == 8192

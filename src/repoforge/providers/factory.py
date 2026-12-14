@@ -193,12 +193,21 @@ class ProviderFactory:
                 "Custom provider configuration requires schema_version=1 and a providers list."
             )
 
+        custom_credential_variables: set[str] = set()
         for record in payload["providers"]:
             name, definition = self._validate_custom_provider(record)
             if name in self._definitions:
                 raise ProviderConfigurationError(
                     f"Custom provider {name!r} duplicates an existing provider."
                 )
+            credential_variable = definition["env"]
+            if credential_variable and credential_variable in custom_credential_variables:
+                raise ProviderConfigurationError(
+                    "Custom providers must use unique credential environment variables; "
+                    f"{credential_variable!r} is assigned more than once."
+                )
+            if credential_variable:
+                custom_credential_variables.add(credential_variable)
             self._definitions[name] = definition
 
     def list_status(self) -> list[dict[str, Any]]:

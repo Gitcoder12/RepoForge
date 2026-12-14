@@ -30,14 +30,16 @@ def credentials_set(
 ) -> None:
     """Save a provider token to the secure OS keyring without exposing it in shell history."""
     from repoforge.credentials import CredentialStore
-    from repoforge.providers.factory import ProviderFactory
+    from repoforge.providers.factory import PROVIDER_DEFINITIONS
 
     _load_environment()
     try:
-        known = {item["name"] for item in ProviderFactory().list_status()}
         name = provider.strip().lower()
-        if name not in known:
-            raise ValueError(f"Unknown provider '{name}'. Configure it before storing credentials.")
+        if name not in PROVIDER_DEFINITIONS:
+            raise ValueError(
+                "OS-keyring credentials are supported only for built-in providers; "
+                "custom providers must use their dedicated environment variable."
+            )
         token = typer.prompt("API token (input hidden)", hide_input=True, confirmation_prompt=True)
         CredentialStore().set(name, token)
     except (ValueError, RuntimeError) as exc:
@@ -319,7 +321,7 @@ def generate(
             rate_limit_fallback = policy.get("fallback_on_rate_limit", False)
             if not isinstance(rate_limit_fallback, bool):
                 raise ValueError("fallback_on_rate_limit must be a boolean")
-            token_budget = output_budget((primary_name,))
+            token_budget = output_budget((primary_name, *standby_names))
             route = StandbyProviderPool.from_factory(
                 primary_name=primary_name,
                 standby_names=tuple(standby_names),
@@ -339,7 +341,7 @@ def generate(
             if standby:
                 from repoforge.providers.failover import StandbyProviderPool
 
-                token_budget = output_budget((provider.strip().lower(),))
+                token_budget = output_budget((provider.strip().lower(), *(name.strip().lower() for name in standby)))
                 route = StandbyProviderPool.from_factory(
                     primary_name=provider.strip().lower(),
                     standby_names=tuple(name.strip().lower() for name in standby),
