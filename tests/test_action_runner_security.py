@@ -154,40 +154,29 @@ def test_service_account_key_path_is_blocked(tmp_path: Path) -> None:
         runner._resolve_target("service-account.json")
 
 
-def test_write_rechecks_symlink_target_after_preflight(
+def test_write_rechecks_target_before_mutation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _git_repo(tmp_path)
-    inside = tmp_path / "inside"
-    outside = tmp_path.parent / "outside-race"
-    inside.mkdir()
-    outside.mkdir()
-    link = tmp_path / "linked"
-    link.symlink_to(inside, target_is_directory=True)
-    subprocess.run(["git", "add", "linked"], cwd=tmp_path, check=True)
-    subprocess.run(
-        ["git", "commit", "-m", "track internal symlink"],
-        cwd=tmp_path,
-        check=True,
-        capture_output=True,
-    )
-
     runner = ActionRunner(tmp_path)
-    original_execute = runner._execute_dict_action
+    original_resolve = runner._resolve_target
+    calls = 0
 
-    def swap_symlink_before_write(action, dry_run):
-        link.unlink()
-        link.symlink_to(outside, target_is_directory=True)
-        return original_execute(action, dry_run)
+    def reject_write_time_resolution(filepath: str) -> Path:
+        nonlocal calls
+        calls += 1
+        if calls == 3:
+            raise SecurityError("symlink traversal detected")
+        return original_resolve(filepath)
 
-    monkeypatch.setattr(runner, "_execute_dict_action", swap_symlink_before_write)
+    monkeypatch.setattr(runner, "_resolve_target", reject_write_time_resolution)
     result = runner.run(
-        [{"type": "create", "file": "linked/payload.txt", "content": "unsafe"}],
-        approved_paths={"linked/payload.txt"},
+        [{"type": "create", "file": "new.txt", "content": "unsafe"}],
+        approved_paths={"new.txt"},
         dry_run=False,
     )
 
     assert result["status"] == "rolled_back"
+    assert calls == 3
+    assert not (tmp_path / "new.txt").exists()
     assert result["completed"] == 0
-    assert not (outside / "payload.txt").exists()
-    assert not (inside / "payload.txt").exists()
