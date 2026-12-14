@@ -93,6 +93,13 @@
       "severity": "P1",
       "effect": "REVIEW",
       "summary": "Separate implemented, proposed, tested, untested, blocked, and failed work."
+    },
+    {
+      "id": "RF-13",
+      "name": "deny_sensitive_mutation_targets",
+      "severity": "P0",
+      "effect": "DENY",
+      "summary": "Deny writes to credential, secret, Git metadata, and workflow paths at the mutation boundary."
     }
   ],
   "lifecycle": [
@@ -139,7 +146,8 @@
     "RF-03: deny local writes on protected branch names",
     "RF-04: relative-path and operation validation in canonical ActionRunner",
     "RF-06: exact path approval and separate delete approval",
-    "RF-11: full-batch preflight before first mutation"
+    "RF-11: full-batch preflight before first mutation",
+    "RF-13: deny known sensitive, credential, Git metadata, and workflow mutation targets"
   ],
   "unverified_controls": [
     "authenticated approval identity",

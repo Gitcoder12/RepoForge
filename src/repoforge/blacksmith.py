@@ -6,11 +6,12 @@ bounded file metadata and applies only explicit create-if-absent hygiene fixes.
 
 from __future__ import annotations
 
-import os
 import re
 from pathlib import Path
 from typing import Any
 
+from repoforge.iteration import sweep_repository
+from repoforge.policy import PolicyEngine
 from repoforge.upgrades import UpgradePlanner
 
 SKIP_DIRS = {
@@ -112,38 +113,13 @@ class Blacksmith:
         self.max_files = max_files
 
     def _files(self) -> tuple[list[str], bool, list[str]]:
-        """Return bounded paths and any traversal errors without following symlinks."""
-        files: list[str] = []
-        truncated = False
-        scan_errors: list[str] = []
-        root = self.repo_path
-
-        def record_walk_error(error: OSError) -> None:
-            scan_errors.append(f"{type(error).__name__}: {error}")
-
-        for current, directories, filenames in os.walk(
-            root, topdown=True, followlinks=False, onerror=record_walk_error
-        ):
-            current_path = Path(current)
-            directories[:] = [
-                name
-                for name in directories
-                if name not in SKIP_DIRS and not (current_path / name).is_symlink()
-            ]
-            for filename in filenames:
-                path = current_path / filename
-                if path.is_symlink() or not path.is_file():
-                    continue
-                try:
-                    relative = path.relative_to(root).as_posix()
-                except ValueError:
-                    continue
-                files.append(relative)
-                if len(files) > self.max_files:
-                    files.pop()
-                    truncated = True
-                    return sorted(files), truncated, scan_errors
-        return sorted(files), truncated, scan_errors
+        """Return the bounded SWEEP inventory without following symlinks."""
+        result = sweep_repository(
+            self.repo_path,
+            max_files=self.max_files,
+            skip_dirs=SKIP_DIRS,
+        )
+        return list(result.paths), result.truncated, list(result.errors)
 
     @staticmethod
     def _grade(score: int) -> str:
@@ -415,7 +391,13 @@ class Blacksmith:
         return repairs
 
     def apply_repairs(self, repairs: list[dict[str, Any]]) -> list[dict[str, str]]:
-        """Apply only safe create-if-absent repairs with atomic file creation."""
+        """Apply safe create-only repairs only on a clean dedicated repair branch."""
+        repository_check = PolicyEngine(self.repo_path).check_repository()
+        if not repository_check.allowed:
+            raise ValueError(
+                "Blacksmith writes are blocked by repository policy: "
+                f"{repository_check.rule_id} — {repository_check.reason}"
+            )
         applied: list[dict[str, str]] = []
         for repair in repairs:
             if repair.get("operation") != "create_if_absent" or not repair.get("safe_to_apply"):
