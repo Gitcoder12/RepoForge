@@ -59,7 +59,10 @@ def revolve_by_goal(
         for _, item in sorted(
             indexed,
             key=lambda pair: (
-                -len(goal_terms & set(re.findall(r"[a-zA-Z_][a-zA-Z0-9_]+", text_of(pair[1]).casefold()))),
+                -len(
+                    goal_terms
+                    & set(re.findall(r"[a-zA-Z_][a-zA-Z0-9_]+", text_of(pair[1]).casefold()))
+                ),
                 pair[0],
             ),
         )
