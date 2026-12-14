@@ -591,7 +591,9 @@ def forge_command(
         [], "--approve", help="Exact repository-relative path to approve; repeat as needed."
     ),
     run_tests: bool = typer.Option(
-        False, "--run-tests", help="Request target test execution (currently blocked pending verified OS isolation)."
+        False,
+        "--run-tests",
+        help="Request target test execution (currently blocked pending verified OS isolation).",
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
     output: Path | None = typer.Option(None, "--output", help="Optional JSON report path."),
