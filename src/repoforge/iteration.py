@@ -96,11 +96,11 @@ def sweep_repository(
         base, topdown=True, followlinks=False, onerror=onerror
     ):
         current_path = Path(current)
-        directories[:] = [
+        directories[:] = sorted(
             name for name in directories
             if name not in skip_dirs and not (current_path / name).is_symlink()
-        ]
-        for filename in filenames:
+        )
+        for filename in sorted(filenames):
             candidate = current_path / filename
             if candidate.is_symlink() or not candidate.is_file():
                 continue
