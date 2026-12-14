@@ -1,0 +1,53 @@
+name: RepoForge Nightly Reliability
+
+on:
+  schedule:
+    - cron: "45 23 * * *"
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/repoforge/**"
+      - "tests/**"
+      - ".github/workflows/nightly-reliability.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repoforge-nightly-reliability-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mutation-safety:
+    name: Mutation and path-safety regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install package and development dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Lint canonical package and tests
+        run: ruff check src/repoforge tests
+      - name: Check formatting
+        run: ruff format --check src/repoforge tests
+      - name: Run full test suite
+        run: pytest -q
+      - name: Repeat mutation, rollback and path-boundary regressions
+        run: |
+          for iteration in 1 2 3; do
+            echo "Mutation safety pass ${iteration}/3"
+            pytest -q \
+              tests/test_action_runner_policy.py \
+              tests/test_action_runner_security.py \
+              tests/test_action_runner_rollback.py \
+              tests/test_policy_engine.py
+          done
