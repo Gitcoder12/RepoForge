@@ -11,9 +11,7 @@ from repoforge.iteration import (
 
 def test_strategy_rotator_cycles_deterministically_and_resets():
     rotator = StrategyRotator(["static", "dependency", "security"])
-    assert [rotator.next() for _ in range(4)] == [
-        "static", "dependency", "security", "static"
-    ]
+    assert [rotator.next() for _ in range(4)] == ["static", "dependency", "security", "static"]
     rotator.reset()
     assert rotator.next() == "static"
 
@@ -28,7 +26,9 @@ def test_strategy_rotator_rejects_duplicate_or_empty_names():
 def test_revolve_by_goal_ranks_relevant_items_stably():
     values = ["docs overview", "security policy", "security scanner"]
     assert revolve_by_goal(values, "security scanner", text_of=str) == (
-        "security scanner", "security policy", "docs overview"
+        "security scanner",
+        "security policy",
+        "docs overview",
     )
 
 
