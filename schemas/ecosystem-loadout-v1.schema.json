@@ -1,0 +1,338 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gitcoder12.github.io/ecosystem-loadout/v1/schema.json",
+  "title": "Ecosystem Loadout v1",
+  "type": "object",
+  "required": [
+    "schema",
+    "name",
+    "description",
+    "slots",
+    "safety_floor"
+  ],
+  "properties": {
+    "schema": {
+      "const": "ecosystem-loadout/v1"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 500
+    },
+    "slots": {
+      "type": "object",
+      "required": [
+        "mission",
+        "models",
+        "routing",
+        "languages",
+        "scope",
+        "tools",
+        "safety",
+        "measurements",
+        "evidence",
+        "hardware"
+      ],
+      "properties": {
+        "mission": {
+          "type": "object",
+          "required": [
+            "goal",
+            "mode"
+          ],
+          "properties": {
+            "goal": {
+              "type": "string"
+            },
+            "mode": {
+              "enum": [
+                "inspect",
+                "research",
+                "repair_preview",
+                "repair_approved",
+                "simulation",
+                "hardware_in_loop"
+              ]
+            }
+          }
+        },
+        "models": {
+          "type": "object",
+          "properties": {
+            "primary": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "reviewers": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "min_independent_reviews": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "routing": {
+          "type": "object",
+          "properties": {
+            "strategy": {
+              "enum": [
+                "single",
+                "quality_first",
+                "latency_first",
+                "round_robin",
+                "consensus_review"
+              ]
+            },
+            "fallbacks": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "timeout_seconds": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "retry_limit": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            }
+          }
+        },
+        "languages": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "auto_detect": {
+              "type": "boolean"
+            },
+            "ambiguity_policy": {
+              "enum": [
+                "ask",
+                "warn_and_skip",
+                "block"
+              ]
+            }
+          }
+        },
+        "scope": {
+          "type": "object",
+          "properties": {
+            "repositories": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "include": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "exclude": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "max_files": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "tools": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "network": {
+              "type": "boolean"
+            },
+            "execute_target_code": {
+              "type": "boolean"
+            },
+            "write_files": {
+              "type": "boolean"
+            }
+          }
+        },
+        "safety": {
+          "type": "object",
+          "properties": {
+            "profile": {
+              "enum": [
+                "strict",
+                "balanced",
+                "research_simulation",
+                "hardware_guarded"
+              ]
+            },
+            "approval": {
+              "enum": [
+                "every_change",
+                "batch_review",
+                "read_only"
+              ]
+            },
+            "on_warning": {
+              "enum": [
+                "pause",
+                "block"
+              ]
+            },
+            "on_stop": {
+              "const": "immediate_pause"
+            },
+            "rollback": {
+              "enum": [
+                "none",
+                "path_scoped",
+                "checkpoint"
+              ]
+            }
+          }
+        },
+        "measurements": {
+          "type": "object",
+          "properties": {
+            "owner": {
+              "enum": [
+                "user",
+                "research_owner"
+              ]
+            },
+            "proposed_by_models": {
+              "type": "boolean"
+            },
+            "metrics": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "unit",
+                  "direction"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "unit": {
+                    "type": "string"
+                  },
+                  "direction": {
+                    "enum": [
+                      "minimize",
+                      "maximize",
+                      "target_range",
+                      "observe"
+                    ]
+                  },
+                  "threshold": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "rationale": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "evidence": {
+          "type": "object",
+          "properties": {
+            "record_passes": {
+              "const": true
+            },
+            "record_failures": {
+              "const": true
+            },
+            "record_skips": {
+              "const": true
+            },
+            "redact_secrets": {
+              "const": true
+            },
+            "publish": {
+              "type": "boolean"
+            }
+          }
+        },
+        "hardware": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "profile": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "interlocks_verified": {
+              "type": "boolean"
+            },
+            "emergency_stop_verified": {
+              "type": "boolean"
+            },
+            "operator_supervised": {
+              "type": "boolean"
+            }
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "safety_floor": {
+      "type": "object",
+      "required": [
+        "models_cannot_approve",
+        "stop_is_veto",
+        "preview_default",
+        "no_implicit_permission_expansion"
+      ],
+      "properties": {
+        "models_cannot_approve": {
+          "const": true
+        },
+        "stop_is_veto": {
+          "const": true
+        },
+        "preview_default": {
+          "const": true
+        },
+        "no_implicit_permission_expansion": {
+          "const": true
+        }
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -93,13 +93,6 @@ def validate(
             test_timeout=test_timeout,
         )
     )
-    if result.get("test_run", {}).get("status") == "blocked_unisolated":
-        typer.echo(
-            "Target test execution is blocked: no verified OS isolation backend.",
-            err=True,
-        )
-        raise typer.Exit(code=2)
-
     if result.get("passed"):
         typer.echo("Static validation passed.")
         test_status = result.get("test_run", {}).get("status")
@@ -386,11 +379,11 @@ def test_command(
     execute: bool = typer.Option(
         False,
         "--execute",
-        help="Execution is blocked until a verified OS-isolation backend is available.",
+        help="Execute detected test commands. Only use this for repositories you trust.",
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
 ) -> None:
-    """Discover test commands; execution fails closed until OS isolation is verified."""
+    """Discover test commands; execution is opt-in and is not sandboxed."""
     from repoforge.testing import TestForge
 
     try:
@@ -400,7 +393,7 @@ def test_command(
         raise typer.Exit(code=2) from exc
 
     typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
-    if execute and result["status"] in {"failed", "scan_incomplete", "blocked_unisolated"}:
+    if execute and result["status"] in {"failed", "scan_incomplete"}:
         raise typer.Exit(code=1)
 
 
@@ -762,106 +755,82 @@ def favorite_remove(
     typer.echo("Favourite removed." if removed else "Favourite not found.")
 
 
-@app.command("repos")
-def repos_command(
-    query: str = typer.Argument(..., help="GitHub repository search expression."),
-    output: Path = typer.Option(
-        Path.home() / ".repoforge" / "repositories.json",
-        "--output",
-        help="Local metadata inventory destination.",
-    ),
-    token: str | None = typer.Option(
-        None,
-        "--token",
-        envvar="GITHUB_TOKEN",
-        help="Optional GitHub token; never written to the inventory.",
-    ),
-    max_pages: int = typer.Option(3, "--max-pages", min=1, max=10),
-    per_page: int = typer.Option(100, "--per-page", min=1, max=100),
-    timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
-) -> None:
-    """Discover public GitHub repositories and merge metadata into the local Repos Box."""
-    from repoforge.repo_inventory import (
-        discover_github_repositories,
-        load_repository_inventory,
-        merge_repository_inventory,
-        save_repository_inventory,
-    )
+loadout_app = typer.Typer(
+    name="loadout",
+    help="Manage validated ecosystem loadout profiles.",
+    no_args_is_help=True,
+)
+app.add_typer(loadout_app, name="loadout")
+
+
+def _loadout_path(name: str) -> Path:
+    candidate = Path(name).expanduser()
+    if candidate.exists():
+        return candidate
+    filename = name if name.endswith(".json") else name + ".json"
+    return Path.cwd() / "configs" / "loadouts" / filename
+
+
+@loadout_app.command("list")
+def loadout_list() -> None:
+    from repoforge.loadouts import list_loadouts
+
+    profiles = list_loadouts()
+    for profile in profiles:
+        typer.echo(profile.stem)
+    if not profiles:
+        typer.echo("No loadouts found in configs/loadouts.")
+
+
+@loadout_app.command("show")
+def loadout_show(name: str) -> None:
+    from repoforge.loadouts import load_file
 
     try:
-        discovered = discover_github_repositories(
-            query,
-            token=token,
-            timeout=timeout,
-            max_pages=max_pages,
-            per_page=per_page,
-        )
-        existing = load_repository_inventory(output)
-        merged = merge_repository_inventory(existing, discovered["repositories"])
-        save_repository_inventory(output, merged)
-    except (OSError, ValueError, RuntimeError) as exc:
-        typer.echo(f"Repository discovery failed safely: {exc}", err=True)
+        data = load_file(_loadout_path(name))
+        typer.echo(json.dumps(data, indent=2, ensure_ascii=False))
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Loadout rejected: {exc}", err=True)
         raise typer.Exit(code=2) from exc
 
-    report = {
-        "query": discovered["query"],
-        "discovered_count": discovered.get("returned_count", len(discovered["repositories"])),
-        "inventory_total": len(merged),
-        "pages_fetched": discovered["pages_fetched"],
-        "total_count_reported": discovered["total_count_reported"],
-        "partial": discovered["partial"],
-        "output": str(output.expanduser()),
-        "repositories": merged,
-    }
-    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
 
-
-@app.command("models")
-def models_command(
-    query: str = typer.Argument("", help="Optional model ID/name search text."),
-    provider: str | None = typer.Option(None, "--provider", help="Filter by provider."),
-    refresh: bool = typer.Option(
-        False,
-        "--refresh",
-        help="Fetch public provider catalogues; offline unless --refresh is set.",
-    ),
-    output: Path = typer.Option(
-        Path("data/discovered_models.json"),
-        "--output",
-        help="Local model catalogue path.",
-    ),
-    timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
-) -> None:
-    """Search the local model catalogue; refresh from public sources only when requested."""
-    from repoforge.model_discovery import discover_models, load_catalog, merge_catalog, save_catalog
+@loadout_app.command("validate")
+def loadout_validate(name: str) -> None:
+    from repoforge.loadouts import canonical_hash, load_file
 
     try:
-        records = load_catalog(output)
-        if refresh:
-            records = merge_catalog(records, discover_models(timeout=timeout))
-            save_catalog(output, records)
-        query_value = query.casefold().strip()
-        provider_value = provider.casefold().strip() if provider else ""
-        matches = [
-            row
-            for row in records
-            if (not provider_value or str(row.get("provider", "")).casefold() == provider_value)
-            and (
-                not query_value
-                or query_value
-                in " ".join(
-                    str(row.get(field, "")) for field in ("provider", "model_id", "name")
-                ).casefold()
-            )
-        ]
-    except (OSError, ValueError, RuntimeError) as exc:
-        typer.echo(f"Model catalogue operation failed safely: {exc}", err=True)
+        data = load_file(_loadout_path(name))
+    except (OSError, ValueError) as exc:
+        typer.echo(f"INVALID: {exc}", err=True)
         raise typer.Exit(code=2) from exc
+    typer.echo(f"VALID: {data['name']} sha256={canonical_hash(data)}")
 
-    report = {
-        "catalog_total": len(records),
-        "matching_count": len(matches),
-        "refreshed": refresh,
-        "models": matches,
-    }
-    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+@loadout_app.command("diff")
+def loadout_diff(first: str, second: str) -> None:
+    import difflib
+
+    from repoforge.loadouts import load_file
+
+    try:
+        left_data = load_file(_loadout_path(first))
+        right_data = load_file(_loadout_path(second))
+        left = json.dumps(left_data, indent=2, sort_keys=True).splitlines()
+        right = json.dumps(right_data, indent=2, sort_keys=True).splitlines()
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Diff rejected: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    diff = difflib.unified_diff(left, right, fromfile=first, tofile=second)
+    typer.echo("\n".join(diff) or "Profiles are identical.")
+
+
+@loadout_app.command("activate")
+def loadout_activate(name: str) -> None:
+    from repoforge.loadouts import activate
+
+    try:
+        result = activate(_loadout_path(name))
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Activation blocked: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2))
