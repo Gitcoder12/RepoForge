@@ -7,11 +7,12 @@ bounded cycles, and validated evidence reuse explicit and testable.
 from __future__ import annotations
 
 import os
-import re
 from copy import deepcopy
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Generic, TypeVar
+
+from repoforge.performance import tokenize
 
 T = TypeVar("T")
 S = TypeVar("S")
@@ -47,7 +48,7 @@ def revolve_by_goal(
     """Rank items by transparent case-insensitive token overlap with a goal."""
     if not isinstance(goal, str) or not goal.strip():
         raise ValueError("goal must be non-empty text")
-    goal_terms = set(re.findall(r"[a-zA-Z_][a-zA-Z0-9_]+", goal.casefold()))
+    goal_terms = set(tokenize(goal))
     if "route" in goal_terms:
         goal_terms.add("router")
     if "router" in goal_terms:
@@ -61,7 +62,7 @@ def revolve_by_goal(
             key=lambda pair: (
                 -len(
                     goal_terms
-                    & set(re.findall(r"[a-zA-Z_][a-zA-Z0-9_]+", text_of(pair[1]).casefold()))
+                    & set(tokenize(text_of(pair[1])))
                 ),
                 pair[0],
             ),
