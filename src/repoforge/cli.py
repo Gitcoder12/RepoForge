@@ -93,13 +93,6 @@ def validate(
             test_timeout=test_timeout,
         )
     )
-    if result.get("test_run", {}).get("status") == "blocked_unisolated":
-        typer.echo(
-            "Target test execution is blocked: no verified OS isolation backend.",
-            err=True,
-        )
-        raise typer.Exit(code=2)
-
     if result.get("passed"):
         typer.echo("Static validation passed.")
         test_status = result.get("test_run", {}).get("status")
@@ -314,6 +307,180 @@ def blacksmith_command(
     typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
 
 
+@app.command("chain")
+def chain_command(
+    repo_paths: list[Path] = typer.Argument(
+        ...,
+        exists=True,
+        file_okay=False,
+        readable=True,
+        help="One or more local repositories to inspect and compose (maximum 30).",
+    ),
+    with_langfix: bool = typer.Option(
+        False,
+        "--with-langfix",
+        help="Run the optional LangFix CLI in preview-only mode.",
+    ),
+    top: int = typer.Option(15, "--top", min=1, max=100),
+    select: str | None = typer.Option(
+        None,
+        "--select",
+        help="Selection: safe, all, none, comma-separated item IDs, or row numbers.",
+    ),
+    interactive: bool = typer.Option(
+        False,
+        "--interactive",
+        help="Prompt to check selection-board rows.",
+    ),
+    apply_safe: bool = typer.Option(
+        False,
+        "--apply-safe",
+        help=(
+            "Apply only selected safe create-if-absent repairs; never applies upgrades or pairings."
+        ),
+    ),
+    output: Path | None = typer.Option(
+        None,
+        "--output",
+        help="Write the complete JSON report outside every scanned repository.",
+    ),
+) -> None:
+    """Run the multi-repository hook chain and show a selectable repair/complement board."""
+    from repoforge.chain import HookChain
+
+    if select is not None and interactive:
+        typer.echo("Use either --select or --interactive, not both.", err=True)
+        raise typer.Exit(code=2)
+
+    resolved_paths = [path.expanduser().resolve() for path in repo_paths]
+    destination = None
+    if output is not None:
+        destination = output.expanduser()
+        if destination.is_symlink():
+            typer.echo("Report output must not be a symlink.", err=True)
+            raise typer.Exit(code=2)
+        destination = destination.resolve(strict=False)
+        for repository in resolved_paths:
+            try:
+                destination.relative_to(repository)
+            except ValueError:
+                continue
+            typer.echo("Report output must be outside every scanned repository.", err=True)
+            raise typer.Exit(code=2)
+
+    try:
+        chain = HookChain()
+        report = chain.inspect(
+            resolved_paths,
+            with_langfix=with_langfix,
+            top_k=top,
+        )
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"HookChain failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    items = report["selection_items"]
+    typer.echo("\nRepoForge HookChain — selection board")
+    typer.echo("Safe repairs can be applied only after explicit selection.")
+    typer.echo("Upgrade options and Megazord complements are review-only.\n")
+    for index, item in enumerate(items, start=1):
+        marker = "[ ]"
+        safe_label = "safe" if item["safe_to_apply"] else "review only"
+        typer.echo(
+            f"{marker} {index:02d}. {item['id']}  [{item['kind']} | {safe_label}]  {item['title']}"
+        )
+        if item.get("detail"):
+            typer.echo(f"      {item['detail']}")
+
+    selected_ids: list[str] = []
+    if interactive:
+        answer = typer.prompt(
+            "\nEnter row numbers or item IDs separated by commas (or 'safe', 'all', 'none')",
+            default="none",
+        ).strip()
+        select = answer
+
+    if select is not None:
+        tokens = [item.strip() for item in select.split(",") if item.strip()]
+        if len(tokens) == 1 and tokens[0].casefold() in {"none", "no"}:
+            selected_ids = []
+        elif len(tokens) == 1 and tokens[0].casefold() in {"safe", "safe-repairs"}:
+            selected_ids = [
+                item["id"] for item in items if item["kind"] == "repair" and item["safe_to_apply"]
+            ]
+        elif len(tokens) == 1 and tokens[0].casefold() == "all":
+            selected_ids = [item["id"] for item in items]
+        else:
+            by_id = {item["id"]: item["id"] for item in items}
+            by_row = {str(index): item["id"] for index, item in enumerate(items, start=1)}
+            for token in tokens:
+                selected = by_id.get(token, by_row.get(token))
+                if selected is None:
+                    typer.echo(
+                        f"Unknown selection '{token}'. Use a row number or item ID.",
+                        err=True,
+                    )
+                    raise typer.Exit(code=2)
+                selected_ids.append(selected)
+            selected_ids = list(dict.fromkeys(selected_ids))
+
+    if apply_safe and not selected_ids:
+        typer.echo(
+            "--apply-safe requires at least one selected item; use --select safe or --interactive.",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
+    selected_set = set(selected_ids)
+    typer.echo("\nSelection:")
+    for index, item in enumerate(items, start=1):
+        marker = "[x]" if item["id"] in selected_set else "[ ]"
+        typer.echo(f"{marker} {index:02d}. {item['id']}")
+
+    applied = {
+        "selected_ids": selected_ids,
+        "outcomes": [],
+        "applied_count": 0,
+        "review_only_count": 0,
+    }
+    if apply_safe:
+        try:
+            applied = chain.apply_selected(report, selected_ids)
+        except (OSError, ValueError, RuntimeError) as exc:
+            typer.echo(f"Safe repair application failed: {exc}", err=True)
+            raise typer.Exit(code=2) from exc
+
+    report["selection"] = {
+        "selected_ids": selected_ids,
+        "applied": applied,
+        "apply_requested": apply_safe,
+    }
+    report["safety"]["target_files_modified"] = applied["applied_count"] > 0
+    report["safety"]["notes"].append(
+        (
+            "Only checked create-if-absent repairs are eligible for application; "
+            "review-only items remain unchanged."
+        )
+    )
+
+    rendered = json.dumps(report, indent=2, ensure_ascii=False)
+    if destination is not None:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if destination.exists() and destination.is_symlink():
+            typer.echo("Report output must not be a symlink.", err=True)
+            raise typer.Exit(code=2)
+        destination.write_text(rendered + "\n", encoding="utf-8")
+        typer.echo(f"\nJSON report written: {destination}")
+    else:
+        typer.echo("\nJSON report:")
+        typer.echo(rendered)
+
+    typer.echo(
+        f"\nCompleted: {len(resolved_paths)} repositories, "
+        f"{len(items)} selectable items, {applied['applied_count']} safe repairs applied."
+    )
+
+
 @app.command("upgrade")
 def upgrade_command(
     repo_path: Path = typer.Argument(
@@ -386,11 +553,11 @@ def test_command(
     execute: bool = typer.Option(
         False,
         "--execute",
-        help="Execution is blocked until a verified OS-isolation backend is available.",
+        help="Execute detected test commands. Only use this for repositories you trust.",
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
 ) -> None:
-    """Discover test commands; execution fails closed until OS isolation is verified."""
+    """Discover test commands; execution is opt-in and is not sandboxed."""
     from repoforge.testing import TestForge
 
     try:
@@ -400,7 +567,7 @@ def test_command(
         raise typer.Exit(code=2) from exc
 
     typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
-    if execute and result["status"] in {"failed", "scan_incomplete", "blocked_unisolated"}:
+    if execute and result["status"] in {"failed", "scan_incomplete"}:
         raise typer.Exit(code=1)
 
 
@@ -689,179 +856,3 @@ def random_check_command(
     except (OSError, ValueError) as exc:
         typer.echo(f"Random audit failed safely: {exc}", err=True)
         raise typer.Exit(code=2) from exc
-
-
-favorite_app = typer.Typer(
-    name="favorite",
-    help="Save and manage favourite model endpoints and repositories.",
-    no_args_is_help=True,
-)
-app.add_typer(favorite_app, name="favorite")
-
-
-@favorite_app.command("add")
-def favorite_add(
-    kind: str = typer.Argument(..., help="Item type: model or repo."),
-    target: str = typer.Argument(
-        ..., help="Model reference (provider:model) or repository URL/path."
-    ),
-    label: str | None = typer.Option(None, "--label", help="Short display name."),
-    note: str | None = typer.Option(
-        None, "--note", help="Personal note; never used as an instruction."
-    ),
-    tag: list[str] = typer.Option([], "--tag", help="Optional tag; repeat for multiple tags."),
-) -> None:
-    """Save a model or repository to the local favourites library."""
-    from repoforge.favorites import FavoritesStore
-
-    try:
-        item = FavoritesStore().add(kind, target, label=label, note=note, tags=tag)
-    except (OSError, ValueError) as exc:
-        typer.echo(f"Could not save favourite: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
-    typer.echo(f"Saved {item['kind']}: {item['label'] or item['target']}")
-
-
-@favorite_app.command("list")
-def favorite_list(
-    kind: str | None = typer.Option(None, "--kind", help="Filter by model or repo."),
-    tag: str | None = typer.Option(None, "--tag", help="Show only items with this tag."),
-) -> None:
-    """List saved models and repositories."""
-    from repoforge.favorites import FavoritesStore
-
-    try:
-        items = FavoritesStore().list(kind=kind, tag=tag)
-    except (OSError, ValueError) as exc:
-        typer.echo(f"Could not read favourites: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
-    if not items:
-        typer.echo("No favourites saved.")
-        return
-    for item in items:
-        title = item["label"] or item["target"]
-        tags = f" [{', '.join(item['tags'])}]" if item["tags"] else ""
-        typer.echo(f"{item['kind']:5}  {title}  —  {item['target']}{tags}")
-        if item["note"]:
-            typer.echo(f"       Note: {item['note']}")
-
-
-@favorite_app.command("remove")
-def favorite_remove(
-    kind: str = typer.Argument(..., help="Item type: model or repo."),
-    target: str = typer.Argument(..., help="Exact saved model reference or repository URL/path."),
-) -> None:
-    """Remove a model or repository from the local favourites library."""
-    from repoforge.favorites import FavoritesStore
-
-    try:
-        removed = FavoritesStore().remove(kind, target)
-    except (OSError, ValueError) as exc:
-        typer.echo(f"Could not remove favourite: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
-    typer.echo("Favourite removed." if removed else "Favourite not found.")
-
-
-@app.command("repos")
-def repos_command(
-    query: str = typer.Argument(..., help="GitHub repository search expression."),
-    output: Path = typer.Option(
-        Path.home() / ".repoforge" / "repositories.json",
-        "--output",
-        help="Local metadata inventory destination.",
-    ),
-    token: str | None = typer.Option(
-        None,
-        "--token",
-        envvar="GITHUB_TOKEN",
-        help="Optional GitHub token; never written to the inventory.",
-    ),
-    max_pages: int = typer.Option(3, "--max-pages", min=1, max=10),
-    per_page: int = typer.Option(100, "--per-page", min=1, max=100),
-    timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
-) -> None:
-    """Discover public GitHub repositories and merge metadata into the local Repos Box."""
-    from repoforge.repo_inventory import (
-        discover_github_repositories,
-        load_repository_inventory,
-        merge_repository_inventory,
-        save_repository_inventory,
-    )
-
-    try:
-        discovered = discover_github_repositories(
-            query,
-            token=token,
-            timeout=timeout,
-            max_pages=max_pages,
-            per_page=per_page,
-        )
-        existing = load_repository_inventory(output)
-        merged = merge_repository_inventory(existing, discovered["repositories"])
-        save_repository_inventory(output, merged)
-    except (OSError, ValueError, RuntimeError) as exc:
-        typer.echo(f"Repository discovery failed safely: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
-
-    report = {
-        "query": discovered["query"],
-        "discovered_count": discovered.get("returned_count", len(discovered["repositories"])),
-        "inventory_total": len(merged),
-        "pages_fetched": discovered["pages_fetched"],
-        "total_count_reported": discovered["total_count_reported"],
-        "partial": discovered["partial"],
-        "output": str(output.expanduser()),
-        "repositories": merged,
-    }
-    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
-
-
-@app.command("models")
-def models_command(
-    query: str = typer.Argument("", help="Optional model ID/name search text."),
-    provider: str | None = typer.Option(None, "--provider", help="Filter by provider."),
-    refresh: bool = typer.Option(
-        False,
-        "--refresh",
-        help="Fetch public provider catalogues; offline unless --refresh is set.",
-    ),
-    output: Path = typer.Option(
-        Path("data/discovered_models.json"),
-        "--output",
-        help="Local model catalogue path.",
-    ),
-    timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
-) -> None:
-    """Search the local model catalogue; refresh from public sources only when requested."""
-    from repoforge.model_discovery import discover_models, load_catalog, merge_catalog, save_catalog
-
-    try:
-        records = load_catalog(output)
-        if refresh:
-            records = merge_catalog(records, discover_models(timeout=timeout))
-            save_catalog(output, records)
-        query_value = query.casefold().strip()
-        provider_value = provider.casefold().strip() if provider else ""
-        matches = [
-            row
-            for row in records
-            if (not provider_value or str(row.get("provider", "")).casefold() == provider_value)
-            and (
-                not query_value
-                or query_value
-                in " ".join(
-                    str(row.get(field, "")) for field in ("provider", "model_id", "name")
-                ).casefold()
-            )
-        ]
-    except (OSError, ValueError, RuntimeError) as exc:
-        typer.echo(f"Model catalogue operation failed safely: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
-
-    report = {
-        "catalog_total": len(records),
-        "matching_count": len(matches),
-        "refreshed": refresh,
-        "models": matches,
-    }
-    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))

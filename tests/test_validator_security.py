@@ -1,8 +1,11 @@
+import sys
 from pathlib import Path
 
 import pytest
 
-from repoforge.validator import ThreatVisitor, Validator
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from utils.validator import ThreatVisitor, Validator
 
 
 def test_threat_visitor_handles_nested_attribute_calls() -> None:
