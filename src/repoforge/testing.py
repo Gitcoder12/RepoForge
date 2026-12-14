@@ -33,14 +33,10 @@ SKIP_DIRS = {
 }
 DEFAULT_MAX_FILES = 20_000
 MAX_OUTPUT_BYTES = 8_000
-MAX_EXECUTION_TIMEOUT_SECONDS = 120
 
 
 class TestForge:
     """Detect conventional test runners and execute them only after opt-in."""
-
-    # Prevent pytest from treating this imported helper as a test class.
-    __test__ = False
 
     def __init__(self, repo_path: str | Path = ".", *, max_files: int = DEFAULT_MAX_FILES) -> None:
         self.repo_path = Path(repo_path).expanduser().resolve()
@@ -405,14 +401,8 @@ class TestForge:
         """Plan tests, or run detected commands after explicit opt-in."""
         if not isinstance(execute, bool):
             raise ValueError("execute must be a boolean")
-        if (
-            isinstance(timeout, bool)
-            or not isinstance(timeout, int)
-            or not 1 <= timeout <= MAX_EXECUTION_TIMEOUT_SECONDS
-        ):
-            raise ValueError(
-                f"timeout must be an integer between 1 and {MAX_EXECUTION_TIMEOUT_SECONDS} seconds"
-            )
+        if isinstance(timeout, bool) or not isinstance(timeout, int) or not 1 <= timeout <= 1800:
+            raise ValueError("timeout must be an integer between 1 and 1800 seconds")
 
         report = self.plan()
         if not report["scan"]["complete"]:
