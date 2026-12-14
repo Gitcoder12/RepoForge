@@ -237,51 +237,13 @@ def blacksmith_command(
         help="Apply safe create-if-absent repairs. The default is a dry run.",
     ),
 ) -> None:
-    """Rank a repository and report bounded repairs plus selectable upgrade paths."""
+    """Rank a repository and propose/apply bounded, non-destructive repairs."""
     from repoforge.blacksmith import Blacksmith
 
     try:
         result = Blacksmith(repo_path).run(apply_fixes=apply_fixes)
     except ValueError as exc:
         typer.echo(f"Blacksmith error: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
-    typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
-
-
-@app.command("upgrade")
-def upgrade_command(
-    repo_path: Path = typer.Argument(
-        Path("."),
-        exists=True,
-        file_okay=False,
-        readable=True,
-        help="Local repository to assess and plan upgrades for.",
-    ),
-    profile: str = typer.Option(
-        "all",
-        "--profile",
-        help="Upgrade path: all, foundation, security, quality, delivery, or maintainability.",
-    ),
-    select: str | None = typer.Option(
-        None,
-        "--select",
-        help="Comma-separated option IDs to select from the generated upgrade catalogue.",
-    ),
-) -> None:
-    """Rank available repository upgrades and produce a review-only plan."""
-    from repoforge.blacksmith import Blacksmith
-    from repoforge.upgrades import UpgradePlanner
-
-    try:
-        snapshot = Blacksmith(repo_path).inspect()
-        planner = UpgradePlanner()
-        report = planner.build(snapshot)
-        option_ids = (
-            [item.strip() for item in select.split(",") if item.strip()] if select else None
-        )
-        result = planner.select(report, profile=profile, option_ids=option_ids)
-    except ValueError as exc:
-        typer.echo(f"UpgradeForge error: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
 
@@ -336,115 +298,3 @@ def test_command(
     typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
     if execute and result["status"] in {"failed", "scan_incomplete"}:
         raise typer.Exit(code=1)
-
-
-@app.command("model-lab")
-def model_lab_command(
-    target: list[str] = typer.Option(
-        [],
-        "--target",
-        "-t",
-        help="Explicit provider:model target; repeat to compare several models.",
-    ),
-    catalog: bool = typer.Option(
-        False,
-        "--catalog",
-        help="Show suggested model targets and provider configuration status.",
-    ),
-    timeout: float = typer.Option(45.0, "--timeout", min=1.0, max=180.0),
-    output: Path | None = typer.Option(
-        None,
-        "--output",
-        help="Optional path for the JSON evaluation report.",
-    ),
-) -> None:
-    """Compare selected model endpoints on the deterministic Model Lab smoke suite."""
-    from repoforge.model_lab import ModelLab, ModelTarget, suggested_models
-
-    _load_environment()
-    if catalog:
-        from repoforge.providers.factory import ProviderFactory
-
-        typer.echo("Suggested model starting points")
-        for item in suggested_models():
-            typer.echo(f"  {item['role']}: {item['target']}")
-            typer.echo(f"    {item['reason']} {item['cost_note']}")
-        typer.echo("\nProvider configuration")
-        for item in ProviderFactory().list_status():
-            state = (
-                "local endpoint (connectivity not checked)"
-                if item["kind"] == "local"
-                else "configured"
-                if item["configured"]
-                else f"missing {item['credential_variable']}"
-            )
-            typer.echo(f"  {item['name']}: {state}")
-        return
-
-    if not target:
-        typer.echo("Select at least one model with --target provider:model.", err=True)
-        raise typer.Exit(code=2)
-
-    try:
-        selected = [ModelTarget.parse(item) for item in target]
-        report = ModelLab().run(selected, timeout=timeout)
-        rendered = json.dumps(report, indent=2, ensure_ascii=False)
-        if output is not None:
-            output.parent.mkdir(parents=True, exist_ok=True)
-            output.write_text(rendered + "\n", encoding="utf-8")
-            typer.echo(f"Report written to {output}")
-        typer.echo(rendered)
-    except (ValueError, OSError) as exc:
-        typer.echo(f"Model Lab error: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
-
-
-@app.command("forge")
-def forge_command(
-    repo_path: Path = typer.Argument(
-        ...,
-        exists=True,
-        file_okay=False,
-        readable=True,
-        help="Local Git repository to inspect and improve.",
-    ),
-    request: str = typer.Argument(..., help="Requested repository improvement."),
-    provider: str | None = typer.Option(
-        None, "--provider", help="Explicit model provider; omitted means read-only inspection."
-    ),
-    model: str | None = typer.Option(None, "--model", help="Optional model override."),
-    apply: bool = typer.Option(
-        False, "--apply", help="Apply proposed changes after exact path approvals."
-    ),
-    approve: list[str] = typer.Option(
-        [], "--approve", help="Exact repository-relative path to approve; repeat as needed."
-    ),
-    run_tests: bool = typer.Option(
-        False, "--run-tests", help="Run target tests after apply; only for trusted repositories."
-    ),
-    timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
-    output: Path | None = typer.Option(None, "--output", help="Optional JSON report path."),
-) -> None:
-    """Run the integrated inspect → plan → propose → approve → validate workflow."""
-    from repoforge.forge import ForgeWorkflow
-
-    try:
-        report = ForgeWorkflow().run(
-            repo_path,
-            request,
-            provider=provider,
-            model=model,
-            apply=apply,
-            approved_paths=set(approve),
-            run_tests=run_tests,
-            timeout=timeout,
-        )
-        rendered = json.dumps(report, indent=2, ensure_ascii=False, default=str)
-        if output is not None:
-            output.parent.mkdir(parents=True, exist_ok=True)
-            output.write_text(rendered + "\n", encoding="utf-8")
-            typer.echo(f"Report written to {output}")
-        typer.echo(rendered)
-    except (ValueError, OSError, RuntimeError) as exc:
-        typer.echo(f"Forge failed safely: {exc}", err=True)
-        raise typer.Exit(code=2) from exc

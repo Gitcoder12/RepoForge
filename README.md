@@ -11,146 +11,6 @@
 
 **Verification still required:** clean installation, actual test results, before/after diffs, rollback behavior and reproducible external-repository demonstrations.
 
-
-## Maintainer status snapshot — 2026-11-22
-
-**Default branch:** `main` at `ab3e7912055243d991b9eb91687e7bb171153ca6`. **Project status:** active development prototype; no verified release tag recorded.
-
-This snapshot is authoritative for current project status. Older example output, roadmap entries and feature descriptions elsewhere in this README are not proof that the corresponding workflow is available or has passed end-to-end validation on the current default branch.
-
-- The current documented mainline includes repository inspection/health signals, TestForge command discovery, bounded Blacksmith hygiene repairs and Megazords comparison. TestForge execution is **not OS-sandboxed**; do not execute untrusted repository code.
-- RepoRank/UpgradeForge, RepoBox, RAG/FastMCP, Resource Governor, Resources Hub and Global Repository Intelligence work remains in open PRs. These are not mainline features until merged and re-tested.
-- **Open PR snapshot:** 13 PRs were open at audit time. #30 (System Health), #28 (RAG/FastMCP) and #26 (UpgradeForge) had green recorded CI; #30 is the strongest non-draft candidate from this snapshot. #34 (Resources Hub) fails lint due to undefined `timezone`; #33 (Resource Governor) fails Ruff formatting; #31 (Global Repository Intelligence) fails Ruff checks. #32 depends on #31. #5 has unresolved security/architecture findings, and #20 requires further mergeability/CI review.
-- **Verification status:** this audit inspected PR metadata, selected diffs, review threads and recorded CI jobs. It did not execute every feature against arbitrary external repositories. Historical “tested repositories” and sample reports in this README must be backed by reproducible logs before being used as current evidence.
-
-See [docs/MAINTAINER_STATUS_2026-11-22.md](docs/MAINTAINER_STATUS_2026-11-22.md) for the audit snapshot, PR triage, known failures, branch policy and next steps. Recheck live GitHub state before merging because CI and branch heads can change.
-
-
-## Commands — copy, paste, run
-
-RepoForge is a local CLI. Open a terminal in the repository folder and use these commands in order.
-
-### 1. Install (Windows PowerShell)
-
-```powershell
-git clone https://github.com/Gitcoder12/RepoForge.git
-cd RepoForge
-py -3.11 -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -e ".[dev]"
-```
-
-### Install (macOS / Linux)
-
-```bash
-git clone https://github.com/Gitcoder12/RepoForge.git
-cd RepoForge
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -e ".[dev]"
-```
-
-### If PowerShell blocks activation:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
-```
-
-### 2. See all commands
-
-```bash
-repoforge --help
-repoforge version
-```
-
-### 3. Safely inspect a repository (read-only)
-
-```bash
-repoforge blacksmith ../ARK
-repoforge validate ../ARK
-```
-
-### 4. Discover tests without running them
-
-```bash
-repoforge test ../ARK
-```
-
-This prints detected test commands; it does not execute them by default.
-
-### 5. Preview the integrated Forge workflow (read-only)
-
-```bash
-repoforge forge ../ARK "Review the repository structure, identify risks, and propose prioritized improvements"
-```
-
-No provider is selected and no files are changed in this default preview.
-
-### 6. Ask a model for a proposal (still do not apply it)
-
-Configure a provider key in your environment first, then check configuration:
-
-```bash
-repoforge providers
-repoforge forge ../ARK "Propose a small documentation improvement" --provider deepseek
-```
-
-Provider names and credentials depend on your setup. Model requests may incur charges. Review the returned proposed paths and changes before considering an apply.
-
-### 7. Apply only explicitly approved paths
-
-Only do this in a disposable test repository or a clean Git branch, after reviewing the proposal. Replace the example path with the exact repository-relative path shown in the proposal:
-
-```bash
-repoforge forge ../ARK "Improve the installation instructions" --provider deepseek --apply --approve README.md
-```
-
-Repeat `--approve PATH` for each exact path you authorize. Forge requires explicit apply approval and a clean working tree. Check the diff immediately afterwards:
-
-```bash
-git -C ../ARK status --short
-git -C ../ARK diff
-```
-
-### 8. Compare model endpoints
-
-```bash
-repoforge model-lab --catalog
-repoforge model-lab --target deepseek:deepseek-flash --output model-lab.json
-```
-
-### 9. Run RepoForge's own tests
-
-```bash
-pytest -q
-```
-
-**Important safety boundary:** TestForge's `--execute` and Forge's `--run-tests` execute target-repository test code. Execution is not OS-sandboxed. Do not run tests from untrusted repositories. Start with the read-only commands above; do not use `--apply` on ARK or another important working tree during your first test.
-
----
-
-## Contributor entry point
-
-Start with [START_HERE.md](START_HERE.md) for the canonical source map and
-safe contributor workflow.
-
-## Model Lab
-
-Compare explicitly selected model endpoints on a small deterministic smoke
-suite. See [docs/MODEL_LAB.md](docs/MODEL_LAB.md).
-
-```bash
-repoforge model-lab --catalog
-repoforge model-lab --target openai:gpt-6.2-sol --target deepseek:deepseek-flash
-```
-
-This suite is not a general model ranking or a safety certification. Remote
-models may incur provider charges; no provider is selected or switched
-automatically.
-
 ## Autonomous AI Repository Engineering Platform
 
 RepoForge is an AI-powered repository engineering platform that analyzes software projects, understands repository structure, creates improvement strategies, executes engineering actions, validates changes, and generates detailed reports.
@@ -298,25 +158,6 @@ repoforge test . --execute --timeout 120
 
 Execution is **not sandboxed**. Tests can run arbitrary repository-controlled code; TestForge removes common credential environment variables, uses argument arrays instead of a shell, captures bounded output, and enforces a timeout, but it does not provide OS-level isolation or network denial. Do not run untrusted repositories with `--execute`. A container-backed isolated runner is a separate future milestone.
 
-## RepoRank & UpgradeForge — development branch
-
-RepoRank provides a transparent hygiene baseline. UpgradeForge turns missing engineering signals into selectable improvement paths rather than limiting RepoForge to repairs.
-
-```bash
-# Inspect current RepoRank and see all recommended upgrade paths
-repoforge blacksmith ./your-repository
-
-# Generate a focused upgrade plan
-repoforge upgrade ./your-repository --profile security
-repoforge upgrade ./your-repository --profile quality
-
-# Select exact recommendations for a review plan
-repoforge upgrade ./your-repository --select tests-real,ci-pipeline
-```
-
-Available profiles: `foundation`, `security`, `quality`, `delivery`, `maintainability`, and `all`. Each recommendation includes evidence, impact, effort, risk, implementation guidance and verification criteria. The score points shown are the maximum hygiene points associated with missing signals—not guaranteed quality gains.
-
-UpgradeForge is recommendation-only in this iteration. It does not invent tests, choose a license, overwrite files, delete files, execute target code or claim that a plan has been applied. Existing safe create-only `.gitignore` repair remains separate. Review and approve project-specific work before implementation.
 ## Blacksmith & Megazords
 
 **Blacksmith** audits a local repository, reports a transparent before/after RepoRank, and previews or applies safe create-only repairs.
@@ -334,17 +175,42 @@ repoforge megazords ../ARK ../Overdrive ../Chaos-Control
 
 The current Blacksmith repair adapter is intentionally narrow; arbitrary semantic code repair is not yet implemented. See [docs/BLACKSMITH_MEGazords.md](docs/BLACKSMITH_MEGazords.md) for scoring, safety boundaries and limitations.
 
-## Running from VS Code
+# Installation
 
-Open the integrated terminal at the repository root and follow the single [Commands guide](#commands--copy-paste-run) above. It contains the installation and usage commands for Windows, macOS and Linux.
+## Requirements
 
----
+* Python 3.10+
+* Git
+
+Install:
+
+```bash
+pip install -e .
+```
+
+Verify:
+
+```bash
+python -m repoforge --help
+```
 
 ---
 
 # Usage
 
-Use the central [Commands guide](#commands--copy-paste-run) for the current CLI entry points and examples.
+Run RepoForge:
+
+```bash
+python -m repoforge forge <repository> "<task>"
+```
+
+Example:
+
+```bash
+python -m repoforge forge ../FastAPI-Test "Analyze architecture and improve quality"
+```
+
+---
 
 # Example Execution
 
@@ -604,8 +470,3 @@ OpenHands, SWE-agent and Aider have more mature agent workflows and ecosystems; 
 
 ### Evidence and limitations
 Publish reproducible before/after metrics, exact tools and versions, test outcomes, rollback behavior and repair acceptance rates. Keep heuristic RepoRank distinct from measured code quality. Require human approval for changes and OS-level isolation before executing untrusted tests. This is an architecture comparison, not a coding-agent benchmark.
-
-
-## Demos
-
-Run the isolated approved-write example from a disposable Git repository: [docs/DEMOS.md](docs/DEMOS.md). The current example demonstrates the local ActionRunner boundary, not the planned autonomous cross-repository hook/chain workflow.
