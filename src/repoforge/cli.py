@@ -15,77 +15,6 @@ app = typer.Typer(
     add_completion=False,
 )
 
-credential_app = typer.Typer(
-    name="credentials",
-    help="Manage provider API keys in the operating-system credential store.",
-    no_args_is_help=True,
-)
-app.add_typer(credential_app, name="credentials")
-
-
-@credential_app.command("set")
-def credentials_set(
-    provider: str = typer.Argument(..., help="Provider name, e.g. sarvam."),
-) -> None:
-    """Save a provider token to the secure OS keyring without exposing it in shell history."""
-    from repoforge.credentials import CredentialStore
-    from repoforge.providers.factory import ProviderFactory
-
-    _load_environment()
-    try:
-        known = {item["name"] for item in ProviderFactory().list_status()}
-        name = provider.strip().lower()
-        if name not in known:
-            raise ValueError(f"Unknown provider '{name}'. Configure it before storing credentials.")
-        token = typer.prompt("API token (input hidden)", hide_input=True, confirmation_prompt=True)
-        CredentialStore().set(name, token)
-    except (ValueError, RuntimeError) as exc:
-        typer.echo(f"Credential error: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
-    typer.echo(f"Credential saved securely for provider '{name}'.")
-
-
-@credential_app.command("remove")
-def credentials_remove(
-    provider: str = typer.Argument(..., help="Provider name whose saved token should be removed."),
-) -> None:
-    """Remove a provider token from the secure OS keyring."""
-    from repoforge.credentials import CredentialStore
-
-    try:
-        name = provider.strip().lower()
-        if not typer.confirm(f"Remove the saved credential for '{name}'?", default=False):
-            raise typer.Abort()
-        removed = CredentialStore().delete(name)
-    except (ValueError, RuntimeError) as exc:
-        typer.echo(f"Credential error: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
-    message = (
-        f"Credential removed for '{name}'."
-        if removed
-        else f"No saved credential found for '{name}'."
-    )
-    typer.echo(message)
-
-
-@credential_app.command("list")
-def credentials_list() -> None:
-    """List provider credential readiness without displaying secrets."""
-    _load_environment()
-    from repoforge.providers.factory import ProviderFactory
-
-    typer.echo("Provider credential status (secret values are never displayed)")
-    for item in ProviderFactory().list_status():
-        if item["kind"] == "local":
-            state = "local endpoint"
-        elif item.get("environment_configured"):
-            state = "environment"
-        elif item.get("keyring_configured"):
-            state = "OS keyring"
-        else:
-            state = "not configured"
-        typer.echo(f"  {item['name']}: {state}")
-
 
 @app.command()
 def version() -> None:
@@ -252,19 +181,13 @@ def generate(
         help="Permit standby after quota/rate-limit failures; may incur additional charges.",
     ),
     timeout: float = typer.Option(45.0, "--timeout", min=1.0, max=180.0),
-    max_tokens: int | None = typer.Option(None, "--max-tokens", min=1, max=32768),
+    max_tokens: int = typer.Option(2048, "--max-tokens", min=1, max=32768),
 ) -> None:
     """Generate with one explicit provider or a declared primary/standby route."""
     from repoforge.orchestrator import AIOrchestrator
     from repoforge.providers.errors import ProviderError
 
     _load_environment()
-
-    def output_budget(provider_names: tuple[str, ...]) -> int:
-        if max_tokens is not None:
-            return max_tokens
-        return 8192 if any(name.casefold() == "sarvam" for name in provider_names) else 2048
-
     try:
         if route_config is not None:
             if provider is not None or standby or allow_rate_limit_fallback:
@@ -305,7 +228,6 @@ def generate(
             rate_limit_fallback = policy.get("fallback_on_rate_limit", False)
             if not isinstance(rate_limit_fallback, bool):
                 raise ValueError("fallback_on_rate_limit must be a boolean")
-            token_budget = output_budget((primary_name,))
             route = StandbyProviderPool.from_factory(
                 primary_name=primary_name,
                 standby_names=tuple(standby_names),
@@ -313,7 +235,7 @@ def generate(
                 timeout=timeout,
                 allow_rate_limit_fallback=rate_limit_fallback,
             )
-            result = route.generate_with_report(prompt, max_tokens=token_budget)
+            result = route.generate_with_report(prompt, max_tokens=max_tokens)
             response = result.text
             for attempt in result.attempts:
                 typer.echo(
@@ -325,7 +247,6 @@ def generate(
             if standby:
                 from repoforge.providers.failover import StandbyProviderPool
 
-                token_budget = output_budget((provider.strip().lower(),))
                 route = StandbyProviderPool.from_factory(
                     primary_name=provider.strip().lower(),
                     standby_names=tuple(name.strip().lower() for name in standby),
@@ -333,7 +254,7 @@ def generate(
                     timeout=timeout,
                     allow_rate_limit_fallback=allow_rate_limit_fallback,
                 )
-                result = route.generate_with_report(prompt, max_tokens=token_budget)
+                result = route.generate_with_report(prompt, max_tokens=max_tokens)
                 response = result.text
                 for attempt in result.attempts:
                     typer.echo(
@@ -344,13 +265,12 @@ def generate(
             else:
                 if allow_rate_limit_fallback:
                     raise ValueError("--allow-rate-limit-fallback requires at least one --standby")
-                token_budget = output_budget((provider.strip().lower(),))
                 orchestrator = AIOrchestrator()
                 orchestrator.register_real_provider(provider, model=model, timeout=timeout)
                 response = orchestrator.generate(
                     prompt,
                     provider=provider.strip().lower(),
-                    max_tokens=token_budget,
+                    max_tokens=max_tokens,
                 )
         else:
             raise ValueError("Specify --provider or --route-config")
@@ -359,6 +279,69 @@ def generate(
         raise typer.Exit(code=2) from exc
 
     typer.echo(response)
+
+
+@app.command("scan")
+def scan_command(
+    repo_path: Path = typer.Argument(
+        Path("."),
+        exists=True,
+        file_okay=False,
+        readable=True,
+        help="Local repository to inspect.",
+    ),
+    max_files: int = typer.Option(
+        20_000,
+        "--max-files",
+        min=1,
+        max=100_000,
+        help="Maximum number of files to inspect.",
+    ),
+    output: Path | None = typer.Option(
+        None,
+        "--output",
+        "-o",
+        help="Optional JSON report destination. The default is stdout only.",
+    ),
+) -> None:
+    """Scan a repository and report structure, hygiene signals, and actionable findings."""
+    from repoforge.blacksmith import Blacksmith
+
+    try:
+        report = Blacksmith(repo_path, max_files=max_files).inspect()
+        if output is not None:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(
+                json.dumps(report, indent=2, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Scan failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    rank = report["rank"]
+    typer.echo(f"RepoForge scan: {report['name']}")
+    typer.echo(f"Files inspected: {report['files_scanned']}")
+    language_summary = (
+        ", ".join(f"{name} ({count})" for name, count in report["languages"].items())
+        or "None detected"
+    )
+    typer.echo(f"Languages: {language_summary}")
+    typer.echo(f"Repository hygiene: {rank['score']}/{rank['maximum']} ({rank['grade']})")
+    typer.echo(
+        "Note: this is a repository-hygiene heuristic, not a code-quality "
+        "or security certification."
+    )
+    if report["scan_incomplete"]:
+        typer.echo("WARNING: scan incomplete; findings may be missing.", err=True)
+    if report["findings"]:
+        typer.echo("Findings:")
+        for finding in report["findings"]:
+            typer.echo(f"  - {finding}")
+    else:
+        typer.echo("Findings: none from the configured hygiene checks.")
+    if output is not None:
+        typer.echo(f"JSON report: {output}")
 
 
 @app.command("blacksmith")
@@ -833,108 +816,3 @@ def favorite_remove(
         typer.echo(f"Could not remove favourite: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo("Favourite removed." if removed else "Favourite not found.")
-
-
-@app.command("repos")
-def repos_command(
-    query: str = typer.Argument(..., help="GitHub repository search expression."),
-    output: Path = typer.Option(
-        Path.home() / ".repoforge" / "repositories.json",
-        "--output",
-        help="Local metadata inventory destination.",
-    ),
-    token: str | None = typer.Option(
-        None,
-        "--token",
-        envvar="GITHUB_TOKEN",
-        help="Optional GitHub token; never written to the inventory.",
-    ),
-    max_pages: int = typer.Option(3, "--max-pages", min=1, max=10),
-    per_page: int = typer.Option(100, "--per-page", min=1, max=100),
-    timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
-) -> None:
-    """Discover public GitHub repositories and merge metadata into the local Repos Box."""
-    from repoforge.repo_inventory import (
-        discover_github_repositories,
-        load_repository_inventory,
-        merge_repository_inventory,
-        save_repository_inventory,
-    )
-
-    try:
-        discovered = discover_github_repositories(
-            query,
-            token=token,
-            timeout=timeout,
-            max_pages=max_pages,
-            per_page=per_page,
-        )
-        existing = load_repository_inventory(output)
-        merged = merge_repository_inventory(existing, discovered["repositories"])
-        save_repository_inventory(output, merged)
-    except (OSError, ValueError, RuntimeError) as exc:
-        typer.echo(f"Repository discovery failed safely: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
-
-    report = {
-        "query": discovered["query"],
-        "discovered_count": discovered.get("returned_count", len(discovered["repositories"])),
-        "inventory_total": len(merged),
-        "pages_fetched": discovered["pages_fetched"],
-        "total_count_reported": discovered["total_count_reported"],
-        "partial": discovered["partial"],
-        "output": str(output.expanduser()),
-        "repositories": merged,
-    }
-    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
-
-
-@app.command("models")
-def models_command(
-    query: str = typer.Argument("", help="Optional model ID/name search text."),
-    provider: str | None = typer.Option(None, "--provider", help="Filter by provider."),
-    refresh: bool = typer.Option(
-        False,
-        "--refresh",
-        help="Fetch public provider catalogues; offline unless --refresh is set.",
-    ),
-    output: Path = typer.Option(
-        Path("data/discovered_models.json"),
-        "--output",
-        help="Local model catalogue path.",
-    ),
-    timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
-) -> None:
-    """Search the local model catalogue; refresh from public sources only when requested."""
-    from repoforge.model_discovery import discover_models, load_catalog, merge_catalog, save_catalog
-
-    try:
-        records = load_catalog(output)
-        if refresh:
-            records = merge_catalog(records, discover_models(timeout=timeout))
-            save_catalog(output, records)
-        query_value = query.casefold().strip()
-        provider_value = provider.casefold().strip() if provider else ""
-        matches = [
-            row
-            for row in records
-            if (not provider_value or str(row.get("provider", "")).casefold() == provider_value)
-            and (
-                not query_value
-                or query_value
-                in " ".join(
-                    str(row.get(field, "")) for field in ("provider", "model_id", "name")
-                ).casefold()
-            )
-        ]
-    except (OSError, ValueError, RuntimeError) as exc:
-        typer.echo(f"Model catalogue operation failed safely: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
-
-    report = {
-        "catalog_total": len(records),
-        "matching_count": len(matches),
-        "refreshed": refresh,
-        "models": matches,
-    }
-    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))

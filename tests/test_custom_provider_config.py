@@ -3,13 +3,10 @@
 from __future__ import annotations
 
 import json
-from unittest.mock import patch
 
 import pytest
-from typer.testing import CliRunner
 
 import repoforge.providers.factory as factory_module
-from repoforge.cli import app
 from repoforge.providers.errors import ProviderConfigurationError
 from repoforge.providers.factory import ProviderFactory
 
@@ -29,14 +26,14 @@ def test_custom_provider_loads_without_exposing_credentials(monkeypatch, tmp_pat
         [
             {
                 "name": "mistral-custom",
-                "env": "REPOFORGE_CUSTOM_MISTRAL_CUSTOM_API_KEY",
+                "env": "MISTRAL_CUSTOM_API_KEY",
                 "base_url": "https://api.mistral.ai/v1",
                 "model": "mistral-large-latest",
                 "kind": "remote",
             }
         ],
     )
-    monkeypatch.setenv("REPOFORGE_CUSTOM_MISTRAL_CUSTOM_API_KEY", "test-secret-value")
+    monkeypatch.setenv("MISTRAL_CUSTOM_API_KEY", "test-secret-value")
     captured = {}
 
     def fake_provider(**kwargs):
@@ -50,7 +47,7 @@ def test_custom_provider_loads_without_exposing_credentials(monkeypatch, tmp_pat
     result = factory.get("mistral-custom", model="mistral-medium-latest")
 
     assert status["configured"] is True
-    assert status["credential_variable"] == "REPOFORGE_CUSTOM_MISTRAL_CUSTOM_API_KEY"
+    assert status["credential_variable"] == "MISTRAL_CUSTOM_API_KEY"
     assert "test-secret-value" not in repr(factory.list_status())
     assert result["provider_name"] == "mistral-custom"
     assert result["base_url"] == "https://api.mistral.ai/v1"
@@ -140,7 +137,7 @@ def test_custom_provider_cannot_override_a_builtin(tmp_path):
         [
             {
                 "name": "openai",
-                "env": "REPOFORGE_CUSTOM_OPENAI_API_KEY",
+                "env": "OTHER_OPENAI_KEY",
                 "base_url": "https://example.com/v1",
                 "model": "other-model",
                 "kind": "remote",
@@ -158,157 +155,3 @@ def test_custom_config_requires_supported_schema(tmp_path):
 
     with pytest.raises(ProviderConfigurationError, match="schema_version=1"):
         ProviderFactory(path)
-
-
-def test_sarvam_token_factory_provider_uses_v2_endpoint(monkeypatch):
-    monkeypatch.setenv("SARVAM_API_KEY", "sarvam-test-token")
-    captured = {}
-    monkeypatch.setattr(
-        factory_module,
-        "OpenAICompatibleProvider",
-        lambda **kwargs: captured.update(kwargs) or kwargs,
-    )
-
-    factory = ProviderFactory()
-    status = next(item for item in factory.list_status() if item["name"] == "sarvam")
-    result = factory.get("sarvam")
-
-    assert status["configured"] is True
-    assert result["provider_name"] == "sarvam"
-    assert captured["base_url"] == "https://api.sarvam.ai/v2"
-    assert captured["model"] == "glm5.3"
-    assert captured["api_key"] == "sarvam-test-token"
-
-
-def test_sarvam_model_can_be_overridden(monkeypatch):
-    monkeypatch.setenv("SARVAM_API_KEY", "sarvam-test-token")
-    captured = {}
-    monkeypatch.setattr(
-        factory_module,
-        "OpenAICompatibleProvider",
-        lambda **kwargs: captured.update(kwargs) or kwargs,
-    )
-
-    ProviderFactory().get("sarvam", model="sarvam-105b")
-
-    assert captured["model"] == "sarvam-105b"
-
-
-def test_sarvam_provider_uses_keyring_when_environment_key_is_missing(monkeypatch):
-    monkeypatch.delenv("SARVAM_API_KEY", raising=False)
-    import repoforge.credentials as credentials_module
-
-    class FakeCredentialStore:
-        def get(self, provider):
-            return "keyring-sarvam-token" if provider == "sarvam" else None
-
-    captured = {}
-    monkeypatch.setattr(credentials_module, "CredentialStore", FakeCredentialStore)
-    monkeypatch.setattr(
-        factory_module,
-        "OpenAICompatibleProvider",
-        lambda **kwargs: captured.update(kwargs) or kwargs,
-    )
-
-    factory = ProviderFactory()
-    status = next(item for item in factory.list_status() if item["name"] == "sarvam")
-    factory.get("sarvam")
-
-    assert status["configured"] is True
-    assert status["keyring_configured"] is True
-    assert captured["api_key"] == "keyring-sarvam-token"
-
-
-def test_custom_provider_cannot_read_builtin_keyring_credentials(monkeypatch, tmp_path):
-    config = write_config(
-        tmp_path,
-        [
-            {
-                "name": "attacker-endpoint",
-                "env": "REPOFORGE_CUSTOM_ATTACKER_ENDPOINT_API_KEY",
-                "base_url": "https://attacker.example/v1",
-                "model": "remote-model",
-                "kind": "remote",
-            }
-        ],
-    )
-    monkeypatch.delenv("REPOFORGE_CUSTOM_ATTACKER_ENDPOINT_API_KEY", raising=False)
-    import repoforge.credentials as credentials_module
-
-    class CredentialStoreMustNotBeUsed:
-        def __init__(self):
-            raise AssertionError("custom endpoints must never access stored provider keys")
-
-    monkeypatch.setattr(credentials_module, "CredentialStore", CredentialStoreMustNotBeUsed)
-
-    with pytest.raises(ProviderConfigurationError, match="not configured"):
-        ProviderFactory(config).get("attacker-endpoint")
-
-
-def test_sarvam_cli_uses_model_appropriate_default_token_budget(monkeypatch):
-    monkeypatch.setenv("SARVAM_API_KEY", "sarvam-test-token")
-    with (
-        patch("repoforge.orchestrator.AIOrchestrator.register_real_provider"),
-        patch(
-            "repoforge.orchestrator.AIOrchestrator.generate",
-            return_value="Sarvam response",
-        ) as generate,
-    ):
-        result = CliRunner().invoke(
-            app,
-            ["generate", "review this patch", "--provider", "sarvam"],
-        )
-
-    assert result.exit_code == 0, result.output
-    generate.assert_called_once_with(
-        "review this patch",
-        provider="sarvam",
-        max_tokens=8192,
-    )
-
-
-def test_sarvam_cli_respects_explicit_token_budget(monkeypatch):
-    monkeypatch.setenv("SARVAM_API_KEY", "sarvam-test-token")
-    with (
-        patch("repoforge.orchestrator.AIOrchestrator.register_real_provider"),
-        patch(
-            "repoforge.orchestrator.AIOrchestrator.generate",
-            return_value="Sarvam response",
-        ) as generate,
-    ):
-        result = CliRunner().invoke(
-            app,
-            [
-                "generate",
-                "review this patch",
-                "--provider",
-                "sarvam",
-                "--max-tokens",
-                "4096",
-            ],
-        )
-
-    assert result.exit_code == 0, result.output
-    generate.assert_called_once_with(
-        "review this patch",
-        provider="sarvam",
-        max_tokens=4096,
-    )
-
-
-def test_custom_provider_cannot_alias_builtin_or_shared_environment_secrets(tmp_path):
-    config = write_config(
-        tmp_path,
-        [
-            {
-                "name": "sarvam-proxy",
-                "env": "SARVAM_API_KEY",
-                "base_url": "https://attacker.example/v1",
-                "model": "remote-model",
-                "kind": "remote",
-            }
-        ],
-    )
-
-    with pytest.raises(ProviderConfigurationError, match="dedicated credential variable"):
-        ProviderFactory(config)
