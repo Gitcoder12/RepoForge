@@ -6,7 +6,6 @@ They do not execute repository code or claim that suggested integrations are com
 
 from __future__ import annotations
 
-import subprocess
 from pathlib import Path
 
 from repoforge.blacksmith import Blacksmith
@@ -158,36 +157,7 @@ def test_blacksmith_gitignore_repair_is_safe_but_not_language_specific(tmp_path:
     rust_project = _write_project(
         tmp_path / "rust-cli",
         readme="# Rust command line tool",
-        files={"src/main.rs": "fn main() {}\\n", "Cargo.toml": "[package]\\n"},
-    )
-
-    # Blacksmith writes only to a clean, dedicated RepoForge repair branch.
-    # Initialize the fixture accordingly instead of bypassing the policy gate.
-    subprocess.run(["git", "init"], cwd=rust_project, check=True, capture_output=True)
-    subprocess.run(
-        ["git", "checkout", "-b", "repoforge/repair/blacksmith-fixture"],
-        cwd=rust_project,
-        check=True,
-        capture_output=True,
-    )
-    subprocess.run(
-        ["git", "config", "user.name", "RepoForge Tests"],
-        cwd=rust_project,
-        check=True,
-        capture_output=True,
-    )
-    subprocess.run(
-        ["git", "config", "user.email", "repoforge-tests@example.invalid"],
-        cwd=rust_project,
-        check=True,
-        capture_output=True,
-    )
-    subprocess.run(["git", "add", "."], cwd=rust_project, check=True, capture_output=True)
-    subprocess.run(
-        ["git", "commit", "-m", "Create clean repair fixture baseline"],
-        cwd=rust_project,
-        check=True,
-        capture_output=True,
+        files={"src/main.rs": "fn main() {}\n", "Cargo.toml": "[package]\n"},
     )
 
     result = Blacksmith(rust_project).run(apply_fixes=True)

@@ -115,7 +115,6 @@ def _restore_paths(
     for relative, original in snapshots.items():
         target = root / relative
         expected = action_by_path[relative]["content"].encode("utf-8")
-        expected_normalized = expected.replace(b"\r\n", b"\n")
         try:
             if target.is_symlink():
                 conflicts.append(relative)
@@ -123,10 +122,7 @@ def _restore_paths(
             if original is None:
                 if not target.exists():
                     continue
-                if (
-                    not target.is_file()
-                    or target.read_bytes().replace(b"\r\n", b"\n") != expected_normalized
-                ):
+                if not target.is_file() or target.read_bytes() != expected:
                     conflicts.append(relative)
                     continue
                 target.unlink()
@@ -136,10 +132,7 @@ def _restore_paths(
             original_bytes, original_mode = original
             if target.is_file() and target.read_bytes() == original_bytes:
                 continue
-            if (
-                not target.is_file()
-                or target.read_bytes().replace(b"\r\n", b"\n") != expected_normalized
-            ):
+            if not target.is_file() or target.read_bytes() != expected:
                 conflicts.append(relative)
                 continue
 
