@@ -40,7 +40,6 @@ class ProviderAttempt:
     model: str
     status: str
     error_type: str | None = None
-    retryable: bool = False
 
 
 @dataclass(frozen=True)
@@ -167,19 +166,15 @@ class StandbyProviderPool:
             try:
                 text = provider.generate(prompt, system_prompt=system_prompt, **kwargs)
             except ProviderError as exc:
-                retryable = self._is_retryable(exc)
                 attempts.append(
                     ProviderAttempt(
                         provider_name=name,
                         model=model,
                         status="failed",
                         error_type=type(exc).__name__,
-                        retryable=retryable,
                     )
                 )
-                if not retryable:
-                    # Preserve prior transient failures for circuit-breaker accounting.
-                    exc.attempts = tuple(attempts)
+                if not self._is_retryable(exc):
                     raise
                 if index == len(self.route) - 1:
                     raise ProviderFailoverExhaustedError(tuple(attempts)) from exc
@@ -192,7 +187,6 @@ class StandbyProviderPool:
                         model=model,
                         status="failed",
                         error_type="InvalidProviderResponse",
-                        retryable=True,
                     )
                 )
                 if index == len(self.route) - 1:
