@@ -1,0 +1,517 @@
+{
+  "schema_version": "1.0",
+  "owner": "Gitcoder12",
+  "repositories": [
+    {
+      "name": "WebAppTest",
+      "full_name": "Gitcoder12/WebAppTest",
+      "clone_url": "https://github.com/Gitcoder12/WebAppTest.git",
+      "default_branch": "main",
+      "archived": true
+    },
+    {
+      "name": "Link-Shortener",
+      "full_name": "Gitcoder12/Link-Shortener",
+      "clone_url": "https://github.com/Gitcoder12/Link-Shortener.git",
+      "default_branch": "main",
+      "archived": true
+    },
+    {
+      "name": "DeepMap",
+      "full_name": "Gitcoder12/DeepMap",
+      "clone_url": "https://github.com/Gitcoder12/DeepMap.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Politrack",
+      "full_name": "Gitcoder12/Politrack",
+      "clone_url": "https://github.com/Gitcoder12/Politrack.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "ImpactTrack",
+      "full_name": "Gitcoder12/ImpactTrack",
+      "clone_url": "https://github.com/Gitcoder12/ImpactTrack.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Brightscope",
+      "full_name": "Gitcoder12/Brightscope",
+      "clone_url": "https://github.com/Gitcoder12/Brightscope.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "VoltZone",
+      "full_name": "Gitcoder12/VoltZone",
+      "clone_url": "https://github.com/Gitcoder12/VoltZone.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "RapidAid-Network",
+      "full_name": "Gitcoder12/RapidAid-Network",
+      "clone_url": "https://github.com/Gitcoder12/RapidAid-Network.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "ChronoArchive",
+      "full_name": "Gitcoder12/ChronoArchive",
+      "clone_url": "https://github.com/Gitcoder12/ChronoArchive.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Workforce-Gap-Analyzer",
+      "full_name": "Gitcoder12/Workforce-Gap-Analyzer",
+      "clone_url": "https://github.com/Gitcoder12/Workforce-Gap-Analyzer.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Tron-Game",
+      "full_name": "Gitcoder12/Tron-Game",
+      "clone_url": "https://github.com/Gitcoder12/Tron-Game.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Civicshield",
+      "full_name": "Gitcoder12/Civicshield",
+      "clone_url": "https://github.com/Gitcoder12/Civicshield.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Websword",
+      "full_name": "Gitcoder12/Websword",
+      "clone_url": "https://github.com/Gitcoder12/Websword.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Matereal",
+      "full_name": "Gitcoder12/Matereal",
+      "clone_url": "https://github.com/Gitcoder12/Matereal.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Moledrop",
+      "full_name": "Gitcoder12/Moledrop",
+      "clone_url": "https://github.com/Gitcoder12/Moledrop.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "ML-Practice-Programs",
+      "full_name": "Gitcoder12/ML-Practice-Programs",
+      "clone_url": "https://github.com/Gitcoder12/ML-Practice-Programs.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "PulseHype",
+      "full_name": "Gitcoder12/PulseHype",
+      "clone_url": "https://github.com/Gitcoder12/PulseHype.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "AttackWatch",
+      "full_name": "Gitcoder12/AttackWatch",
+      "clone_url": "https://github.com/Gitcoder12/AttackWatch.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "joy-jam",
+      "full_name": "Gitcoder12/joy-jam",
+      "clone_url": "https://github.com/Gitcoder12/joy-jam.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Lorezone",
+      "full_name": "Gitcoder12/Lorezone",
+      "clone_url": "https://github.com/Gitcoder12/Lorezone.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "ProjectXP",
+      "full_name": "Gitcoder12/ProjectXP",
+      "clone_url": "https://github.com/Gitcoder12/ProjectXP.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "EMU-OPS",
+      "full_name": "Gitcoder12/EMU-OPS",
+      "clone_url": "https://github.com/Gitcoder12/EMU-OPS.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "AI-Box",
+      "full_name": "Gitcoder12/AI-Box",
+      "clone_url": "https://github.com/Gitcoder12/AI-Box.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Progenerator",
+      "full_name": "Gitcoder12/Progenerator",
+      "clone_url": "https://github.com/Gitcoder12/Progenerator.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Truthstream",
+      "full_name": "Gitcoder12/Truthstream",
+      "clone_url": "https://github.com/Gitcoder12/Truthstream.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Dopa-Direct",
+      "full_name": "Gitcoder12/Dopa-Direct",
+      "clone_url": "https://github.com/Gitcoder12/Dopa-Direct.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "High-Sight",
+      "full_name": "Gitcoder12/High-Sight",
+      "clone_url": "https://github.com/Gitcoder12/High-Sight.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "PromptQuest",
+      "full_name": "Gitcoder12/PromptQuest",
+      "clone_url": "https://github.com/Gitcoder12/PromptQuest.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Space-Frame",
+      "full_name": "Gitcoder12/Space-Frame",
+      "clone_url": "https://github.com/Gitcoder12/Space-Frame.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Skill-Card",
+      "full_name": "Gitcoder12/Skill-Card",
+      "clone_url": "https://github.com/Gitcoder12/Skill-Card.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "RepoForge",
+      "full_name": "Gitcoder12/RepoForge",
+      "clone_url": "https://github.com/Gitcoder12/RepoForge.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "AutoOpera",
+      "full_name": "Gitcoder12/AutoOpera",
+      "clone_url": "https://github.com/Gitcoder12/AutoOpera.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Commander",
+      "full_name": "Gitcoder12/Commander",
+      "clone_url": "https://github.com/Gitcoder12/Commander.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Storm-Light",
+      "full_name": "Gitcoder12/Storm-Light",
+      "clone_url": "https://github.com/Gitcoder12/Storm-Light.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Chaos-Control",
+      "full_name": "Gitcoder12/Chaos-Control",
+      "clone_url": "https://github.com/Gitcoder12/Chaos-Control.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Ember",
+      "full_name": "Gitcoder12/Ember",
+      "clone_url": "https://github.com/Gitcoder12/Ember.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "ARK",
+      "full_name": "Gitcoder12/ARK",
+      "clone_url": "https://github.com/Gitcoder12/ARK.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Overdrive",
+      "full_name": "Gitcoder12/Overdrive",
+      "clone_url": "https://github.com/Gitcoder12/Overdrive.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "TokenBurst",
+      "full_name": "Gitcoder12/TokenBurst",
+      "clone_url": "https://github.com/Gitcoder12/TokenBurst.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Resonance",
+      "full_name": "Gitcoder12/Resonance",
+      "clone_url": "https://github.com/Gitcoder12/Resonance.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "dspy",
+      "full_name": "Gitcoder12/dspy",
+      "clone_url": "https://github.com/Gitcoder12/dspy.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "lm-evaluation-harness",
+      "full_name": "Gitcoder12/lm-evaluation-harness",
+      "clone_url": "https://github.com/Gitcoder12/lm-evaluation-harness.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "vllm",
+      "full_name": "Gitcoder12/vllm",
+      "clone_url": "https://github.com/Gitcoder12/vllm.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "ollama",
+      "full_name": "Gitcoder12/ollama",
+      "clone_url": "https://github.com/Gitcoder12/ollama.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Cryspike",
+      "full_name": "Gitcoder12/Cryspike",
+      "clone_url": "https://github.com/Gitcoder12/Cryspike.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Public-Space",
+      "full_name": "Gitcoder12/Public-Space",
+      "clone_url": "https://github.com/Gitcoder12/Public-Space.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Temple-List",
+      "full_name": "Gitcoder12/Temple-List",
+      "clone_url": "https://github.com/Gitcoder12/Temple-List.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Langfix",
+      "full_name": "Gitcoder12/Langfix",
+      "clone_url": "https://github.com/Gitcoder12/Langfix.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "neetcode-submissions",
+      "full_name": "Gitcoder12/neetcode-submissions",
+      "clone_url": "https://github.com/Gitcoder12/neetcode-submissions.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "CyberRadar",
+      "full_name": "Gitcoder12/CyberRadar",
+      "clone_url": "https://github.com/Gitcoder12/CyberRadar.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Robo-Drafter",
+      "full_name": "Gitcoder12/Robo-Drafter",
+      "clone_url": "https://github.com/Gitcoder12/Robo-Drafter.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Hydro-Glance",
+      "full_name": "Gitcoder12/Hydro-Glance",
+      "clone_url": "https://github.com/Gitcoder12/Hydro-Glance.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Neura-Mapper",
+      "full_name": "Gitcoder12/Neura-Mapper",
+      "clone_url": "https://github.com/Gitcoder12/Neura-Mapper.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Data-Center-Planner",
+      "full_name": "Gitcoder12/Data-Center-Planner",
+      "clone_url": "https://github.com/Gitcoder12/Data-Center-Planner.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "AP-Developer",
+      "full_name": "Gitcoder12/AP-Developer",
+      "clone_url": "https://github.com/Gitcoder12/AP-Developer.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Poke-Switch",
+      "full_name": "Gitcoder12/Poke-Switch",
+      "clone_url": "https://github.com/Gitcoder12/Poke-Switch.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Hardware-Box",
+      "full_name": "Gitcoder12/Hardware-Box",
+      "clone_url": "https://github.com/Gitcoder12/Hardware-Box.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "NASA-Moonbase-Solutions",
+      "full_name": "Gitcoder12/NASA-Moonbase-Solutions",
+      "clone_url": "https://github.com/Gitcoder12/NASA-Moonbase-Solutions.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Dream-Catcher",
+      "full_name": "Gitcoder12/Dream-Catcher",
+      "clone_url": "https://github.com/Gitcoder12/Dream-Catcher.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Repo-Vault",
+      "full_name": "Gitcoder12/Repo-Vault",
+      "clone_url": "https://github.com/Gitcoder12/Repo-Vault.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Google-Colab-Programs",
+      "full_name": "Gitcoder12/Google-Colab-Programs",
+      "clone_url": "https://github.com/Gitcoder12/Google-Colab-Programs.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Flare-Hunt",
+      "full_name": "Gitcoder12/Flare-Hunt",
+      "clone_url": "https://github.com/Gitcoder12/Flare-Hunt.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Onto-Sieve",
+      "full_name": "Gitcoder12/Onto-Sieve",
+      "clone_url": "https://github.com/Gitcoder12/Onto-Sieve.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Asimov-Meter",
+      "full_name": "Gitcoder12/Asimov-Meter",
+      "clone_url": "https://github.com/Gitcoder12/Asimov-Meter.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Safe-Break",
+      "full_name": "Gitcoder12/Safe-Break",
+      "clone_url": "https://github.com/Gitcoder12/Safe-Break.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Pipe-Web",
+      "full_name": "Gitcoder12/Pipe-Web",
+      "clone_url": "https://github.com/Gitcoder12/Pipe-Web.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Manual-Power",
+      "full_name": "Gitcoder12/Manual-Power",
+      "clone_url": "https://github.com/Gitcoder12/Manual-Power.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Version-Archive",
+      "full_name": "Gitcoder12/Version-Archive",
+      "clone_url": "https://github.com/Gitcoder12/Version-Archive.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "NEBULA",
+      "full_name": "Gitcoder12/NEBULA",
+      "clone_url": "https://github.com/Gitcoder12/NEBULA.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Sky-Splitter",
+      "full_name": "Gitcoder12/Sky-Splitter",
+      "clone_url": "https://github.com/Gitcoder12/Sky-Splitter.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "Scan-Slash",
+      "full_name": "Gitcoder12/Scan-Slash",
+      "clone_url": "https://github.com/Gitcoder12/Scan-Slash.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "DSA-Mastery",
+      "full_name": "Gitcoder12/DSA-Mastery",
+      "clone_url": "https://github.com/Gitcoder12/DSA-Mastery.git",
+      "default_branch": "main",
+      "archived": false
+    },
+    {
+      "name": "SD-Mastery",
+      "full_name": "Gitcoder12/SD-Mastery",
+      "clone_url": "https://github.com/Gitcoder12/SD-Mastery.git",
+      "default_branch": "main",
+      "archived": false
+    }
+  ]
+}

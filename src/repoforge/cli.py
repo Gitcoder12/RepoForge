@@ -682,3 +682,130 @@ def random_check_command(
     except (OSError, ValueError) as exc:
         typer.echo(f"Random audit failed safely: {exc}", err=True)
         raise typer.Exit(code=2) from exc
+
+
+favorite_app = typer.Typer(
+    name="favorite",
+    help="Save and manage favourite model endpoints and repositories.",
+    no_args_is_help=True,
+)
+app.add_typer(favorite_app, name="favorite")
+
+
+@favorite_app.command("add")
+def favorite_add(
+    kind: str = typer.Argument(..., help="Item type: model or repo."),
+    target: str = typer.Argument(
+        ..., help="Model reference (provider:model) or repository URL/path."
+    ),
+    label: str | None = typer.Option(None, "--label", help="Short display name."),
+    note: str | None = typer.Option(
+        None, "--note", help="Personal note; never used as an instruction."
+    ),
+    tag: list[str] = typer.Option([], "--tag", help="Optional tag; repeat for multiple tags."),
+) -> None:
+    """Save a model or repository to the local favourites library."""
+    from repoforge.favorites import FavoritesStore
+
+    try:
+        item = FavoritesStore().add(kind, target, label=label, note=note, tags=tag)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not save favourite: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(f"Saved {item['kind']}: {item['label'] or item['target']}")
+
+
+@favorite_app.command("list")
+def favorite_list(
+    kind: str | None = typer.Option(None, "--kind", help="Filter by model or repo."),
+    tag: str | None = typer.Option(None, "--tag", help="Show only items with this tag."),
+) -> None:
+    """List saved models and repositories."""
+    from repoforge.favorites import FavoritesStore
+
+    try:
+        items = FavoritesStore().list(kind=kind, tag=tag)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not read favourites: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    if not items:
+        typer.echo("No favourites saved.")
+        return
+    for item in items:
+        title = item["label"] or item["target"]
+        tags = f" [{', '.join(item['tags'])}]" if item["tags"] else ""
+        typer.echo(f"{item['kind']:5}  {title}  —  {item['target']}{tags}")
+        if item["note"]:
+            typer.echo(f"       Note: {item['note']}")
+
+
+@favorite_app.command("remove")
+def favorite_remove(
+    kind: str = typer.Argument(..., help="Item type: model or repo."),
+    target: str = typer.Argument(..., help="Exact saved model reference or repository URL/path."),
+) -> None:
+    """Remove a model or repository from the local favourites library."""
+    from repoforge.favorites import FavoritesStore
+
+    try:
+        removed = FavoritesStore().remove(kind, target)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not remove favourite: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo("Favourite removed." if removed else "Favourite not found.")
+
+
+@app.command("quasar")
+def quasar_command(
+    repo_path: Path = typer.Argument(Path("."), exists=True, file_okay=False, readable=True),
+    max_files: int = typer.Option(20_000, "--max-files", min=1, max=200_000),
+    max_file_bytes: int = typer.Option(2_000_000, "--max-file-bytes", min=1),
+    max_depth: int = typer.Option(12, "--max-depth", min=0, max=30),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Optional JSON report path."),
+) -> None:
+    """Run QUASAR's bounded, read-only repository quality analysis."""
+    from repoforge.quasar import QuasarEngine
+
+    try:
+        report = QuasarEngine(
+            repo_path,
+            max_files=max_files,
+            max_file_bytes=max_file_bytes,
+            max_depth=max_depth,
+        ).run()
+        rendered = json.dumps(report, indent=2, ensure_ascii=False)
+        if output is not None:
+            destination = output.expanduser()
+            if destination.is_symlink():
+                raise ValueError("report output must not be a symlink")
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(rendered + "\n", encoding="utf-8")
+            typer.echo(f"QUASAR report written to {destination}")
+        else:
+            typer.echo(rendered)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"QUASAR failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+
+@app.command("quasar-learn")
+def quasar_learn_command(
+    report_path: Path = typer.Argument(..., exists=True, dir_okay=False, readable=True),
+    history: Path = typer.Option(
+        Path.home() / ".repoforge" / "quasar" / "history.json",
+        "--history",
+        help="Bounded feedback history path; keep it outside scanned repositories.",
+    ),
+) -> None:
+    """Run QUASAR's NEUTRON feedback loop; never modify source code."""
+    from repoforge.quasar import QuasarFeedback
+
+    try:
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        if not isinstance(report, dict):
+            raise ValueError("report must be a JSON object")
+        result = QuasarFeedback(history).observe(report)
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        typer.echo(f"QUASAR feedback failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
