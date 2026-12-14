@@ -11,6 +11,9 @@ import re
 from pathlib import Path
 from typing import Any
 
+from repoforge.policy import PolicyEngine
+from repoforge.upgrades import UpgradePlanner
+
 SKIP_DIRS = {
     ".git",
     ".hg",
@@ -413,7 +416,13 @@ class Blacksmith:
         return repairs
 
     def apply_repairs(self, repairs: list[dict[str, Any]]) -> list[dict[str, str]]:
-        """Apply only safe create-if-absent repairs with atomic file creation."""
+        """Apply safe create-only repairs only on a clean dedicated repair branch."""
+        repository_check = PolicyEngine(self.repo_path).check_repository()
+        if not repository_check.allowed:
+            raise ValueError(
+                "Blacksmith writes are blocked by repository policy: "
+                f"{repository_check.rule_id} — {repository_check.reason}"
+            )
         applied: list[dict[str, str]] = []
         for repair in repairs:
             if repair.get("operation") != "create_if_absent" or not repair.get("safe_to_apply"):
@@ -463,4 +472,5 @@ class Blacksmith:
             "applied": applied,
             "after": after,
             "rank_change": after["rank"]["score"] - before["rank"]["score"],
+            "upgrade_options": UpgradePlanner().build(after),
         }
