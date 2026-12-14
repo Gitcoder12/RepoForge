@@ -8,7 +8,7 @@ from repoforge.action_runner import ActionRunner
 
 def _git_repo(path: Path) -> None:
     subprocess.run(
-        ["git", "init", "-b", "feature/action-runner-tests"],
+        ["git", "init", "-b", "repoforge/repair/security-tests"],
         cwd=path,
         check=True,
         capture_output=True,
@@ -26,6 +26,7 @@ def test_create_action_writes_inside_repository(tmp_path: Path) -> None:
     result = runner.run(
         [{"type": "create", "file": "docs/notes.md", "content": "safe"}],
         approved_paths={"docs/notes.md"},
+        dry_run=False,
     )
 
     assert result["completed"] == 1
