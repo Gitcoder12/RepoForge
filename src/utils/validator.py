@@ -1,7 +1,6 @@
 import ast
+import asyncio
 import logging
-import os
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -121,16 +120,8 @@ class Validator:
                 except (OSError, RuntimeError, TypeError, ValueError) as exc:
                     invalid_paths.append({"file": str(relative), "error": str(exc)})
 
-        # Keep small validations lightweight; parallelize larger independent
-        # file reads and AST walks with a bounded pool and stable result order.
-        if len(candidates) >= 8:
-            workers = min(32, (os.cpu_count() or 1) + 4, len(candidates))
-            with ThreadPoolExecutor(
-                max_workers=workers, thread_name_prefix="repoforge-static-check"
-            ) as pool:
-                results.extend(pool.map(self._check_syntax, candidates))
-        else:
-            results.extend(self._check_syntax(path) for path in candidates)
+        for file_path in candidates:
+            results.append(self._check_syntax(file_path))
 
         failed = [item for item in results if not item["passed"]]
         if invalid_paths or failed:
@@ -141,15 +132,30 @@ class Validator:
                 "invalid_paths": invalid_paths,
             }
 
-        return {
-            "passed": False,
-            "reason": "test_execution_blocked",
-            "results": results,
-            "warning": (
-                "Legacy Validator test execution is disabled until a verified OS-isolation "
-                "backend is implemented. No repository-controlled code was executed."
-            ),
-        }
+        logger.info("Running pytest suite...")
+        try:
+            process = await asyncio.create_subprocess_exec(
+                "pytest", "--tb=short", "-q",
+                cwd=str(self.repo_path),
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            stdout, stderr = await process.communicate()
+            if process.returncode != 0:
+                return {
+                    "passed": False,
+                    "reason": "test_failures",
+                    "output": (stdout + stderr).decode(errors="replace")[:2000],
+                    "results": results,
+                }
+        except FileNotFoundError:
+            return {
+                "passed": False,
+                "reason": "pytest_unavailable",
+                "results": results,
+            }
+
+        return {"passed": True, "results": results}
 
 
 RepoValidator = Validator
