@@ -1,109 +1,334 @@
-# RepoForge Omega
+# RepoForge
 
-**Repository engineering with evidence, bounded operations and explicit human control.**
-RepoForge inspects codebases, builds structural context, plans engineering work and supports narrowly approved actions. Its default stance is inspect first—not autonomous mutation by default.
+## Autonomous AI Repository Engineering Platform
 
-> **Inspect → Index → Plan → Policy → Approval → Validate → Report**
+RepoForge is an AI-powered repository engineering platform that analyzes software projects, understands repository structure, creates improvement strategies, executes engineering actions, validates changes, and generates detailed reports.
 
-## Quickstart
+It combines repository analysis, AI workflows, safety validation, and Git checkpointing into a unified development tool.
 
-Python 3.10+.
+---
 
-```bash
-git clone https://github.com/Gitcoder12/RepoForge.git && cd RepoForge
-python -m pip install -e ".[dev]"
-repoforge forge . "Inspect this repository and propose prioritized improvements"
+# How It Works
+
+```text
+Repository
+    |
+    v
+Repository Scanner
+    |
+    v
+Intelligence Engine
+    |
+    v
+Difficulty Analysis
+    |
+    v
+AI Strategist
+    |
+    v
+AI Orchestrator
+    |
+    v
+Action Runner
+    |
+    v
+Validator
+    |
+    v
+Git Checkpoint
+    |
+    v
+Report
 ```
 
-The Forge command defaults to read-only inspection and proposal. Review the plan before considering any write-enabled workflow.
+---
 
-## Core engine
+# Features
 
-- **Blacksmith:** bounded repository inspection, engineering-signal ranking and safe repair previews; `--apply` is opt-in.
-- **RepoDictionary:** indexes source files, symbols, imports and local dependency relationships within configured scan bounds.
-- **Forge:** coordinates repository context, strategy, policy checks, approved actions and validation.
-- **Iteration engine (`repoforge.iteration`):** ROTATE strategy order, REVOLVE around an explicit goal, bounded SWEEP, capped CYCLE and RECYCLE only after validation.
-- **Performance engine:** immutable normalized path/symbol tokens use a 16,384-entry LRU cache with hit/miss telemetry.
-- **TestForge:** discovers supported test commands, including one canonical target from a root Makefile through bounded, read-only text inspection. It does not evaluate Makefile expressions during discovery.
-- **Provider routing:** explicit primary provider and optional ordered standby providers; fallback behavior is policy-controlled, not a silent mock or automatic paid-provider switch.
+| Component           | Purpose                                             |
+| ------------------- | --------------------------------------------------- |
+| Repository Scanner  | Detects files, languages, and repository statistics |
+| Intelligence Engine | Evaluates repository quality and architecture       |
+| Quality Scoring     | Generates repository health scores                  |
+| Difficulty Engine   | Estimates repository complexity                     |
+| AI Strategist       | Creates execution plans based on repository context |
+| AI Orchestrator     | Coordinates AI operations                           |
+| Action Runner       | Executes repository modifications                   |
+| Validator           | Checks changes before completion                    |
+| Git Manager         | Creates safe checkpoints                            |
+| Reporter            | Generates execution reports                         |
 
-## Security and isolation
+---
 
-| Boundary | Enforced behavior |
-|---|---|
-| OS credential storage | Optional `vault` extra uses Windows Credential Manager, macOS Keychain or Linux Secret Service; plaintext/file keyring backends are rejected. |
-| Built-in OpenAI | Endpoint is pinned to `https://api.openai.com/v1`; repository `.env` cannot redirect it. |
-| Custom remote providers | Require HTTPS and a dedicated `REPOFORGE_CUSTOM_<NAME>_API_KEY`; no aliasing built-in provider keys or keyring slots. |
-| Custom local providers | Must use loopback HTTP(S), declare no credential variable and receive only a non-secret no-auth placeholder. |
-| Repository `.env` | Only `REPOFORGE_PROVIDER_CONFIG` is loaded; keys, endpoint overrides, proxy and TLS variables are ignored. |
-| Mutation and tests | Forge is read-only by default; writes require explicit apply/approval policy. Test discovery is read-only; `--execute` runs target commands and is **not sandboxed**. |
+# Intelligence System
 
-Store a provider token without putting it in shell history (install the optional vault extra first):
+RepoForge analyzes repositories using:
 
-```bash
-python -m pip install -e ".[vault]"
-repoforge credentials set sarvam
-repoforge credentials list
+| Metric          | Description                    |
+| --------------- | ------------------------------ |
+| Repository Size | File count and code volume     |
+| Languages       | Detects technology stack       |
+| Documentation   | Checks project documentation   |
+| Testing         | Evaluates testing signals      |
+| Security        | Checks security-related issues |
+| Maintainability | Estimates repository health    |
+
+Example:
+
+```text
+Repository:
+
+FastAPI-Test
+
+Files:
+3109
+
+Lines:
+654379
+
+Languages:
+Python
+JavaScript
+HTML
+CSS
+
+
+Quality Score:
+87/100
+
+Grade:
+B
 ```
 
-## CLI and verification
+---
 
-| Command | Purpose |
-|---|---|
-| `repoforge --help` / `repoforge version` | Discover commands / show package version. |
-| `repoforge blacksmith .` | Inspect and preview; `--apply` is explicit. |
-| `repoforge test .` | Discover test commands; no execution by default. |
-| `repoforge validate .` | Static validation; `--run-tests` is explicit opt-in. |
-| `repoforge forge . "..."` | Read-only plan by default; provider and apply options are explicit. |
-| `repoforge providers` / `repoforge generate "..." --provider sarvam` | List provider readiness / explicitly select a provider. |
-| `repoforge credentials set|list|remove <provider>` | Manage OS-keyring credentials (requires `.[vault]`). |
+# Difficulty Levels
 
-Built-in provider IDs: `deepseek`, `openai`, `openrouter`, `groq`, `sarvam` and local `ollama`. Custom remote providers require dedicated credential slots.
+RepoForge automatically estimates repository complexity.
 
-Run verification from the repository root:
+| Level   | Description              |
+| ------- | ------------------------ |
+| Normal  | Small repositories       |
+| Hard    | Medium-sized projects    |
+| Extreme | Large-scale repositories |
 
-```bash
-pytest -q
-ruff check .
-ruff format --check .
+Example:
+
+```text
+Cal.com
+
+Files:
+7623
+
+Lines:
+4960332
+
+Difficulty:
+Extreme
 ```
 
-## Engineering navigation
+---
 
-- [Architecture mind map](docs/ARCHITECTURE_MIND_MAP.md) · [Example catalogue](docs/EXAMPLE_CATALOGUE.md).
-- [Extensions and integrations](docs/EXTENSIONS_AND_INTEGRATIONS.md) distinguishes installable extras from proposals.
-- [Benchmark evidence](docs/REPOFORGE_BENCHMARKS.md) separates CI success from unmeasured repair performance.
-- [Project status](PROJECT_STATUS.md) · [Contributor guide](START_HERE.md) · [Demos](docs/DEMOS.md).
+# Installation
 
-## Limits and status
+## Requirements
 
-RepoForge `0.6.0` is an active development prototype, not a certified autonomous repair platform. A subprocess timeout is not isolation. Test execution against untrusted repositories requires a verified OS-level sandbox that this release does not claim. RepoRank is a hygiene heuristic, not a semantic quality score. Repair throughput, regression rate and rollback correctness remain unmeasured.
+* Python 3.10+
+* Git
+
+Install:
+
+```bash
+pip install -e .
+```
+
+Verify:
+
+```bash
+python -m repoforge --help
+```
+
+---
+
+# Usage
+
+Run RepoForge:
+
+```bash
+python -m repoforge forge <repository> "<task>"
+```
+
+Example:
+
+```bash
+python -m repoforge forge ../FastAPI-Test "Analyze architecture and improve quality"
+```
+
+---
+
+# Example Execution
+
+```text
+Repository Analysis
+
+Files:
+3109
+
+Lines:
+654379
+
+Languages:
+Python
+JavaScript
+HTML
+CSS
 
 
-## Provider contract
+Intelligence
 
-- Provider selection is explicit. `repoforge generate` accepts `--provider`, optional `--standby` entries or `--route-config`.
-- The built-in OpenAI adapter receives its fixed official base URL; the repository config cannot replace it.
-- Custom provider definitions are metadata only: name, environment-variable name, base URL, model and `remote`/`local` kind.
-- Remote custom endpoints must use HTTPS. Local custom endpoints must resolve to loopback.
-- A custom provider cannot claim a built-in provider name or read that provider’s keyring entry.
-- Missing credentials and provider errors fail explicitly; no fake completion is substituted.
+Quality Score:
+87/100
 
-## Execution contract
+Grade:
+B
 
-- `repoforge forge` without `--apply` inspects and proposes; it does not perform the requested mutation.
-- A write-enabled Forge run requires explicit apply intent and exact approved paths.
-- `repoforge blacksmith` previews repairs; safe create-if-absent changes require `--apply`.
-- `repoforge test` discovers commands first. Add `--execute` only for repositories you trust.
-- `repoforge validate` is static by default; `--run-tests` is a separate opt-in.
-- Neither a timeout nor a sanitized subprocess environment makes arbitrary target code sandboxed.
 
-## Configuration boundaries
+Forge Actions:
+Completed
 
-- Keep provider definitions in a user-controlled JSON file referenced by `REPOFORGE_PROVIDER_CONFIG`.
-- Keep secrets in the OS keyring or the explicitly named provider environment variable—not in JSON or `.env`.
-- The `.env` allowlist is intentionally one variable wide: `REPOFORGE_PROVIDER_CONFIG`.
-- `repoforge credentials list` reports readiness only; it never prints token values.
-- If a secure OS keyring backend is unavailable, credential storage fails closed rather than falling back to plaintext.
 
-**License:** MIT — see [LICENSE](LICENSE).
+Validation:
+Passed
+
+
+Git:
+Checkpoint Created
+
+
+Report:
+Generated
+```
+
+---
+
+# Change Tracking
+
+RepoForge creates Git checkpoints after successful execution.
+
+View changed files:
+
+```bash
+git show --name-only HEAD
+```
+
+View change summary:
+
+```bash
+git show --stat --oneline HEAD
+```
+
+View exact changes:
+
+```bash
+git show HEAD
+```
+
+Check uncommitted changes:
+
+```bash
+git status
+```
+
+```bash
+git diff --stat
+```
+
+```bash
+git diff --name-only
+```
+
+---
+
+# Reports
+
+RepoForge generates reports inside:
+
+```text
+.repoforge/
+
+├── reports/
+│   └── report_timestamp.json
+│
+└── backups/
+```
+
+Reports contain:
+
+* Repository analysis
+* Intelligence results
+* Quality scores
+* AI strategy
+* Execution details
+* Validation results
+* Git checkpoint information
+
+---
+
+# Tested Repositories
+
+| Repository      | Category          | Result |
+| --------------- | ----------------- | ------ |
+| LangChain       | AI Framework      | Passed |
+| FastAPI         | Backend Framework | Passed |
+| Cal.com         | SaaS Platform     | Passed |
+| Custom Projects | Applications      | Passed |
+
+---
+
+# Version History
+
+| Version | Focus                                         |
+| ------- | --------------------------------------------- |
+| V1      | Basic AI repository automation                |
+| V2      | Repository intelligence and analysis          |
+| V3      | Autonomous AI repository engineering workflow |
+
+---
+
+# Roadmap
+
+| Version | Focus                                           |
+| ------- | ----------------------------------------------- |
+| V4      | Advanced improvement selection and intelligence |
+| V5      | Multi-agent engineering workflows               |
+| V6      | Autonomous software engineering platform        |
+
+---
+
+# Vision
+
+RepoForge aims to become an autonomous AI engineering platform that helps developers understand, improve, and maintain complex software systems.
+
+The goal is to reduce repetitive engineering work while improving software quality and developer productivity.
+
+
+---
+
+## AI-maintained project notes (secondary — 2026-11-13)
+
+This section supplements the maintainer-authored README above; it does not replace or certify the original claims.
+
+- The current source tree, runtime data and tests are the implementation source of truth. Draft PRs and roadmap items are not shipped features.
+- Preserve real and maintainer-provided data. Never silently substitute synthetic or placeholder records; isolate and label test fixtures.
+- Verify installation, execution, tests and claims against the exact current commit before presenting the project to recruiters, researchers or professors.
+- See [MODEL_AUDIT_ROUTER.md](MODEL_AUDIT_ROUTER.md) for independent review instructions and the merge gate.
+
+
+### Proposed implementation changes — not merged as of 2026-11-13
+
+The following work is in open pull requests and must not be presented as current default-branch functionality until merged and re-tested:
+
+- [PR #3](https://github.com/Gitcoder12/RepoForge/pull/3) proposes recovery of the canonical installable `src/repoforge` package, a `repoforge` CLI for version/help/repository validation, offline mock-provider primitives, structured logging, and stricter CI. Its branch README explicitly says the legacy autonomous `forge` command is not yet wired into the canonical CLI and that provider integrations are not yet exposed.
+- [PR #5](https://github.com/Gitcoder12/RepoForge/pull/5) proposes coding/research/reviewer agents and a five-stage, human-approved prompt assembly workflow. Its worklog states that branch test/format verification is pending and that this workflow does not automatically modify repositories or certify production readiness.
+
+Review each PR's exact head and CI before relying on these features. The original maintainer-authored README above is retained for historical continuity; claims about the scanner, quality scoring, tested repositories, and autonomous execution must be checked against the actual default-branch code before recruiters or users are told those features work.
