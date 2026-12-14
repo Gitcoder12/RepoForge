@@ -1,5 +1,30 @@
 # RepoForge Omega
 
+<!-- BOOK-NAV-START -->
+## Contents
+
+| Chapter | Type |
+|---|---|
+| 01 · [Current verified status — 2026-12-06](#current-verified-status-2026-12-06) | Chapter |
+| 01 · [Commands — copy, paste, run](#commands-copy-paste-run) | Chapter |
+| 01 · [1. Install (Windows PowerShell)](#1-install-windows-powershell) | Section |
+| 01 · [Install (macOS / Linux)](#install-macos-linux) | Section |
+| 01 · [If PowerShell blocks activation:](#if-powershell-blocks-activation) | Section |
+| 01 · [2. See all commands](#2-see-all-commands) | Section |
+| 01 · [Build a repository dictionary](#build-a-repository-dictionary) | Section |
+| 01 · [Randomly sample repositories and run safe checks](#randomly-sample-repositories-and-run-safe-checks) | Section |
+| 01 · [Isolated project memory and context switching](#isolated-project-memory-and-context-switching) | Section |
+| 01 · [3. Safely inspect a repository (read-only)](#3-safely-inspect-a-repository-read-only) | Section |
+| 01 · [4. Discover tests without running them](#4-discover-tests-without-running-them) | Section |
+| 01 · [5. Preview the integrated Forge workflow (read-only)](#5-preview-the-integrated-forge-workflow-read-only) | Section |
+| 01 · [6. Ask a model for a proposal (still do not apply it)](#6-ask-a-model-for-a-proposal-still-do-not-apply-it) | Section |
+| 01 · [7. Apply only explicitly approved paths](#7-apply-only-explicitly-approved-paths) | Section |
+
+<!-- BOOK-NAV-END -->
+
+---
+
+
 **Project identity:** RepoForge Omega — Autonomous AI Repository Engineering Platform.
 
 **Versioning rule:** 0.x numbers are software/package development versions. V1–V6 are product roadmap generations, not published package releases. They must never be used interchangeably.
@@ -181,6 +206,20 @@ git -C ../ARK diff
 repoforge model-lab --catalog
 repoforge model-lab --target deepseek:deepseek-flash --output model-lab.json
 ```
+
+### Save favourite models and repositories
+
+Keep a personal local library of model references and repositories:
+
+```bash
+repoforge favorite add model openai:gpt-6 --label "Primary coding model" --tag coding
+repoforge favorite add repo https://github.com/Gitcoder12/ARK --label ARK --tag own
+repoforge favorite list
+repoforge favorite list --kind model
+repoforge favorite remove model openai:gpt-6
+```
+
+Favourites persist outside project folders. They store identifiers, labels, notes and tags—not API credentials. Saving a model does not call it or change model routing; saving a repository does not clone, scan or modify it. See [docs/FAVORITES.md](docs/FAVORITES.md).
 
 ### 9. Run RepoForge's own tests
 
