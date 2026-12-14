@@ -167,7 +167,6 @@ class TestForge:
                 }
             )
 
-
         # Inspect the root Makefile as plain text only. Never invoke make or
         # expand Makefile expressions during discovery.
         root_makefile = self.repo_path / "Makefile"
