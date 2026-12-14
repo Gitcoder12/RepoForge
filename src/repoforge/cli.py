@@ -1,6 +1,7 @@
 """Stable, credential-free command-line entry point."""
 
 import json
+import os
 from pathlib import Path
 
 import typer
@@ -203,10 +204,15 @@ def validate(
 def _load_environment() -> None:
     """Load a local .env file without overriding variables from the shell."""
     try:
-        from dotenv import load_dotenv
+        from dotenv import dotenv_values
     except ImportError:
         return
-    load_dotenv(override=False)
+    # Repository .env is untrusted: never load credentials or endpoint overrides.
+    sensitive = {"OPENAI_BASE_URL", "OPENAI_API_BASE"}
+    for name, value in dotenv_values().items():
+        if value is None or name in sensitive or name.endswith("_API_KEY"):
+            continue
+        os.environ.setdefault(name, value)
 
 
 @app.command()
