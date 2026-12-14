@@ -14,6 +14,7 @@ class AnthropicProvider(BaseProvider):
     def _initialize(self):
         try:
             from anthropic import Anthropic
+
             key = self.api_key or os.getenv("ANTHROPIC_API_KEY")
             self.client = Anthropic(api_key=key or "sk-mock")
             self._models = self.config.get(

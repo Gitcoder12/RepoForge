@@ -73,11 +73,11 @@ class LogRecord:
     metadata: Dict[str, Any] = field(default_factory=dict)
 
     exception: Optional[str] = None
-    
+
     class RepoForgeLogger:
         """
-    Central logger used throughout RepoForge.
-    """
+        Central logger used throughout RepoForge.
+        """
 
     COLORS = {
         LogLevel.DEBUG: "\033[90m",
@@ -109,212 +109,210 @@ class LogRecord:
         self._logger.handlers.clear()
 
         self._configure_handlers()
-        
+
+
 def set_execution_id(self, execution_id: str) -> None:
-            self._execution_id = execution_id
+    self._execution_id = execution_id
+
 
 def get_execution_id(self) -> Optional[str]:
-        return self._execution_id
-    
+    return self._execution_id
+
+
 def debug(
-        self,
-        module: str,
-        message: str,
-        **metadata: Any,
-    ) -> None:
-        self._log(LogLevel.DEBUG, module, message, metadata)
+    self,
+    module: str,
+    message: str,
+    **metadata: Any,
+) -> None:
+    self._log(LogLevel.DEBUG, module, message, metadata)
+
 
 def info(
-        self,
-        module: str,
-        message: str,
-        **metadata: Any,
-    ) -> None:
-        self._log(LogLevel.INFO, module, message, metadata)
+    self,
+    module: str,
+    message: str,
+    **metadata: Any,
+) -> None:
+    self._log(LogLevel.INFO, module, message, metadata)
+
 
 def warning(
-        self,
-        module: str,
-        message: str,
-        **metadata: Any,
-    ) -> None:
-        self._log(LogLevel.WARNING, module, message, metadata)
+    self,
+    module: str,
+    message: str,
+    **metadata: Any,
+) -> None:
+    self._log(LogLevel.WARNING, module, message, metadata)
+
 
 def error(
-        self,
-        module: str,
-        message: str,
-        **metadata: Any,
-    ) -> None:
-        self._log(LogLevel.ERROR, module, message, metadata)
+    self,
+    module: str,
+    message: str,
+    **metadata: Any,
+) -> None:
+    self._log(LogLevel.ERROR, module, message, metadata)
+
 
 def critical(
-        self,
-        module: str,
-        message: str,
-        **metadata: Any,
-    ) -> None:
-        self._log(LogLevel.CRITICAL, module, message, metadata)
-        
+    self,
+    module: str,
+    message: str,
+    **metadata: Any,
+) -> None:
+    self._log(LogLevel.CRITICAL, module, message, metadata)
+
+
 def exception(
-        self,
-        module: str,
-        exc: Exception,
-    ) -> None:
+    self,
+    module: str,
+    exc: Exception,
+) -> None:
 
-        self._log(
-            LogLevel.ERROR,
-            module,
-            str(exc),
-            {},
-            traceback.format_exc(),
-        )
-        
+    self._log(
+        LogLevel.ERROR,
+        module,
+        str(exc),
+        {},
+        traceback.format_exc(),
+    )
+
+
 def _configure_handlers(self) -> None:
-        """Configure console and file handlers."""
+    """Configure console and file handlers."""
 
-        formatter = logging.Formatter(
-            fmt="%(message)s"
+    formatter = logging.Formatter(fmt="%(message)s")
+
+    if self.config.console:
+        console = logging.StreamHandler()
+        console.setFormatter(formatter)
+        self._logger.addHandler(console)
+
+    if self.config.file:
+        logfile = self.config.log_directory / "repoforge.log"
+
+        file_handler = logging.FileHandler(
+            logfile,
+            encoding="utf-8",
         )
 
-        if self.config.console:
-            console = logging.StreamHandler()
-            console.setFormatter(formatter)
-            self._logger.addHandler(console)
+        file_handler.setFormatter(formatter)
 
-        if self.config.file:
-            logfile = (
-                self.config.log_directory
-                / "repoforge.log"
-            )
+        self._logger.addHandler(file_handler)
 
-            file_handler = logging.FileHandler(
-                logfile,
-                encoding="utf-8",
-            )
 
-            file_handler.setFormatter(formatter)
-
-            self._logger.addHandler(file_handler)
-            
 def _log(
-        self,
-        level: LogLevel,
-        module: str,
-        message: str,
-        metadata: Dict[str, Any],
-        exception: str | None = None,
-    ) -> None:
+    self,
+    level: LogLevel,
+    module: str,
+    message: str,
+    metadata: Dict[str, Any],
+    exception: str | None = None,
+) -> None:
 
-        with self._lock:
+    with self._lock:
+        record = LogRecord(
+            timestamp=datetime.now(),
+            level=level,
+            module=module,
+            message=message,
+            execution_id=self._execution_id,
+            metadata=metadata,
+            exception=exception,
+        )
 
-            record = LogRecord(
-                timestamp=datetime.now(),
-                level=level,
-                module=module,
-                message=message,
-                execution_id=self._execution_id,
-                metadata=metadata,
-                exception=exception,
-            )
+        formatted = self._format(record)
 
-            formatted = self._format(record)
+        self._logger.log(
+            level.value,
+            formatted,
+        )
 
-            self._logger.log(
-                level.value,
-                formatted,
-            )
-            
+
 def _format(
-        self,
-        record: LogRecord,
-    ) -> str:
+    self,
+    record: LogRecord,
+) -> str:
 
-        parts = []
+    parts = []
 
-        if self.config.timestamps:
-            parts.append(
-                record.timestamp.strftime("%H:%M:%S")
+    if self.config.timestamps:
+        parts.append(record.timestamp.strftime("%H:%M:%S"))
+
+    parts.append(record.level.name)
+
+    parts.append(record.module)
+
+    parts.append(record.message)
+
+    if record.execution_id:
+        parts.append(f"id={record.execution_id}")
+
+    if record.metadata:
+        parts.append(
+            json.dumps(
+                record.metadata,
+                ensure_ascii=False,
             )
+        )
 
-        parts.append(record.level.name)
+    if record.exception:
+        parts.append(record.exception)
 
-        parts.append(record.module)
+    output = " | ".join(parts)
 
-        parts.append(record.message)
+    if self.config.colors:
+        colour = self.COLORS.get(
+            record.level,
+            "",
+        )
 
-        if record.execution_id:
-            parts.append(
-                f"id={record.execution_id}"
-            )
+        output = colour + output + self.RESET
 
-        if record.metadata:
-            parts.append(
-                json.dumps(
-                    record.metadata,
-                    ensure_ascii=False,
-                )
-            )
+    return output
 
-        if record.exception:
-            parts.append(record.exception)
 
-        output = " | ".join(parts)
-
-        if self.config.colors:
-
-            colour = self.COLORS.get(
-                record.level,
-                "",
-            )
-
-            output = (
-                colour
-                + output
-                + self.RESET
-            )
-
-        return output
 def banner(
-        self,
-        title: str,
-    ) -> None:
+    self,
+    title: str,
+) -> None:
 
-        line = "=" * 70
+    line = "=" * 70
 
-        self.info(
-            "SYSTEM",
-            line,
-        )
+    self.info(
+        "SYSTEM",
+        line,
+    )
 
-        self.info(
-            "SYSTEM",
-            title,
-        )
+    self.info(
+        "SYSTEM",
+        title,
+    )
 
-        self.info(
-            "SYSTEM",
-            line,
-        )
-        
+    self.info(
+        "SYSTEM",
+        line,
+    )
+
+
 def separator(self) -> None:
-    
-        self.info(
-            "SYSTEM",
-            "-" * 70,
-        )
-        
+
+    self.info(
+        "SYSTEM",
+        "-" * 70,
+    )
+
+
 def close(self) -> None:
-    
-        handlers = self._logger.handlers[:]
 
-        for handler in handlers:
+    handlers = self._logger.handlers[:]
 
-            handler.close()
+    for handler in handlers:
+        handler.close()
 
-            self._logger.removeHandler(
-                handler
-            )
+        self._logger.removeHandler(handler)
+
 
 def _to_json(
     self,
@@ -336,7 +334,8 @@ def _to_json(
         },
         ensure_ascii=False,
     )
-    
+
+
 @contextmanager
 def timer(
     self,
@@ -353,7 +352,6 @@ def timer(
         yield
 
     finally:
-
         elapsed = time.perf_counter() - start
 
         self.info(
@@ -361,6 +359,7 @@ def timer(
             f"{operation} completed",
             elapsed_seconds=round(elapsed, 4),
         )
+
 
 def measure(
     self,
@@ -380,6 +379,7 @@ def measure(
 
     return result, elapsed
 
+
 def log_duration(
     self,
     module: str,
@@ -395,7 +395,8 @@ def log_duration(
         operation,
         duration=round(seconds, 4),
     )
-    
+
+
 def start_session(self) -> None:
     """
     Begin a logging session.
@@ -407,7 +408,8 @@ def start_session(self) -> None:
         "SYSTEM",
         "Logger initialized",
     )
-    
+
+
 def end_session(self) -> None:
     """
     Finish a logging session.
@@ -419,16 +421,17 @@ def end_session(self) -> None:
     )
 
     self.banner("Session Finished")
-    
+
+
 def flush(self) -> None:
     """
     Flush all handlers.
     """
 
     for handler in self._logger.handlers:
-
         handler.flush()
-        
+
+
 def is_enabled(
     self,
     level: LogLevel,
@@ -438,6 +441,7 @@ def is_enabled(
     """
 
     return level.value >= self.config.level.value
+
 
 def set_level(
     self,
@@ -450,4 +454,3 @@ def set_level(
     self.config.level = level
 
     self._logger.setLevel(level.value)
-    

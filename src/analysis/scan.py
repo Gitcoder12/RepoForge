@@ -17,15 +17,9 @@ def clone_repository(url: str) -> Path:
         typer.echo("❌ Git is not installed.")
         raise typer.Exit()
 
-    temp_dir = Path(
-        tempfile.mkdtemp(
-            prefix="repoforge_"
-        )
-    )
+    temp_dir = Path(tempfile.mkdtemp(prefix="repoforge_"))
 
-    typer.echo(
-        f"⬇️ Cloning {url}"
-    )
+    typer.echo(f"⬇️ Cloning {url}")
 
     result = subprocess.run(
         [
@@ -41,9 +35,7 @@ def clone_repository(url: str) -> Path:
     )
 
     if result.returncode != 0:
-        typer.echo(
-            result.stderr
-        )
+        typer.echo(result.stderr)
 
         shutil.rmtree(
             temp_dir,
@@ -55,35 +47,22 @@ def clone_repository(url: str) -> Path:
     return temp_dir
 
 
-
 def display_result(result: dict):
     """
     Display scanner output.
     """
 
     typer.echo("")
-    typer.echo(
-        "=" * 60
-    )
+    typer.echo("=" * 60)
 
-    typer.echo(
-        "🚀 RepoForge Analysis"
-    )
+    typer.echo("🚀 RepoForge Analysis")
 
-    typer.echo(
-        "=" * 60
-    )
+    typer.echo("=" * 60)
 
     for key, value in result.items():
+        typer.echo(f"\n{key}:")
 
-        typer.echo(
-            f"\n{key}:"
-        )
-
-        typer.echo(
-            str(value)
-        )
-
+        typer.echo(str(value))
 
 
 def run_scan(path: str = "."):
@@ -94,72 +73,38 @@ def run_scan(path: str = "."):
     cleanup = False
     target = None
 
-
     # GitHub URL
 
-    if path.startswith(
-        (
-            "http://",
-            "https://"
-        )
-    ):
-
+    if path.startswith(("http://", "https://")):
         if "github.com" not in path:
-            typer.echo(
-                "❌ Only GitHub repositories supported."
-            )
+            typer.echo("❌ Only GitHub repositories supported.")
             raise typer.Exit()
-
 
         target = clone_repository(path)
         cleanup = True
 
-
     else:
-
-        target = (
-            Path(path)
-            .expanduser()
-            .resolve()
-        )
-
+        target = Path(path).expanduser().resolve()
 
     if not target.exists():
-
-        typer.echo(
-            f"❌ Path not found: {target}"
-        )
+        typer.echo(f"❌ Path not found: {target}")
 
         raise typer.Exit()
-
 
     if not target.is_dir():
-
-        typer.echo(
-            "❌ Repository must be a directory."
-        )
+        typer.echo("❌ Repository must be a directory.")
 
         raise typer.Exit()
 
-
-
     try:
-
-        scanner = RepoScanner(
-            target
-        )
+        scanner = RepoScanner(target)
 
         result = scanner.analyze()
 
-        display_result(
-            result
-        )
-
+        display_result(result)
 
     finally:
-
         if cleanup:
-
             shutil.rmtree(
                 target,
                 ignore_errors=True,

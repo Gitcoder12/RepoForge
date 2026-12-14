@@ -15,20 +15,14 @@ from repoforge.models import DEFAULT_MODEL
 from repoforge.providers.base import BaseProvider
 
 
-
 class OpenRouterProvider(BaseProvider):
     """
     OpenRouter AI Provider.
     """
 
-
     name = "openrouter"
 
-
-    BASE_URL = (
-        "https://openrouter.ai/api/v1/chat/completions"
-    )
-
+    BASE_URL = "https://openrouter.ai/api/v1/chat/completions"
 
     def __init__(
         self,
@@ -37,84 +31,46 @@ class OpenRouterProvider(BaseProvider):
 
         load_dotenv()
 
-
-        self.api_key = (
-            api_key
-            or os.getenv(
-                "OPENROUTER_API_KEY"
-            )
-        )
-
+        self.api_key = api_key or os.getenv("OPENROUTER_API_KEY")
 
         if not self.api_key:
-
-            raise ValueError(
-                "OPENROUTER_API_KEY not found."
-            )
-
+            raise ValueError("OPENROUTER_API_KEY not found.")
 
         self._initialize()
 
-
-
     def _initialize(self):
-
         """
         Reserved for future clients.
         """
 
         pass
 
-
-
     @property
     def models(self):
 
         return [
-
             "openrouter/auto",
-
             "openai/gpt-5",
-
             "openai/gpt-5-mini",
-
             "anthropic/claude-sonnet-4",
-
             "anthropic/claude-opus-4",
-
             "google/gemini-2.5-pro",
-
             "google/gemini-2.5-flash",
-
             "deepseek/deepseek-chat",
-
             "meta-llama/llama-3.3-70b-instruct",
-
             "qwen/qwen3-235b-a22b",
-
             "mistralai/mistral-large",
-
         ]
-
-
 
     def get_capabilities(self):
 
         return {
-
             "chat": True,
-
             "stream": False,
-
             "vision": True,
-
             "reasoning": True,
-
             "tools": False,
-
         }
-
-
 
     def generate(
         self,
@@ -126,12 +82,9 @@ class OpenRouterProvider(BaseProvider):
         **kwargs,
     ) -> str:
 
-
         messages = []
 
-
         if system_prompt:
-
             messages.append(
                 {
                     "role": "system",
@@ -139,112 +92,52 @@ class OpenRouterProvider(BaseProvider):
                 }
             )
 
-
         messages.append(
-
             {
                 "role": "user",
                 "content": prompt,
             }
-
         )
 
-
         payload: Dict[str, Any] = {
-
-            "model":
-                model,
-
-            "messages":
-                messages,
-
-            "temperature":
-                temperature,
-
-            "max_tokens":
-                max_tokens,
-
+            "model": model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
         }
-
 
         headers = {
-
-            "Authorization":
-                f"Bearer {self.api_key}",
-
-            "Content-Type":
-                "application/json",
-
-            "HTTP-Referer":
-                "https://github.com/Gitcoder12/RepoForge",
-
-            "X-Title":
-                "RepoForge",
-
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+            "HTTP-Referer": "https://github.com/Gitcoder12/RepoForge",
+            "X-Title": "RepoForge",
         }
 
-
         try:
-
             response = requests.post(
-
                 self.BASE_URL,
-
                 headers=headers,
-
                 json=payload,
-
                 timeout=120,
-
             )
-
 
             response.raise_for_status()
 
-
             data = response.json()
 
-
-            return (
-
-                data["choices"][0]
-                ["message"]
-                ["content"]
-                .strip()
-
-            )
-
+            return data["choices"][0]["message"]["content"].strip()
 
         except requests.exceptions.Timeout:
-
-            raise RuntimeError(
-                "OpenRouter timeout."
-            )
-
+            raise RuntimeError("OpenRouter timeout.")
 
         except requests.exceptions.ConnectionError:
-
-            raise RuntimeError(
-                "OpenRouter connection failed."
-            )
-
+            raise RuntimeError("OpenRouter connection failed.")
 
         except requests.exceptions.HTTPError:
-
-            raise RuntimeError(
-
-                f"OpenRouter error: {response.text}"
-
-            )
-
+            raise RuntimeError(f"OpenRouter error: {response.text}")
 
         except Exception as error:
-
-            raise RuntimeError(
-                f"OpenRouter failed: {error}"
-            )
-
-
+            raise RuntimeError(f"OpenRouter failed: {error}")
 
     async def stream(
         self,
@@ -253,6 +146,4 @@ class OpenRouterProvider(BaseProvider):
         **kwargs,
     ) -> AsyncGenerator[str, None]:
 
-        raise NotImplementedError(
-            "Streaming not implemented yet."
-        )
+        raise NotImplementedError("Streaming not implemented yet.")

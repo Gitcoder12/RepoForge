@@ -62,5 +62,5 @@ class AgentOrchestrator:
             "agent_results": agent_results,
             "combined_suggestions": combined_suggestions,
             "average_confidence": avg_conf,
-            "blackboard": self.blackboard.all()
+            "blackboard": self.blackboard.all(),
         }

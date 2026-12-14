@@ -18,7 +18,9 @@ except requests.exceptions.ConnectionError:
 # 2. Download the model automatically
 print("⏳ Downloading 'llama3' model (this may take a minute)...")
 try:
-    response = requests.post("http://localhost:11434/api/pull", json={"name": "llama3"}, stream=True)
+    response = requests.post(
+        "http://localhost:11434/api/pull", json={"name": "llama3"}, stream=True
+    )
     for line in response.iter_lines():
         if line:
             status = json.loads(line).get("status", "")

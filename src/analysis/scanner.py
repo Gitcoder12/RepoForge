@@ -9,11 +9,13 @@ from collections import defaultdict
 
 logger = logging.getLogger("RepoForge.Scanner")
 
+
 @dataclass
 class LanguageStats:
     files: int = 0
     lines: int = 0
     bytes: int = 0
+
 
 @dataclass
 class RepoMetadata:
@@ -27,6 +29,7 @@ class RepoMetadata:
     build_files: List[str] = field(default_factory=list)
     important_files: List[str] = field(default_factory=list)
 
+
 @dataclass
 class ScanResult:
     repo_path: str
@@ -35,7 +38,7 @@ class ScanResult:
     metadata: RepoMetadata
     profile: Dict[str, str]
     important_files: List[str]
-    threats: List[Dict[str, any]] = field(default_factory=list) # NIGHT VISION
+    threats: List[Dict[str, any]] = field(default_factory=list)  # NIGHT VISION
 
     def to_dict(self) -> dict:
         return {
@@ -48,33 +51,119 @@ class ScanResult:
             "threats": self.threats,
         }
 
+
 class RepoScanner:
-    IGNORE_DIRS = {".git", "__pycache__", "node_modules", ".venv", "venv", "env", "dist", "build", ".idea", ".vscode", "coverage", ".pytest_cache", ".mypy_cache", ".tox", "eggs", "*.egg-info"}
-    IGNORE_FILES = {"*.pyc", "*.pyo", "*.so", "*.dylib", "*.dll", "*.exe", "*.jpg", "*.jpeg", "*.png", "*.gif", "*.ico", "*.mp4", "*.mp3", "*.wav", "*.pdf", "*.zip", "*.tar.gz", "*.tgz"}
-    
-    EXT_MAP = {
-        ".py": "Python", ".pyi": "Python", ".js": "JavaScript", ".ts": "TypeScript", ".jsx": "React", ".tsx": "React",
-        ".html": "HTML", ".css": "CSS", ".go": "Go", ".rs": "Rust", ".c": "C", ".cpp": "C++", ".h": "C/C++ Header",
-        ".java": "Java", ".rb": "Ruby", ".php": "PHP", ".cs": "C#", ".sh": "Shell", ".bash": "Shell",
-        ".md": "Markdown", ".rst": "reStructuredText", ".txt": "Text", ".json": "JSON", ".yaml": "YAML", ".yml": "YAML", ".toml": "TOML"
+    IGNORE_DIRS = {
+        ".git",
+        "__pycache__",
+        "node_modules",
+        ".venv",
+        "venv",
+        "env",
+        "dist",
+        "build",
+        ".idea",
+        ".vscode",
+        "coverage",
+        ".pytest_cache",
+        ".mypy_cache",
+        ".tox",
+        "eggs",
+        "*.egg-info",
     }
-    
-    BUILD_FILES = {"pyproject.toml", "setup.py", "requirements.txt", "package.json", "Cargo.toml", "go.mod", "pom.xml", "build.gradle", "CMakeLists.txt", "Makefile"}
+    IGNORE_FILES = {
+        "*.pyc",
+        "*.pyo",
+        "*.so",
+        "*.dylib",
+        "*.dll",
+        "*.exe",
+        "*.jpg",
+        "*.jpeg",
+        "*.png",
+        "*.gif",
+        "*.ico",
+        "*.mp4",
+        "*.mp3",
+        "*.wav",
+        "*.pdf",
+        "*.zip",
+        "*.tar.gz",
+        "*.tgz",
+    }
+
+    EXT_MAP = {
+        ".py": "Python",
+        ".pyi": "Python",
+        ".js": "JavaScript",
+        ".ts": "TypeScript",
+        ".jsx": "React",
+        ".tsx": "React",
+        ".html": "HTML",
+        ".css": "CSS",
+        ".go": "Go",
+        ".rs": "Rust",
+        ".c": "C",
+        ".cpp": "C++",
+        ".h": "C/C++ Header",
+        ".java": "Java",
+        ".rb": "Ruby",
+        ".php": "PHP",
+        ".cs": "C#",
+        ".sh": "Shell",
+        ".bash": "Shell",
+        ".md": "Markdown",
+        ".rst": "reStructuredText",
+        ".txt": "Text",
+        ".json": "JSON",
+        ".yaml": "YAML",
+        ".yml": "YAML",
+        ".toml": "TOML",
+    }
+
+    BUILD_FILES = {
+        "pyproject.toml",
+        "setup.py",
+        "requirements.txt",
+        "package.json",
+        "Cargo.toml",
+        "go.mod",
+        "pom.xml",
+        "build.gradle",
+        "CMakeLists.txt",
+        "Makefile",
+    }
 
     SECURITY_RULES = {
         "dangerous_functions": [
             (r"\beval\(", "CRITICAL", "Use of eval() can lead to arbitrary code execution."),
             (r"\bexec\(", "CRITICAL", "Use of exec() can lead to arbitrary code execution."),
             (r"os\.system\(", "HIGH", "Use of os.system() is vulnerable to command injection."),
-            (r"subprocess\.call\(.*shell\s*=\s*True", "CRITICAL", "Shell=True in subprocess is a command injection risk."),
-            (r"pickle\.loads?\(", "HIGH", "Unpickling untrusted data can execute arbitrary code.")
+            (
+                r"subprocess\.call\(.*shell\s*=\s*True",
+                "CRITICAL",
+                "Shell=True in subprocess is a command injection risk.",
+            ),
+            (r"pickle\.loads?\(", "HIGH", "Unpickling untrusted data can execute arbitrary code."),
         ],
         "secrets": [
-            (r"(?i)aws_access_key_id\s*=\s*['\"][A-Z0-9]{20}['\"]", "CRITICAL", "Hardcoded AWS Access Key detected."),
-            (r"(?i)aws_secret_access_key\s*=\s*['\"][A-Za-z0-9/+=]{40}['\"]", "CRITICAL", "Hardcoded AWS Secret Key detected."),
-            (r"(?i)api_key\s*=\s*['\"][a-zA-Z0-9]{32}['\"]", "CRITICAL", "Hardcoded API Key detected."),
-            (r"-----BEGIN RSA PRIVATE KEY-----", "CRITICAL", "Hardcoded RSA Private Key detected.")
-        ]
+            (
+                r"(?i)aws_access_key_id\s*=\s*['\"][A-Z0-9]{20}['\"]",
+                "CRITICAL",
+                "Hardcoded AWS Access Key detected.",
+            ),
+            (
+                r"(?i)aws_secret_access_key\s*=\s*['\"][A-Za-z0-9/+=]{40}['\"]",
+                "CRITICAL",
+                "Hardcoded AWS Secret Key detected.",
+            ),
+            (
+                r"(?i)api_key\s*=\s*['\"][a-zA-Z0-9]{32}['\"]",
+                "CRITICAL",
+                "Hardcoded API Key detected.",
+            ),
+            (r"-----BEGIN RSA PRIVATE KEY-----", "CRITICAL", "Hardcoded RSA Private Key detected."),
+        ],
     }
 
     def __init__(self, repo_path: str, max_file_size_mb: int = 5):
@@ -116,8 +205,10 @@ class RepoScanner:
                     continue
 
         self._finalize()
-        logger.info(f"✅ Scan complete: {self.stats['total_files']} files, {self.stats['total_lines']} lines. Threats found: {len(self.threats)}")
-        
+        logger.info(
+            f"✅ Scan complete: {self.stats['total_files']} files, {self.stats['total_lines']} lines. Threats found: {len(self.threats)}"
+        )
+
         return ScanResult(
             repo_path=str(self.repo_path),
             statistics=dict(self.stats),
@@ -125,40 +216,52 @@ class RepoScanner:
             metadata=self.metadata,
             profile={"primary_language": self.primary_language, "repo_type": self.repo_type},
             important_files=sorted(self.important_files),
-            threats=self.threats
+            threats=self.threats,
         )
 
     def _night_vision_scan(self, source_code: str, rel_path: str):
         for category, rules in self.SECURITY_RULES.items():
             for pattern, severity, description in rules:
                 for match in re.finditer(pattern, source_code):
-                    line_num = source_code[:match.start()].count('\n') + 1
-                    self.threats.append({
-                        "file": str(rel_path),
-                        "line": line_num,
-                        "severity": severity,
-                        "category": category,
-                        "description": description,
-                        "snippet": match.group(0)[:50] + "..."
-                    })
+                    line_num = source_code[: match.start()].count("\n") + 1
+                    self.threats.append(
+                        {
+                            "file": str(rel_path),
+                            "line": line_num,
+                            "severity": severity,
+                            "category": category,
+                            "description": description,
+                            "snippet": match.group(0)[:50] + "...",
+                        }
+                    )
 
     def _detect_dir_signals(self, rel: Path):
         parts = str(rel).split(os.sep)
-        if parts[0] in ("tests", "test"): self.metadata.has_tests_dir = True
-        if parts[0] in ("docs", "documentation"): self.metadata.has_docs_dir = True
-        if parts[0] == ".github" and "workflows" in parts: self.metadata.has_github_actions = True
+        if parts[0] in ("tests", "test"):
+            self.metadata.has_tests_dir = True
+        if parts[0] in ("docs", "documentation"):
+            self.metadata.has_docs_dir = True
+        if parts[0] == ".github" and "workflows" in parts:
+            self.metadata.has_github_actions = True
 
     def _process_file(self, full: Path, rel: Path):
         ext = full.suffix.lower()
-        if full.name == "Dockerfile": ext = ".dockerfile"
+        if full.name == "Dockerfile":
+            ext = ".dockerfile"
         if full.name in self.BUILD_FILES:
             self.metadata.build_files.append(str(rel))
             self.important_files.append(str(rel))
 
         name_low = full.name.lower()
-        if name_low.startswith("readme"): self.metadata.has_readme = True; self.important_files.append(str(rel))
-        if name_low in ("license", "license.md", "copying"): self.metadata.has_license = True; self.important_files.append(str(rel))
-        if name_low == "dockerfile": self.metadata.has_dockerfile = True; self.important_files.append(str(rel))
+        if name_low.startswith("readme"):
+            self.metadata.has_readme = True
+            self.important_files.append(str(rel))
+        if name_low in ("license", "license.md", "copying"):
+            self.metadata.has_license = True
+            self.important_files.append(str(rel))
+        if name_low == "dockerfile":
+            self.metadata.has_dockerfile = True
+            self.important_files.append(str(rel))
 
         lang = self.EXT_MAP.get(ext, "Unknown")
         size = full.stat().st_size
@@ -169,21 +272,22 @@ class RepoScanner:
         is_binary = False
         if size < self.max_bytes:
             try:
-                source_code = full.read_text(encoding='utf-8', errors='ignore')
-                lines = source_code.count('\n') + 1
+                source_code = full.read_text(encoding="utf-8", errors="ignore")
+                lines = source_code.count("\n") + 1
                 self.stats["total_lines"] += lines
-                
+
                 # NIGHT VISION SCAN
                 if ext in [".py", ".js", ".ts", ".env", ".json", ".yaml", ".yml"]:
                     self._night_vision_scan(source_code, rel)
-                    
+
             except (UnicodeDecodeError, PermissionError):
                 is_binary = True
 
         if lang != "Unknown":
             self.lang_stats[lang].files += 1
             self.lang_stats[lang].bytes += size
-            if not is_binary: self.lang_stats[lang].lines += lines
+            if not is_binary:
+                self.lang_stats[lang].lines += lines
 
     def _finalize(self):
         if self.lang_stats:
@@ -199,6 +303,7 @@ class RepoScanner:
             self.repo_type = "Go Project"
         else:
             self.repo_type = "Application"
+
 
 def scan_repository(repo_path: str, max_file_size_mb: int = 5) -> dict:
     scanner = RepoScanner(repo_path, max_file_size_mb)

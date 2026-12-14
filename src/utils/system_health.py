@@ -3,6 +3,7 @@
 The checks are estimates, not guarantees: other processes can consume resources
 after a check, and GPU/runtime-specific allocations may differ from reported VRAM.
 """
+
 from __future__ import annotations
 
 import json
@@ -13,7 +14,7 @@ from typing import Any
 
 import psutil
 
-_GIB = 1024 ** 3
+_GIB = 1024**3
 
 
 def _gb(value: int | float) -> float:

@@ -16,11 +16,7 @@ class DeepSeekProvider(BaseProvider):
     def _initialize(self):
         from openai import OpenAI
 
-        key = (
-            self.api_key
-            or os.getenv("DEEPSEEK_API_KEY")
-            or os.getenv("OPENAI_API_KEY")
-        )
+        key = self.api_key or os.getenv("DEEPSEEK_API_KEY") or os.getenv("OPENAI_API_KEY")
         self.client = OpenAI(
             api_key=key or "sk-mock",
             base_url="https://api.deepseek.com",
