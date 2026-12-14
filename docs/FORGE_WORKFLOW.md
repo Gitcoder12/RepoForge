@@ -40,9 +40,10 @@ Application requires a clean Git working tree, a non-protected branch, and
 approval for every exact target path. Deletions are disabled. The action runner
 preflights the full batch before writing. A blocked action batch is not applied.
 
-Add `--run-tests` only for repositories you trust. Target tests execute
-repository-controlled code and are **not OS-sandboxed**. This command is not
-a security boundary and is not a production autonomous coding guarantee.
+Target test execution is currently **disabled**. RepoForge fails closed when
+`--run-tests` is requested because no verified OS-isolation backend is
+implemented. The request is rejected before model execution or file mutation.
+Use test discovery and static validation until isolated execution is available.
 
 ## Report file
 
