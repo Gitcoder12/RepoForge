@@ -1,16 +1,33 @@
-﻿# Virtual environments
+# API keys and local environment configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Python environments and generated files
 .venv/
 venv/
-env/
-ENV/
-
-# Python bytecode and caches
 __pycache__/
 *.py[cod]
-*.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+build/
+dist/
 
-# RepoForge generated reports
-.repoforge/
-repoforge_reports/
-repoforge-report.json
-repoforge_report.json
+# Local editor and operating-system files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local edit backups and temporary files
+*.bak
+*.tmp

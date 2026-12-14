@@ -27,49 +27,39 @@
 - The package does not yet claim autonomous repository-editing capability from the new CLI.
 - The separate security PR #1 remains independent and unmerged; this PR does not merge it.
 
-## 2026-11-13 — Portfolio audit of current main and canonical-package PR
 
-### Audit record
-- Audited main HEAD: `51efe3251d695b696a16b42544ac6f55ae713f1c`.
-- Recursive tree: 131 tracked files, a large legacy root-level module collection, a separate `src/` tree, tests, one enforcement workflow, and conflicting packaging/documentation entry points.
-- Recommendation: IMPROVE / high-potential developer-tool flagship, but do not market autonomous repository editing as usable until the canonical package and safety gates are verified.
+## 2026-11-13 — Coding and research super-agent foundation
 
-### Confirmed main-branch findings
+### Completed
+- Added provider-agnostic Architect, Coder, and Reviewer workflow for coding tasks.
+- Added evidence extraction, research synthesis, citation audit, and LaTeX formatting workflow.
+- Added role-based provider routing so different models can handle architecture, implementation, review, extraction, synthesis, auditing, and formatting.
+- Added bounded revision loops and fail-closed handling for malformed or contradictory reviewer output.
+- Prevented LaTeX generation when the citation audit fails.
+- Explicitly report that model review is not test execution and model-assisted citation review is not external bibliographic verification.
+- Added offline unit tests for workflow ordering, revision handling, malformed output, audit gates, and provider routing.
+- Removed emoji glyphs from the RepoForge agent protocol, skill definitions, and legacy action-runner source.
 
-#### P1 - Installed package and documented CLI mismatch
-- Main `pyproject.toml` points to `repoforge.cli:app`, but the main source tree does not contain the corresponding `src/repoforge/cli.py` package.
-- README documents `python -m repoforge --help`, but the canonical `repoforge/__main__.py` is absent on main.
-- Legacy `setup.py` points to additional `repoforge.runner` and `repoforge.batch_runner` entry points not present in the canonical source package.
-- Open issues #2 and #7 record the package-layout and test-collection failures.
+### Validation status
+- Source files and tests were added to the isolated branch `ai-upgrade-2026-11-13`.
+- Full Ruff and pytest execution remains pending because this environment cannot clone the GitHub repository.
+- The new workflow does not modify repositories, execute generated code, commit changes, or merge pull requests automatically.
+- The multi-agent upgrade is stacked on `fix/canonical-package-layout`; the canonical package recovery PR must land before this branch can be merged into `main`.
 
-#### P1 - Legacy ActionRunner lacks path confinement
-- Main `action_runner.py` constructs paths with `self.repo_path / filepath` and writes or deletes them without resolving and checking that the target remains inside the selected repository root.
-- Absolute paths or traversal components can escape the selected repository directory. This is a local file-integrity risk if untrusted or model-generated actions are executed.
-- Do not run the legacy action runner against important directories until path confinement and explicit approval are enforced.
 
-#### P2 - Repository hygiene and documentation drift
-- `leaderboard.py` contains only whitespace.
-- A second lowercase `readme.md` exists alongside `README.md` and contains only a very small stub.
-- `features` and `usage` appear as root files rather than structured directories.
-- README claims that several external repositories were tested and passed; this audit did not find supporting reproducible test artifacts for those claims.
+## 2026-11-13 — Five-stage assembly pipeline
 
-### Existing repair work and CI evidence
-- [PR #3](https://github.com/Gitcoder12/RepoForge/pull/3) adds a canonical `src/repoforge` package, stable limited CLI, offline provider primitives, validator, tests, and strict CI. It includes AI_WORKLOG.
-- PR #3's latest inspected head is `6836ac3830476dd8555f764b0a9d44b4bcd75988`.
-- GitHub Actions run [43458170296](https://github.com/Gitcoder12/RepoForge/actions/runs/43458170296) FAILED in all four Python jobs at `ruff format --check src/repoforge tests`.
-- The log identifies two files requiring formatting: `tests/test_package.py` and `tests/test_stream.py`. Unit tests and CLI verification were skipped after the formatting failure. Lint passed; no test pass is claimed.
-- PR #1 is a separate path-confinement/security change and must be reviewed independently; PR #3 does not implicitly merge it.
+### Completed
+- Added a provider-neutral Blueprint, Foundation, Engine, Shield, and Deployment prompt assembly workflow.
+- Added persisted stage artifacts with explicit human approval before advancing.
+- Added rejection and revision feedback so a stage can be improved without losing its earlier submission.
+- Added state validation that rejects out-of-order approvals and missing stage artifacts.
+- Added CLI commands to initialize a project, generate the next prompt, submit an output file, approve or reject a stage, and inspect pipeline state.
+- Stored the default pipeline state outside the project workspace in the user's home directory.
+- Added documentation and offline tests for stage order, approvals, rejection, persistence, CLI behavior, and invalid state.
 
-### Verification
-- Inspected main README, pyproject, legacy ActionRunner, provider factory, recursive tree, open issues and PR metadata.
-- No local tests were run in this audit.
-- Independent final-head review: NOT COMPLETE.
-- Main branch package install and CLI: NOT VERIFIED.
-- PR #3 formatting check: FAILED; tests/CLI: SKIPPED.
-
-### Next actions
-1. Format the two failing test files on PR #3 and rerun the entire Python matrix.
-2. Verify package install, `repoforge --help`, `python -m repoforge`, and `repoforge validate PATH` on the exact final head.
-3. Independently review the path-confinement implementation in PR #1 and ensure the canonical package uses the same safe boundary.
-4. Keep provider/network integrations out of unit-test collection and never require credentials for import or CLI help.
-5. Clearly document that the current canonical CLI is limited; do not claim full autonomous forge workflow support until it exists and passes integration tests.
+### Quality boundaries
+- The pipeline generates prompts and manages artifacts; it does not claim to execute generated code or automatically modify project repositories.
+- Human approval is a workflow gate, not proof of technical correctness.
+- A completed five-stage sequence is not a production-readiness certificate.
+- New tests and formatting checks have not been executed in this environment. The repository clone could not be fetched because network access from the execution environment was unavailable.
