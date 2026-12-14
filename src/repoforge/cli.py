@@ -753,3 +753,141 @@ def favorite_remove(
         typer.echo(f"Could not remove favourite: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo("Favourite removed." if removed else "Favourite not found.")
+
+
+@app.command("profile")
+def execution_profile_command(
+    mode: str = typer.Option(
+        "adaptive",
+        "--mode",
+        help="Execution speed: adaptive, turbo, quick, standard, or deep.",
+    ),
+    stop_after: str | None = typer.Option(
+        None,
+        "--stop-after",
+        help="Inclusive stop point: inspect, plan, patch, validate, iterate, release_ready.",
+    ),
+    evolution: str = typer.Option(
+        "E2",
+        "--evolution",
+        help="Maximum evolution scope: E0, E1, E2, E3, or E4.",
+    ),
+    max_minutes: int | None = typer.Option(
+        None,
+        "--max-minutes",
+        min=1,
+        help="Optional lower time budget; cannot exceed the selected profile's cap.",
+    ),
+    max_iterations: int | None = typer.Option(
+        None,
+        "--max-iterations",
+        min=0,
+        help="Optional lower iteration budget; cannot exceed the selected profile's cap.",
+    ),
+    complexity: int = typer.Option(
+        3,
+        "--complexity",
+        min=1,
+        max=5,
+        help="Declared task complexity from 1 to 5.",
+    ),
+    urgency: str = typer.Option(
+        "batch",
+        "--urgency",
+        help="Task urgency: realtime, batch, or background.",
+    ),
+    final_review: bool = typer.Option(
+        False,
+        "--final-review",
+        help="Require deep mode for final review work.",
+    ),
+) -> None:
+    """Resolve an adaptive execution profile without modifying a repository."""
+    from repoforge.execution_profiles import ExecutionProfilePlanner
+
+    try:
+        plan = ExecutionProfilePlanner().resolve(
+            profile=mode,
+            stop_after=stop_after,
+            evolution=evolution,
+            max_minutes=max_minutes,
+            max_iterations=max_iterations,
+            complexity=complexity,
+            urgency=urgency,
+            is_final=final_review,
+        )
+    except ValueError as exc:
+        typer.echo(f"Execution profile error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(plan, indent=2, ensure_ascii=False))
+
+
+@app.command("models")
+def models_command(
+    catalog: Path = typer.Option(
+        Path("data/discovered_models.json"),
+        "--catalog",
+        help="Read-only model catalogue JSON path.",
+    ),
+    provider: str | None = typer.Option(
+        None,
+        "--provider",
+        help="Filter by provider, for example openrouter or huggingface.",
+    ),
+    query: str | None = typer.Option(
+        None,
+        "--query",
+        "-q",
+        help="Search exact model IDs, names, and provider names.",
+    ),
+    limit: int = typer.Option(50, "--limit", min=1, max=500),
+) -> None:
+    """Browse discovered model IDs; catalogue entries are not automatically enabled."""
+    from repoforge.model_discovery import load_catalog
+
+    try:
+        records = load_catalog(catalog)
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Could not read model catalogue: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    provider_filter = provider.casefold().strip() if provider else None
+    query_filter = query.casefold().strip() if query else None
+    matches = []
+    for row in records:
+        row_provider = str(row.get("provider", ""))
+        model_id = str(row.get("model_id", ""))
+        name = str(row.get("name", ""))
+        if provider_filter and row_provider.casefold() != provider_filter:
+            continue
+        searchable = " ".join((row_provider, model_id, name)).casefold()
+        if query_filter and query_filter not in searchable:
+            continue
+        matches.append(
+            {
+                "provider": row_provider,
+                "model_id": model_id,
+                "name": name or model_id,
+                "modalities": row.get("modalities", []),
+                "context_length": row.get("context_length"),
+                "status": row.get("status", "unknown"),
+                "enabled": bool(row.get("enabled", False)),
+                "catalog_only": bool(row.get("catalog_only", False)),
+                "source": row.get("source"),
+                "discovered_at": row.get("discovered_at"),
+            }
+        )
+    matches.sort(key=lambda row: (row["provider"].casefold(), row["model_id"].casefold()))
+    typer.echo(
+        json.dumps(
+            {
+                "catalog": str(catalog),
+                "total": len(matches),
+                "shown": min(len(matches), limit),
+                "models": matches[:limit],
+                "note": "Discovery metadata only; entries are not enabled or benchmark-qualified.",
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+    )
