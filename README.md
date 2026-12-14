@@ -1,87 +1,82 @@
 # RepoForge Omega
 
-**Autonomous AI Repository Engineering — with explicit human control.**
+**Repository engineering with evidence, bounded operations and explicit human control.**
+RepoForge inspects codebases, builds structural context, plans engineering work and supports narrowly approved actions. Its default stance is inspect first—not autonomous mutation by default.
 
-RepoForge inspects software repositories, builds structural context, proposes prioritized engineering work and supports narrowly approved changes. Its default workflow is inspect and plan; it is not an unrestricted autonomous code editor.
+> **Inspect → Index → Plan → Policy → Approval → Validate → Report**
 
-## Start here
+## Quickstart
 
-| Resource | Purpose |
+Python 3.10+.
+
+```bash
+git clone https://github.com/Gitcoder12/RepoForge.git && cd RepoForge
+python -m pip install -e ".[dev]"
+repoforge forge . "Inspect this repository and propose prioritized improvements"
+```
+
+The Forge command defaults to read-only inspection and proposal. Review the plan before considering any write-enabled workflow.
+
+## Core engine
+
+- **Blacksmith:** bounded repository inspection, engineering-signal ranking and safe repair previews; `--apply` is opt-in.
+- **RepoDictionary:** indexes source files, symbols, imports and local dependency relationships within configured scan bounds.
+- **Forge:** coordinates repository context, strategy, policy checks, approved actions and validation.
+- **Iteration engine (`repoforge.iteration`):** ROTATE strategy order, REVOLVE around an explicit goal, bounded SWEEP, capped CYCLE and RECYCLE only after validation.
+- **Performance engine:** immutable normalized path/symbol tokens use a 16,384-entry LRU cache with hit/miss telemetry.
+- **TestForge:** discovers supported test commands, including one canonical target from a root Makefile through bounded, read-only text inspection. It does not evaluate Makefile expressions during discovery.
+- **Provider routing:** explicit primary provider and optional ordered standby providers; fallback behavior is policy-controlled, not a silent mock or automatic paid-provider switch.
+
+## Security and isolation
+
+| Boundary | Enforced behavior |
 |---|---|
-| [Architecture mind map](docs/ARCHITECTURE_MIND_MAP.md) | System modules, verified connections and the Forge decision path |
-| [Example catalogue](docs/EXAMPLE_CATALOGUE.md) | Runnable workflows, expected outcomes and safety boundaries |
-| [Optional extensions and integrations](docs/EXTENSIONS_AND_INTEGRATIONS.md) | Declared install extras, entry points and future integration candidates |
-| [Engineering benchmark summary](docs/REPOFORGE_BENCHMARKS.md) | Verified CI evidence and unmeasured performance metrics |
-| [Portfolio benchmark dashboard](docs/PORTFOLIO_BENCHMARKS.md) | Cross-project evidence ledger and benchmark rules |
-| [Project status](PROJECT_STATUS.md) | Current engineering risks and prioritized work |
-| [Contributor guide](START_HERE.md) | Canonical package map and contribution workflow |
-| [Demos](docs/DEMOS.md) | Bounded ActionRunner example |
-| [Blacksmith and Megazords](docs/BLACKSMITH_MEGazords.md) | Repository hygiene and composition analysis |
+| OS credential storage | Optional `vault` extra uses Windows Credential Manager, macOS Keychain or Linux Secret Service; plaintext/file keyring backends are rejected. |
+| Built-in OpenAI | Endpoint is pinned to `https://api.openai.com/v1`; repository `.env` cannot redirect it. |
+| Custom remote providers | Require HTTPS and a dedicated `REPOFORGE_CUSTOM_<NAME>_API_KEY`; no aliasing built-in provider keys or keyring slots. |
+| Custom local providers | Must use loopback HTTP(S), declare no credential variable and receive only a non-secret no-auth placeholder. |
+| Repository `.env` | Only `REPOFORGE_PROVIDER_CONFIG` is loaded; keys, endpoint overrides, proxy and TLS variables are ignored. |
+| Mutation and tests | Forge is read-only by default; writes require explicit apply/approval policy. Test discovery is read-only; `--execute` runs target commands and is **not sandboxed**. |
 
-## Install
-
-Python 3.10 or newer:
-
-```powershell
-git clone https://github.com/Gitcoder12/RepoForge.git
-cd RepoForge
-python -m venv .venv
-.\\.venv\\Scripts\\Activate.ps1
-python -m pip install --upgrade pip
-pip install -e ".[dev]"
-```
-
-macOS / Linux:
+Store a provider token without putting it in shell history (install the optional vault extra first):
 
 ```bash
-git clone https://github.com/Gitcoder12/RepoForge.git
-cd RepoForge
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -e ".[dev]"
+python -m pip install -e ".[vault]"
+repoforge credentials set sarvam
+repoforge credentials list
 ```
 
-## First commands
+## CLI and verification
+
+| Command | Purpose |
+|---|---|
+| `repoforge --help` / `repoforge version` | Discover commands / show package version. |
+| `repoforge blacksmith .` | Inspect and preview; `--apply` is explicit. |
+| `repoforge test .` | Discover test commands; no execution by default. |
+| `repoforge validate .` | Static validation; `--run-tests` is explicit opt-in. |
+| `repoforge forge . "..."` | Read-only plan by default; provider and apply options are explicit. |
+| `repoforge providers` / `repoforge generate "..." --provider sarvam` | List provider readiness / explicitly select a provider. |
+| `repoforge credentials set|list|remove <provider>` | Manage OS-keyring credentials (requires `.[vault]`). |
+
+Built-in provider IDs: `deepseek`, `openai`, `openrouter`, `groq`, `sarvam` and local `ollama`. Custom remote providers require dedicated credential slots.
+
+Run verification from the repository root:
 
 ```bash
-repoforge --help
-repoforge version
-repoforge blacksmith ../your-repository
-repoforge validate ../your-repository
-repoforge test ../your-repository
-repoforge forge ../your-repository "Inspect the repository and propose prioritized improvements"
+pytest -q
+ruff check .
+ruff format --check .
 ```
 
-The commands above inspect, plan or discover tests. Test discovery does not execute target code.
+## Engineering navigation
 
-## Core workflow
+- [Architecture mind map](docs/ARCHITECTURE_MIND_MAP.md) · [Example catalogue](docs/EXAMPLE_CATALOGUE.md).
+- [Extensions and integrations](docs/EXTENSIONS_AND_INTEGRATIONS.md) distinguishes installable extras from proposals.
+- [Benchmark evidence](docs/REPOFORGE_BENCHMARKS.md) separates CI success from unmeasured repair performance.
+- [Project status](PROJECT_STATUS.md) · [Contributor guide](START_HERE.md) · [Demos](docs/DEMOS.md).
 
-**Inspect → Index → Understand context → Plan → Apply policy → Human approval → Validate → Report**
+## Limits and status
 
-- **Blacksmith:** repository hygiene and engineering-signal inspection.
-- **RepoDictionary:** bounded structural index of files, symbols and imports.
-- **Forge:** coordinates repository analysis, context, planning and approved actions.
-- **PolicyEngine / ActionRunner:** enforce explicit path approval and mutation preflight.
-- **Validator / TestForge:** static validation and test-command discovery.
+RepoForge `0.6.0` is an active development prototype, not a certified autonomous repair platform. A subprocess timeout is not isolation. Test execution against untrusted repositories requires a verified OS-level sandbox that this release does not claim. RepoRank is a hygiene heuristic, not a semantic quality score. Repair throughput, regression rate and rollback correctness remain unmeasured.
 
-See the architecture map for direct dependencies and components that remain optional or standalone.
-
-## Safety and current limitations
-
-- Forge defaults to read-only inspection and proposal.
-- Applying model-generated changes requires explicit `--apply` and exact approved paths; the working tree must be clean and the branch must not be protected.
-- Test execution is blocked until a verified OS-isolated runner exists. A timeout or subprocess wrapper is not a sandbox.
-- RepoRank is a hygiene heuristic, not a semantic code-quality score or security certification.
-- GitManager records the existing clean HEAD SHA; it does not create a commit or guarantee automatic rollback.
-- Legacy helper modules may sit outside the canonical `src/repoforge/` approval path; do not treat them as supported safe APIs.
-
-## Verification
-
-The linked CI evidence verifies editable installation, lint, format, tests and CLI checks across Python 3.10–3.13 for the recorded commit. Repository repair throughput, regression rate, false-positive rate and rollback correctness remain **Not measured**. See [the benchmark summary](docs/REPOFORGE_BENCHMARKS.md).
-
-## Version
-
-Package metadata: `0.6.0` (development version; not a stable release).
-
-**License:** see [LICENSE](LICENSE).
+**License:** MIT — see [LICENSE](LICENSE).
