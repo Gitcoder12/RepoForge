@@ -120,6 +120,10 @@ class ProviderFactory:
             raise ProviderConfigurationError(
                 f"Remote custom provider {name!r} requires an environment-variable name."
             )
+        if kind == "local" and env_name is not None:
+            raise ProviderConfigurationError(
+                f"Local custom provider {name!r} must not declare an environment variable."
+            )
         if kind == "remote":
             expected_env = f"REPOFORGE_CUSTOM_{name.upper().replace('-', '_')}_API_KEY"
             if env_name != expected_env:
