@@ -76,7 +76,7 @@ ActionRunner is dry-run by default. It preflights a batch, rejects duplicate tar
 
 Commands: repoforge test /path/to/trusted-repository; repoforge validate /path/to/trusted-repository.
 
-Discovery is metadata-only and validation is static by default. Both TestForge --execute and Validator --run-tests currently fail closed until a verified OS-isolation backend is available. Do not run untrusted repository tests or build scripts.
+Discovery is metadata-only and validation is static by default. TestForge --execute, Validator --run-tests, and Forge --run-tests currently fail closed until a verified OS-isolation backend is available. Do not run untrusted repository tests or build scripts.
 
 ## 8. Usage Meter
 

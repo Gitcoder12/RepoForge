@@ -23,7 +23,7 @@ Omega 1.0 is a reliability and usability milestone for the existing RepoForge pr
 - ActionRunner is dry-run by default. Real writes require explicit approval and a clean repair branch named repoforge/repair/<task>.
 - A batch is preflighted before writes. Duplicate targets are rejected before mutation. If a later write fails, original file bytes and permissions are restored where the rollback path remains safe.
 - Rollback revalidates target paths. If a path changes or restoration cannot be completed, the result is rollback_failed; RepoForge does not claim a filesystem transaction or power-loss guarantee.
-- TestForge execution remains blocked until a verified OS-isolation backend exists. Do not run arbitrary tests or build commands from untrusted repositories.
+- TestForge --execute, Validator --run-tests, and Forge --run-tests remain blocked until a verified OS-isolation backend exists. Do not run arbitrary tests or build commands from untrusted repositories.
 - Provider clients do not inherit ambient proxy/TLS environment settings. Built-in credentials may use the OS keyring; custom providers use their dedicated environment variables.
 - Model Lab is a deterministic response-contract smoke suite, not a general model leaderboard, model certification, or safety evaluation.
 - RepoRank and Megazords scores are heuristics, not proof of software quality or integration safety.

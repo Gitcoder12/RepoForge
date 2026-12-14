@@ -48,6 +48,7 @@ def test_validator_scan_rejects_symlink_escape(tmp_path: Path) -> None:
     assert result["reason"] == "invalid_paths"
     assert result["invalid_paths"][0]["file"] == "escape.py"
 
+
 def test_validator_blocks_target_test_execution(tmp_path: Path) -> None:
     import asyncio
 

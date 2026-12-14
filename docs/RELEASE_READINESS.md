@@ -8,7 +8,7 @@
 
 This branch is limited to correctness, safety, packaging, regression coverage, documentation, CI, and release evidence. Do not add new autonomous capabilities during stabilization.
 
-RepoForge must be described accurately. Blacksmith and Megazords are bounded repository-analysis workflows. ActionRunner has application-level batch rollback, not filesystem transactionality. TestForge target-code execution remains blocked until OS isolation is implemented and verified.
+RepoForge must be described accurately. Blacksmith and Megazords are bounded repository-analysis workflows. ActionRunner has application-level batch rollback, not filesystem transactionality. TestForge --execute, Validator --run-tests, and Forge --run-tests remain blocked until OS isolation is implemented and verified.
 
 ## Acceptance gates
 

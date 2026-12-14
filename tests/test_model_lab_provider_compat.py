@@ -52,6 +52,7 @@ def test_non_gpt_62_models_keep_temperature_parameter():
     assert completions.request is not None
     assert completions.request["temperature"] == 0.0
 
+
 def test_http_402_is_reported_as_a_quota_limit():
     from repoforge.providers.errors import ProviderRateLimitError
 

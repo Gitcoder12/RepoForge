@@ -148,14 +148,14 @@ def validate(
     run_tests: bool = typer.Option(
         False,
         "--run-tests",
-        help="Execute the target repository's pytest suite (only for trusted repositories).",
+        help="Request target test execution (currently blocked pending verified OS isolation).",
     ),
     test_timeout: int = typer.Option(
         120,
         "--test-timeout",
         min=1,
         max=1800,
-        help="Request target test execution (currently blocked pending verified OS isolation).",
+        help="Reserved timeout for a future verified OS-isolation backend.",
     ),
 ) -> None:
     """Run static validation; --run-tests is blocked pending verified OS isolation."""
@@ -591,7 +591,7 @@ def forge_command(
         [], "--approve", help="Exact repository-relative path to approve; repeat as needed."
     ),
     run_tests: bool = typer.Option(
-        False, "--run-tests", help="Run target tests after apply; only for trusted repositories."
+        False, "--run-tests", help="Request target test execution (currently blocked pending verified OS isolation)."
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
     output: Path | None = typer.Option(None, "--output", help="Optional JSON report path."),
