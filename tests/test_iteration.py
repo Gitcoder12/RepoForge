@@ -70,3 +70,21 @@ def test_recycle_discards_invalid_cached_and_new_evidence():
     assert reused is False
     assert value == {"passed": False}
     assert cache == {}
+
+
+def test_cycle_reports_budget_exhaustion_even_if_predicate_turns_true_on_last_step():
+    predicate_calls = []
+
+    def stop_when(state):
+        predicate_calls.append(state)
+        return state >= 2
+
+    result = run_cycle(
+        lambda state, _: state + 1,
+        0,
+        max_cycles=2,
+        stop_when=stop_when,
+    )
+
+    assert (result.state, result.iterations, result.stopped_early) == (2, 2, False)
+    assert predicate_calls == [0, 1]
