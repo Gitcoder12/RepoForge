@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -12,20 +11,6 @@ from typer.testing import CliRunner
 from repoforge.blacksmith import Blacksmith
 from repoforge.cli import app
 from repoforge.megazord import MegazordEngine
-
-
-def _commit_and_switch_to_repair_branch(path: Path):
-    subprocess.run(["git", "init", "-b", "main"], cwd=path, check=True, capture_output=True)
-    subprocess.run(["git", "config", "user.email", "tests@example.invalid"], cwd=path, check=True)
-    subprocess.run(["git", "config", "user.name", "RepoForge Tests"], cwd=path, check=True)
-    subprocess.run(["git", "add", "-A"], cwd=path, check=True)
-    subprocess.run(["git", "commit", "-m", "baseline"], cwd=path, check=True, capture_output=True)
-    subprocess.run(
-        ["git", "switch", "--create", "repoforge/repair/blacksmith-test"],
-        cwd=path,
-        check=True,
-        capture_output=True,
-    )
 
 
 def test_blacksmith_inspects_repo_and_explains_rank_dimensions(tmp_path: Path):
@@ -76,7 +61,6 @@ def test_blacksmith_dry_run_never_changes_files(tmp_path: Path):
 def test_blacksmith_apply_only_creates_missing_gitignore_and_reports_rank_delta(tmp_path: Path):
     (tmp_path / "README.md").write_text("# Demo\n", encoding="utf-8")
     before = Blacksmith(tmp_path).inspect()["rank"]["score"]
-    _commit_and_switch_to_repair_branch(tmp_path)
 
     result = Blacksmith(tmp_path).run(apply_fixes=True)
 
@@ -90,7 +74,6 @@ def test_blacksmith_apply_only_creates_missing_gitignore_and_reports_rank_delta(
 def test_blacksmith_never_overwrites_existing_gitignore(tmp_path: Path):
     existing = tmp_path / ".gitignore"
     existing.write_text("custom-ignore-rule\n", encoding="utf-8")
-    _commit_and_switch_to_repair_branch(tmp_path)
 
     result = Blacksmith(tmp_path).run(apply_fixes=True)
 
@@ -228,13 +211,13 @@ def test_blacksmith_infers_robotics_from_ros_token(tmp_path: Path):
 
 
 def test_blacksmith_marks_scan_incomplete_on_walk_error(tmp_path: Path, monkeypatch):
-    import repoforge.iteration as iteration_module
+    import repoforge.blacksmith as blacksmith_module
 
     def failing_walk(root, *, topdown, followlinks, onerror):
         onerror(PermissionError("directory unreadable"))
         yield str(root), [], []
 
-    monkeypatch.setattr(iteration_module.os, "walk", failing_walk)
+    monkeypatch.setattr(blacksmith_module.os, "walk", failing_walk)
     report = Blacksmith(tmp_path).inspect()
 
     assert report["scan_incomplete"] is True
