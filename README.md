@@ -79,4 +79,31 @@ ruff format --check .
 
 RepoForge `0.6.0` is an active development prototype, not a certified autonomous repair platform. A subprocess timeout is not isolation. Test execution against untrusted repositories requires a verified OS-level sandbox that this release does not claim. RepoRank is a hygiene heuristic, not a semantic quality score. Repair throughput, regression rate and rollback correctness remain unmeasured.
 
+
+## Provider contract
+
+- Provider selection is explicit. `repoforge generate` accepts `--provider`, optional `--standby` entries or `--route-config`.
+- The built-in OpenAI adapter receives its fixed official base URL; the repository config cannot replace it.
+- Custom provider definitions are metadata only: name, environment-variable name, base URL, model and `remote`/`local` kind.
+- Remote custom endpoints must use HTTPS. Local custom endpoints must resolve to loopback.
+- A custom provider cannot claim a built-in provider name or read that provider’s keyring entry.
+- Missing credentials and provider errors fail explicitly; no fake completion is substituted.
+
+## Execution contract
+
+- `repoforge forge` without `--apply` inspects and proposes; it does not perform the requested mutation.
+- A write-enabled Forge run requires explicit apply intent and exact approved paths.
+- `repoforge blacksmith` previews repairs; safe create-if-absent changes require `--apply`.
+- `repoforge test` discovers commands first. Add `--execute` only for repositories you trust.
+- `repoforge validate` is static by default; `--run-tests` is a separate opt-in.
+- Neither a timeout nor a sanitized subprocess environment makes arbitrary target code sandboxed.
+
+## Configuration boundaries
+
+- Keep provider definitions in a user-controlled JSON file referenced by `REPOFORGE_PROVIDER_CONFIG`.
+- Keep secrets in the OS keyring or the explicitly named provider environment variable—not in JSON or `.env`.
+- The `.env` allowlist is intentionally one variable wide: `REPOFORGE_PROVIDER_CONFIG`.
+- `repoforge credentials list` reports readiness only; it never prints token values.
+- If a secure OS keyring backend is unavailable, credential storage fails closed rather than falling back to plaintext.
+
 **License:** MIT — see [LICENSE](LICENSE).
