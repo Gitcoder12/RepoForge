@@ -18,7 +18,7 @@ def test_package_version_and_cli_help() -> None:
     assert "version" in result.stdout
     assert "providers" in result.stdout
     assert "generate" in result.stdout
-    assert "blacksmith" in result.stdout
+    assert "swing" in result.stdout
     assert "megazords" in result.stdout
     assert "random-check" in result.stdout
     assert "memory" in result.stdout
