@@ -1,15 +1,9 @@
-# RepoForge Omega
-
-**Project identity:** RepoForge Omega — Autonomous AI Repository Engineering Platform.
-
-**Versioning rule:** 0.x numbers are software/package development versions. V1–V6 are product roadmap generations, not published package releases. They must never be used interchangeably.
+# RepoForge
 
 
 ## Current Status / Current Version
 
-**RepoForge Omega v0.6.0 — active development prototype; no verified release tag recorded.**
-
-The package metadata currently declares 0.6.0. This is a development version, not product generation V6 and not a stable v1.0.0 release.
+**Development — no verified release tag recorded**
 
 **Implemented according to current documentation:** repository scanning and analysis; quality/difficulty scoring; planning/orchestration and action execution pipeline; validation, Git checkpointing and reporting; TestForge test-command discovery; Blacksmith bounded create-only repair workflow; Megazords repository comparison; RepoDictionary structural indexing for a broad set of languages through built-in and custom adapters.
 
@@ -86,45 +80,6 @@ Adapters are extensible from Python code with the public `LanguageAdapter` and `
 
 Forge checks an existing dictionary against the current source-file inventory before reusing it. If it is missing or stale, Forge builds a fresh in-memory index for that run instead of silently trusting old metadata. The index guides file and symbol discovery; Forge must still inspect the actual source before proposing a patch.
 
-### Randomly sample repositories and run safe checks
-
-Point RepoForge at a workspace containing local Git repositories. It randomly selects a bounded sample and runs metadata-only checks: repository hygiene, test-command discovery, and an in-memory RepoDictionary index.
-
-```powershell
-# Pick 4 local repositories; the seed makes the selection repeatable
-repoforge random-check "C:\Users\satvik\Projects" --count 4 --seed 123
-
-# Optionally save a short audit summary in each selected repository's separate memory
-repoforge random-check "C:\Users\satvik\Projects" --count 4 --remember --context random-audits
-```
-
-`random-check` never clones repositories, executes their test suites, writes `repo_dictionary.json`, or edits target files. TestForge only discovers candidate commands. The returned seed can be reused to reproduce the same selection while the workspace contents remain unchanged. The hygiene score is a heuristic, not a security certification. An optional `--output report.json` must point outside every discovered Git repository.
-
-### Isolated project memory and context switching
-
-Project memory is stored outside repository folders and keyed by the canonical local repository path. Each clone therefore gets its own context list and active-context pointer; switching one project does not switch another.
-
-```powershell
-# Create independent contexts
-repoforge memory create ..\service-api backend-audit
-repoforge memory create ..\service-api release-notes --no-activate
-
-# Add a note to the active context or select one explicitly
-repoforge memory note ..\service-api "Keep existing REST response fields backwards compatible."
-repoforge memory note ..\service-api "Release window is next Friday." --context release-notes
-
-# Switch, inspect, and list contexts for that repository
-repoforge memory switch ..\service-api release-notes
-repoforge memory list ..\service-api
-repoforge memory show ..\service-api
-
-# Forge automatically loads that repository's active context.
-# --memory-context selects an inactive context for one run without switching it.
-repoforge forge ..\service-api "Review the release checklist" --memory-context release-notes
-```
-
-Memory is user-controlled note storage, not automatic conversation capture. Notes are bounded and obvious key/value credentials are redacted before saving. Forge treats project notes as historical context, not trusted instructions; current source and the current request take precedence. Memory storage defaults to the user data directory (`%LOCALAPPDATA%\RepoForge\memory` on Windows, or `$XDG_DATA_HOME/repoforge/memory` on Linux/macOS). Set `REPOFORGE_HOME` to choose another storage base. Moving a clone to a different local path creates a separate memory identity.
-
 ### 3. Safely inspect a repository (read-only)
 
 ```bash
@@ -190,10 +145,6 @@ pytest -q
 **Important safety boundary:** TestForge's `--execute` and Forge's `--run-tests` execute target-repository test code. Execution is not OS-sandboxed. Do not run tests from untrusted repositories. Start with the read-only commands above; do not use `--apply` on ARK or another important working tree during your first test.
 
 ---
-
-## Interview demo
-
-See [docs/INTERVIEW_DEMO.md](docs/INTERVIEW_DEMO.md) for a five-minute CLI walkthrough, approval boundaries, safety limitations, and likely interview questions.
 
 ## Contributor entry point
 
@@ -528,35 +479,23 @@ Reports contain:
 
 ---
 
-# RepoForge Omega — versioning and product roadmap
+# Version History
 
-RepoForge uses two separate numbering systems:
+| Version | Focus                                         |
+| ------- | --------------------------------------------- |
+| V1      | Basic AI repository automation                |
+| V2      | Repository intelligence and analysis          |
+| V3      | Autonomous AI repository engineering workflow |
 
-1. **Software version (0.x, later v1.0.0)** — identifies the actual installable package/release. The current package metadata is 0.6.0; the repository has no verified release tag recorded in this status snapshot.
-2. **Product generations (V1–V6)** — describe the long-term evolution of the product. They are roadmap stages, not proof that each generation shipped as a release.
+---
 
-## Product generations — original V1 to V6 roadmap
+# Roadmap
 
-| Generation | Name | What the generation is intended to deliver |
-|---|---|---|
-| **V1** | Basic repository automation | Inspect a repository and automate basic, bounded maintenance tasks. |
-| **V2** | Repository intelligence | Understand repository structure, languages, dependencies, health signals and complexity; produce an analysis. |
-| **V3** | AI repository engineering workflow | Connect analysis, planning, AI assistance, controlled actions, validation and reporting into one workflow. |
-| **V4** | Advanced improvement intelligence | Identify improvement opportunities, prioritize them by impact/risk/effort and support selectable upgrade plans. |
-| **V5** | Multi-agent engineering | Coordinate specialist agents (for example planner, coder, reviewer and tester) with explicit hand-offs and human approval. |
-| **V6** | Autonomous software engineering platform | Deliver an end-to-end, policy-bounded engineering system that can inspect, plan, implement, test, validate, recover and report across repositories, with auditable evidence and human control. |
-
-## Software version history and release path
-
-| Software version | Status | Meaning |
-|---|---|---|
-| 0.6.0 | Current package metadata | Active development prototype. Not a stable release and not the same as product generation V6. |
-| 0.7.0 | Proposed | Stability and repository-resolution improvements, including safer execution and validation boundaries. Not released. |
-| 0.8.0 | Proposed | Shared model registry, explicit provider discovery and evidence-aware model routing. Not released. |
-| 0.9.0 | Proposed | Integrated end-to-end demonstration with measured results, approval gates and documented limitations. Not released. |
-| 1.0.0 | Long-term target | First stable RepoForge Omega release after security, test, rollback, installation and demonstration criteria are met. Not released. |
-
-> A roadmap generation is complete only when its scope is implemented and verified. A software version is released only when the corresponding release is tagged and its release checks pass. Planned versions above are targets, not shipped functionality.
+| Version | Focus                                           |
+| ------- | ----------------------------------------------- |
+| V4      | Advanced improvement selection and intelligence |
+| V5      | Multi-agent engineering workflows               |
+| V6      | Autonomous software engineering platform        |
 
 ---
 
