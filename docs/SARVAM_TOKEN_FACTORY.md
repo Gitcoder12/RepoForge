@@ -40,7 +40,7 @@ Remove a saved key:
 repoforge credentials remove sarvam
 ```
 
-Shell environment credentials take precedence over the OS keyring. The keyring takes precedence over repository `.env` files: RepoForge ignores `*_API_KEY`, `OPENAI_BASE_URL`, and `OPENAI_API_BASE` values from `.env`.
+Shell environment credentials take precedence over the OS keyring. Repository `.env` files are untrusted: RepoForge loads only `REPOFORGE_PROVIDER_CONFIG` from them and ignores every other variable, including API keys, endpoint overrides, proxy settings, and TLS configuration. Custom local providers must not declare a credential environment variable; they receive only a non-secret no-auth placeholder.
 
 ```powershell
 $env:SARVAM_API_KEY = "your-key"
