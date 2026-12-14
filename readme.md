@@ -1,14 +1,11 @@
 # RepoForge Omega
 
-
-> **New here?** Start with the [5-minute beginner guide](docs/BEGINNER_GUIDE.md). It gets you from download to your first safe repository inspection without API keys.
-
 **Project identity:** RepoForge Omega — Autonomous AI Repository Engineering Platform.
 
 **Versioning rule:** 0.x numbers are software/package development versions. V1–V6 are product roadmap generations, not published package releases. They must never be used interchangeably.
 
 
-## Current verified status — 2026-12-06
+## Current verified status — 2026-12-12
 
 **Package version:** `0.6.0` in `pyproject.toml`. This is development metadata, not evidence of a stable release. No release tag was verified in this review.
 
@@ -29,7 +26,7 @@
 - `blacksmith --apply` creates a missing `.gitignore`; `forge --apply` writes approved proposal files.
 - `repoforge test --execute` and Forge's `--run-tests` execute repository-controlled test commands. TestForge uses argument arrays, a filtered environment and timeouts, but it is **not an OS sandbox** and does not guarantee filesystem or network confinement. Do not run these commands on untrusted repositories.
 - Memory commands write user-controlled state outside the target repository. Report-output options write to the path supplied by the caller.
-- The public Python API `ActionRunner.run()` currently defaults to `dry_run=False`; callers must explicitly request dry-run. Changing this default and making the mutation boundary harder to bypass is a priority.
+- The public Python API `ActionRunner.run()` defaults to `dry_run=True`. A caller must explicitly pass `dry_run=False`, exact `approved_paths`, and pass the clean-worktree/non-protected-branch preflight before writes. PR #110 adds policy-boundary denial for known credential, secret, Git-metadata and GitHub Actions workflow paths; it is not yet merged.
 - Separate legacy helpers remain in the checkout. In particular, root backup/rollback helpers and `src/fix/patch_engine.py` perform direct file copies/writes outside the canonical approval path. They must not be treated as safe supported APIs until migrated, tested and gated or removed.
 
 **Not established by this review:** production readiness; safe execution of untrusted repository code; transactional multi-file writes; automatic rollback; semantic code-quality scoring; reproducible performance capacity; arbitrary-repository success; or the historical sample results and “tested repositories” listed elsewhere in this README. Those examples are historical/illustrative unless accompanied by a reproducible command, exact commit, configuration and retained output.
@@ -700,3 +697,8 @@ Publish reproducible before/after metrics, exact tools and versions, test outcom
 ## Demos
 
 Run the isolated approved-write example from a disposable Git repository: [docs/DEMOS.md](docs/DEMOS.md). The current example demonstrates the local ActionRunner boundary, not the planned autonomous cross-repository hook/chain workflow.
+
+
+## Engineering benchmarks and verification
+
+See the [Portfolio Engineering Benchmark Dashboard](docs/PORTFOLIO_BENCHMARKS.md) for source-linked evidence and measurement rules. This repository's current verified CI evidence is the [Python 3.10–3.13 install, lint, format and CLI matrix](https://github.com/Gitcoder12/RepoForge/actions/runs/47424634007). That run is CI evidence, not a measured repository-repair success rate. Repair throughput, regression rate, false-positive rate and rollback correctness remain **Not measured** until a reproducible benchmark is run and its raw output is retained. Historical or illustrative numbers are not presented as current performance.
