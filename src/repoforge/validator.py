@@ -1,11 +1,11 @@
 import ast
+import asyncio
 import logging
-import os
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger("RepoForge.Validator")
+MAX_TEST_TIMEOUT_SECONDS = 120
 
 
 class ThreatVisitor(ast.NodeVisitor):
@@ -118,21 +118,24 @@ class Validator:
         run_tests: bool = False,
         test_timeout: float = 120.0,
     ) -> dict[str, Any]:
-        """Validate Python syntax; target test execution currently fails closed.
+        """Validate Python syntax; run pytest only after explicit opt-in.
 
         Args:
             target_files: Optional repository-relative Python file paths.
-            run_tests: Request target test execution; currently blocked pending OS isolation.
-            test_timeout: Reserved timeout setting for a future isolated backend.
+            run_tests: Explicitly allow execution of the target repository's tests.
+            test_timeout: Maximum seconds to wait for pytest when enabled.
         """
         if not isinstance(run_tests, bool):
             raise ValueError("run_tests must be a boolean")
         if (
             isinstance(test_timeout, bool)
             or not isinstance(test_timeout, (int, float))
-            or test_timeout <= 0
+            or not 0 < test_timeout <= MAX_TEST_TIMEOUT_SECONDS
         ):
-            raise ValueError("test_timeout must be a positive number")
+            raise ValueError(
+                "test_timeout must be greater than 0 and at most "
+                f"{MAX_TEST_TIMEOUT_SECONDS} seconds"
+            )
 
         logger.info(
             "Validating Python files (targets=%s)",
@@ -174,17 +177,8 @@ class Validator:
                     continue
                 candidates.append(resolved)
 
-        # AST parsing and file reads are independent. Keep tiny validations
-        # sequential to avoid executor overhead; fan out larger scans with a
-        # bounded worker count and executor.map's stable input ordering.
-        if len(candidates) >= 8:
-            workers = min(32, (os.cpu_count() or 1) + 4, len(candidates))
-            with ThreadPoolExecutor(
-                max_workers=workers, thread_name_prefix="repoforge-validate"
-            ) as pool:
-                results.extend(pool.map(self._check_syntax, candidates))
-        else:
-            results.extend(self._check_syntax(path) for path in candidates)
+        for file_path in candidates:
+            results.append(self._check_syntax(file_path))
 
         failed = [item for item in results if not item["passed"]]
         if invalid_paths or failed:
@@ -206,17 +200,62 @@ class Validator:
                 },
             }
 
+        logger.warning(
+            "Executing tests in %s. This is not a sandbox; run only trusted repositories.",
+            self.repo_path,
+        )
+        try:
+            process = await asyncio.create_subprocess_exec(
+                "pytest",
+                "--tb=short",
+                "-q",
+                cwd=str(self.repo_path),
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            try:
+                stdout, stderr = await asyncio.wait_for(
+                    process.communicate(), timeout=float(test_timeout)
+                )
+            except asyncio.TimeoutError:
+                try:
+                    process.kill()
+                except ProcessLookupError:
+                    pass
+                try:
+                    await asyncio.wait_for(process.communicate(), timeout=5.0)
+                except asyncio.TimeoutError:
+                    logger.error("Timed out while collecting output after killing pytest")
+                return {
+                    "passed": False,
+                    "reason": "test_timeout",
+                    "results": results,
+                    "test_run": {
+                        "status": "timed_out",
+                        "timeout_seconds": float(test_timeout),
+                    },
+                }
+            output = (stdout + stderr).decode(errors="replace")
+            if process.returncode != 0:
+                return {
+                    "passed": False,
+                    "reason": "test_failures",
+                    "output": output[-8000:],
+                    "results": results,
+                    "test_run": {"status": "failed"},
+                }
+        except FileNotFoundError:
+            return {
+                "passed": False,
+                "reason": "pytest_unavailable",
+                "results": results,
+                "test_run": {"status": "unavailable"},
+            }
+
         return {
-            "passed": False,
-            "reason": "test_execution_blocked",
+            "passed": True,
             "results": results,
-            "test_run": {
-                "status": "blocked_unisolated",
-                "reason": (
-                    "Target test execution is disabled until a verified OS-isolation "
-                    "backend is implemented. No repository-controlled code was executed."
-                ),
-            },
+            "test_run": {"status": "passed", "output": output[-8000:]},
         }
 
 
