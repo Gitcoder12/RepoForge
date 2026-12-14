@@ -56,6 +56,7 @@ def test_absolute_and_parent_traversal_paths_are_denied():
     assert not policy.evaluate_action({"type": "modify", "file": "../secret"}).allowed
     assert not policy.evaluate_action({"type": "modify", "file": "/tmp/secret"}).allowed
 
+
 @pytest.mark.parametrize(
     "filepath",
     [
@@ -90,4 +91,3 @@ def test_policy_rejects_posix_and_windows_traversal_forms(filepath):
     )
     assert not result.allowed
     assert result.rule_id == "RF-04"
-
