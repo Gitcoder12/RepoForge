@@ -1,5 +1,16 @@
 # RepoForge
 
+
+## Current Status / Current Version
+
+**Development — no verified release tag recorded**
+
+**Implemented according to current documentation:** repository scanning and analysis; quality/difficulty scoring; planning/orchestration and action execution pipeline; validation, Git checkpointing and reporting; TestForge test-command discovery; Blacksmith bounded create-only repair workflow; Megazords repository comparison.
+
+**Known limitations:** TestForge execution is not OS-sandboxed and must not be used on untrusted repositories. Blacksmith does not implement arbitrary semantic code repair. A documented pipeline or example output is not proof of successful end-to-end execution on arbitrary repositories.
+
+**Verification still required:** clean installation, actual test results, before/after diffs, rollback behavior and reproducible external-repository demonstrations.
+
 ## Autonomous AI Repository Engineering Platform
 
 RepoForge is an AI-powered repository engineering platform that analyzes software projects, understands repository structure, creates improvement strategies, executes engineering actions, validates changes, and generates detailed reports.
@@ -129,24 +140,85 @@ Extreme
 
 ---
 
-# Installation
+## TestForge — fast test discovery
 
-## Requirements
+TestForge detects conventional test entry points across Python, JavaScript/TypeScript, Go, Rust, Java, and .NET. It prints a test plan without executing repository code by default.
 
-* Python 3.10+
-* Git
-
-Install:
+Preview the detected commands:
 
 ```bash
-pip install -e .
+repoforge test .
 ```
 
-Verify:
+Explicitly execute the detected commands for a repository you trust:
 
 ```bash
+repoforge test . --execute --timeout 120
+```
+
+Execution is **not sandboxed**. Tests can run arbitrary repository-controlled code; TestForge removes common credential environment variables, uses argument arrays instead of a shell, captures bounded output, and enforces a timeout, but it does not provide OS-level isolation or network denial. Do not run untrusted repositories with `--execute`. A container-backed isolated runner is a separate future milestone.
+
+## Blacksmith & Megazords
+
+**Blacksmith** audits a local repository, reports a transparent before/after RepoRank, and previews or applies safe create-only repairs.
+
+```bash
+repoforge blacksmith ../your-repository
+repoforge blacksmith ../your-repository --apply
+```
+
+**Megazords** compares multiple local repositories and suggests complementary combinations with integration patterns and risks—without merging or changing them.
+
+```bash
+repoforge megazords ../ARK ../Overdrive ../Chaos-Control
+```
+
+The current Blacksmith repair adapter is intentionally narrow; arbitrary semantic code repair is not yet implemented. See [docs/BLACKSMITH_MEGazords.md](docs/BLACKSMITH_MEGazords.md) for scoring, safety boundaries and limitations.
+
+## Run RepoForge from VS Code
+
+RepoForge is a terminal-first CLI; it does not require a separate website.
+
+### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/Gitcoder12/RepoForge.git
+cd RepoForge
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
 python -m repoforge --help
 ```
+
+If PowerShell blocks environment activation, allow it for this terminal session only:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+```
+
+### macOS / Linux
+
+```bash
+git clone https://github.com/Gitcoder12/RepoForge.git
+cd RepoForge
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
+python -m repoforge --help
+```
+
+To inspect another local repository:
+
+```bash
+repoforge blacksmith /path/to/your/repository
+```
+
+Use `--apply` only after reviewing the preview. TestForge execution is not OS-sandboxed; do not execute tests from untrusted repositories. The `repoforge upgrade` command is not available on the current default branch unless its feature PR is merged.
+
+---
 
 ---
 
@@ -310,3 +382,122 @@ Reports contain:
 RepoForge aims to become an autonomous AI engineering platform that helps developers understand, improve, and maintain complex software systems.
 
 The goal is to reduce repetitive engineering work while improving software quality and developer productivity.
+
+
+---
+
+## AI-maintained project notes (secondary — 2026-11-13)
+
+This section supplements the maintainer-authored README above; it does not replace or certify the original claims.
+
+- The current source tree, runtime data and tests are the implementation source of truth. Draft PRs and roadmap items are not shipped features.
+- Preserve real and maintainer-provided data. Never silently substitute synthetic or placeholder records; isolate and label test fixtures.
+- Verify installation, execution, tests and claims against the exact current commit before presenting the project to recruiters, researchers or professors.
+- See [MODEL_AUDIT_ROUTER.md](MODEL_AUDIT_ROUTER.md) for independent review instructions and the merge gate.
+
+
+### Proposed implementation changes — not merged as of 2026-11-13
+
+The following work is in open pull requests and must not be presented as current default-branch functionality until merged and re-tested:
+
+- [PR #3](https://github.com/Gitcoder12/RepoForge/pull/3) proposes recovery of the canonical installable `src/repoforge` package, a `repoforge` CLI for version/help/repository validation, offline mock-provider primitives, structured logging, and stricter CI. Its branch README explicitly says the legacy autonomous `forge` command is not yet wired into the canonical CLI and that provider integrations are not yet exposed.
+- [PR #5](https://github.com/Gitcoder12/RepoForge/pull/5) proposes coding/research/reviewer agents and a five-stage, human-approved prompt assembly workflow. Its worklog states that branch test/format verification is pending and that this workflow does not automatically modify repositories or certify production readiness.
+
+Review each PR's exact head and CI before relying on these features. The original maintainer-authored README above is retained for historical continuity; claims about the scanner, quality scoring, tested repositories, and autonomous execution must be checked against the actual default-branch code before recruiters or users are told those features work.
+
+---
+
+## Engineering Audit & Handover — 2026-11-17
+
+**Reviewed commit:** `7fb348b7f0fcde7032ba355d46adc7d5722d11b5` (`main`). Static inspection covered `pipeline.py` and `action_runner.py`; tests were not executed.
+
+### Confirmed findings
+- `ActionRunner` accepts `create`, `modify`, and `delete` actions. The delete path is an available destructive capability and must remain behind explicit, reviewable authorization; a dry-run default alone is not a sufficient production safety boundary.
+- `RepoForgePipeline.run()` attempts a Git checkpoint, but if checkpoint creation fails it logs a warning and continues toward action execution. This weakens the stated rollback/safety guarantee.
+- When non-dry-run validation fails, the pipeline calls rollback; the inspected path does not establish that rollback itself is guaranteed to succeed or that the repository is restored byte-for-byte.
+- The action runner contains repository-root path confinement checks, which are valuable safeguards; retain and test them.
+
+### Next actions
+1. Make checkpoint failure a hard stop for every write-capable run.
+2. Require explicit approval for destructive actions and default to deny deletion; log the exact target and obtain a fresh confirmation.
+3. Test traversal/symlink escapes, dry-run behavior, checkpoint failure, validator failure, rollback failure, and partial action errors.
+
+**Verification status:** static source inspection only; full test suite, live model workflow, rollback behavior, and end-to-end execution remain unverified.
+
+
+---
+
+## Real model provider runtime — development PR
+
+The installable `src/repoforge` package now has an explicit OpenAI-compatible provider runtime for DeepSeek, OpenAI, OpenRouter, Groq, and a local Ollama endpoint. The DeepSeek default is `deepseek-flash`; the Groq default is `openai/gpt-oss-120b`. Both were checked against their providers' current model documentation on 2026-11-17.
+
+Install the provider SDK:
+
+```bash
+pip install -e ".[providers]"
+```
+
+Configure the matching environment variable (for example, `DEEPSEEK_API_KEY`) and inspect readiness without displaying credential values:
+
+```bash
+repoforge providers
+```
+
+Send a single prompt to an explicitly selected provider:
+
+```bash
+repoforge generate "Review this Python function for correctness and performance" --provider deepseek
+```
+
+Use `--model`, `--timeout`, and `--max-tokens` to control the request. For DeepSeek's higher-capability V4-Pro model, select `--model deepseek-v4-pro` explicitly. Provider quota exhaustion, authentication errors, timeouts, and connection failures are reported explicitly. SDK retries are disabled, and RepoForge does not silently substitute mock output or switch to another paid provider. Choose another provider deliberately with `--provider`.
+
+The CLI builds and enables the selected adapter through `AIOrchestrator`, so the same explicit provider-selection contract is available to programmatic orchestration. This is still a single-request provider runtime, not yet the autonomous repository-editing `forge` workflow. It must pass CI and review before it is treated as part of the released default branch.
+
+
+## Explicit standby model routing
+
+Use an explicitly configured primary and ordered standby providers. Transient connection, timeout and unusable-response failures may trigger standby. Authentication/configuration/request failures stop; quota fallback is opt-in because it can incur extra cost. No implicit mock fallback is used.
+
+```bash
+repoforge generate "Review this patch" --provider deepseek --standby openai --standby groq
+repoforge generate "Review this patch" --route-config configs/model_failover.json
+```
+
+See `configs/model_failover.json` for the sample route policy. Standby routing is not a guarantee that different models are semantically equivalent; quality checks, cost budgets and data-residency rules remain operator responsibilities.
+
+---
+
+## Examples Used
+- Repairing a failing software repository like a blacksmith restoring a machine
+- Comparing repository health before and after a bounded repair
+- Combining complementary repositories into a Megazord-style system
+
+
+---
+
+## Comparison with Existing Open-Source Projects
+
+RepoForge is documented as a repository-engineering platform combining repository analysis, bounded improvement workflows, validation, Git checkpoints and reports. Its Blacksmith module previews/applies limited repairs, while Megazords compares local repositories for complementary capabilities. The following projects cover adjacent coding-agent and code-quality workflows.
+
+| Project | Established focus | Relationship to RepoForge |
+|---|---|---|
+| [OpenHands](https://github.com/All-Hands-AI/OpenHands) | General-purpose AI software-development agent that can work across repositories and tools | Broader autonomous software-engineering agent; RepoForge's stated distinction is a structured repository-health and bounded-change workflow with explicit before/after reporting. |
+| [SWE-agent](https://github.com/SWE-agent/SWE-agent) | Agent framework for resolving software-engineering issues in repositories | Focuses on issue-driven coding tasks; RepoForge aims to cover repository inspection, quality signals and controlled maintenance as well as selected changes. |
+| [Aider](https://github.com/Aider-AI/aider) | AI pair-programming in local Git repositories | A mature interactive coding assistant; RepoForge's intended value is a repeatable audit/repair/validation pipeline rather than conversational code editing alone. |
+| [Semgrep](https://github.com/semgrep/semgrep) | Static analysis and rule-based code security scanning | Deeper specialist static analysis; RepoForge should integrate or complement such tools rather than claim to replace their analysis depth. |
+
+### Where RepoForge is different
+- **Repository-first workflow:** scanning, health signals, complexity estimates, planning, bounded action, validation and reporting are presented as one lifecycle.
+- **Approval-oriented repair:** Blacksmith's current scope is deliberately narrow and supports preview before apply rather than unrestricted code rewriting.
+- **Portfolio composition analysis:** Megazords compares multiple local repositories for complementary capabilities and integration risks, not just one-repo code completion.
+
+### Where established projects are stronger
+OpenHands, SWE-agent and Aider have more mature agent workflows and ecosystems; Semgrep has deeper static-analysis rules. RepoForge's current README explicitly states that arbitrary semantic repair is not implemented and that TestForge execution is not sandboxed. Do not describe it as a secure autonomous engineer without stronger isolation and validation.
+
+### Evidence and limitations
+Publish reproducible before/after metrics, exact tools and versions, test outcomes, rollback behavior and repair acceptance rates. Keep heuristic RepoRank distinct from measured code quality. Require human approval for changes and OS-level isolation before executing untrusted tests. This is an architecture comparison, not a coding-agent benchmark.
+
+
+## Demos
+
+Run the isolated approved-write example from a disposable Git repository: [docs/DEMOS.md](docs/DEMOS.md). The current example demonstrates the local ActionRunner boundary, not the planned autonomous cross-repository hook/chain workflow.
