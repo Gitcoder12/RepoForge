@@ -40,7 +40,7 @@ Remove a saved key:
 repoforge credentials remove sarvam
 ```
 
-Environment variables remain supported and take precedence over the keyring:
+Shell environment credentials take precedence over the OS keyring. The keyring takes precedence over repository `.env` files: RepoForge ignores `*_API_KEY`, `OPENAI_BASE_URL`, and `OPENAI_API_BASE` values from `.env`.
 
 ```powershell
 $env:SARVAM_API_KEY = "your-key"
@@ -48,7 +48,7 @@ repoforge providers
 repoforge generate "Review this patch" --provider sarvam --model glm5.3
 ```
 
-Never commit API keys, paste them into issues, or place them in provider JSON files.
+The built-in `openai` provider is pinned to `https://api.openai.com/v1`; endpoint environment variables cannot redirect its stored credential. Use a separately named custom provider with its dedicated `REPOFORGE_CUSTOM_<NAME>_API_KEY` variable for another endpoint. Custom local providers receive only a non-secret no-auth placeholder and never receive built-in keys. Never commit API keys, paste them into issues, or place them in provider JSON files.
 Use separate provider keys where possible, rotate compromised keys at the provider
 dashboard, and monitor provider-side credit usage.
 
