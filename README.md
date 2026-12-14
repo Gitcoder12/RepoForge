@@ -33,6 +33,8 @@
 
 The detailed review scope and prioritized engineering work are tracked in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
+**Architecture:** [Explore the RepoForge Architecture Mind Map](docs/ARCHITECTURE_MIND_MAP.md) — system overview, module responsibilities, dependency connections, and execution flow.
+
 ## Commands — copy, paste, run
 
 RepoForge is a local CLI. Open a terminal in the repository folder and use these commands in order.
