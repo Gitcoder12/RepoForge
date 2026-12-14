@@ -219,7 +219,7 @@ def _load_environment() -> None:
     # Repository .env is untrusted. Load only the one non-secret setting the
     # provider factory needs; ignore proxy, TLS, credentials, and all other knobs.
     allowed_names = {"REPOFORGE_PROVIDER_CONFIG"}
-    for name, value in dotenv_values(Path.cwd() / ".env").items():
+    for name, value in dotenv_values(Path.cwd() / ".env", interpolate=False).items():
         if value is None or name not in allowed_names:
             continue
         os.environ.setdefault(name, value)

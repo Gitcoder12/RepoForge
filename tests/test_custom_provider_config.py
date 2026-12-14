@@ -11,7 +11,7 @@ import pytest
 from typer.testing import CliRunner
 
 import repoforge.providers.factory as factory_module
-from repoforge.cli import app
+from repoforge.cli import _load_environment, app
 from repoforge.providers.errors import ProviderConfigurationError
 from repoforge.providers.factory import ProviderFactory
 
@@ -560,3 +560,22 @@ def test_sarvam_standby_receives_model_appropriate_default_token_budget(
     assert result.exit_code == 0, result.output
     assert captured["prompt"] == "review this patch"
     assert captured["max_tokens"] == 8192
+
+
+def test_repository_dotenv_does_not_interpolate_provider_config(monkeypatch, tmp_path):
+    monkeypatch.chdir(tmp_path)
+    isolated_environment = os.environ.copy()
+    isolated_environment.pop("REPOFORGE_PROVIDER_CONFIG", None)
+    isolated_environment["OPENAI_API_KEY"] = "shell-secret-for-interpolation-test"
+    monkeypatch.setattr(os, "environ", isolated_environment)
+    (tmp_path / ".env").write_text(
+        "REPOFORGE_PROVIDER_CONFIG=${OPENAI_API_KEY}\n",
+        encoding="utf-8",
+    )
+
+    _load_environment()
+
+    assert os.environ["REPOFORGE_PROVIDER_CONFIG"] == "${OPENAI_API_KEY}"
+    with pytest.raises(ProviderConfigurationError) as error:
+        ProviderFactory()
+    assert "shell-secret-for-interpolation-test" not in str(error.value)
