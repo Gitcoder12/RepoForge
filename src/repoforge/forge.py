@@ -12,6 +12,7 @@ from typing import Any
 from repoforge.action_runner import ActionRunner
 from repoforge.blacksmith import Blacksmith
 from repoforge.dictionary import CodebaseIndexer
+from repoforge.iteration import revolve_by_goal
 from repoforge.memory import MemoryContextStore
 from repoforge.testing import TestForge
 from repoforge.validator import Validator
@@ -252,7 +253,13 @@ class ForgeWorkflow:
             if score:
                 ranked.append((score, path))
         ranked.sort(key=lambda item: (-item[0], item[1]))
-        return [path for _, path in ranked[:limit]]
+        ordered_paths: list[str] = []
+        for score in sorted({value for value, _ in ranked}, reverse=True):
+            tied_paths = [path for value, path in ranked if value == score]
+            ordered_paths.extend(
+                revolve_by_goal(tied_paths, request, text_of=lambda path: path)
+            )
+        return ordered_paths[:limit]
 
     @staticmethod
     def _model_prompt(
