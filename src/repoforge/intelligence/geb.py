@@ -3,15 +3,14 @@
 Deterministic and read-only. Accepts an already extracted module dependency
 graph; it does not scan files, import target code, or modify a repository.
 """
-
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 
 
-class GEBLens(str, Enum):
+class GEBLens(StrEnum):
     GODEL = "formal_limits"
     ESCHER = "recursion_and_cycles"
     BACH = "repeated_structure_and_emergence"
@@ -41,7 +40,10 @@ def analyze_dependency_graph(
     graph: Mapping[str, Iterable[str]],
 ) -> StructureReport:
     """Analyze a directed dependency graph without executing repository code."""
-    normalized = {str(node): tuple(dict.fromkeys(map(str, edges))) for node, edges in graph.items()}
+    normalized = {
+        str(node): tuple(dict.fromkeys(map(str, edges)))
+        for node, edges in graph.items()
+    }
     all_nodes = set(normalized)
     for edges in normalized.values():
         all_nodes.update(edges)
@@ -68,15 +70,11 @@ def analyze_dependency_graph(
                 canonical = min(rotations)
                 if canonical not in reported_cycles:
                     reported_cycles.add(canonical)
-                    findings.append(
-                        StructureFinding(
-                            "dependency_cycle",
-                            GEBLens.ESCHER,
-                            cycle,
-                            "Dependency cycle found; inspect whether it is intentional "
-                            "and safely bounded.",
-                        )
-                    )
+                    findings.append(StructureFinding(
+                        "dependency_cycle", GEBLens.ESCHER, cycle,
+                        "Dependency cycle found; inspect whether it is intentional "
+                        "and safely bounded.",
+                    ))
         stack.pop()
         state[node] = 2
 
@@ -90,23 +88,15 @@ def analyze_dependency_graph(
             incoming[child] += 1
     for node, count in sorted(incoming.items()):
         if count >= 5:
-            findings.append(
-                StructureFinding(
-                    "high_fan_in",
-                    GEBLens.BACH,
-                    (node,),
-                    f"Node has {count} incoming dependencies; review coupling and change impact.",
-                )
-            )
+            findings.append(StructureFinding(
+                "high_fan_in", GEBLens.BACH, (node,),
+                f"Node has {count} incoming dependencies; review coupling and change impact.",
+            ))
 
     if not graph:
-        findings.append(
-            StructureFinding(
-                "empty_graph",
-                GEBLens.GODEL,
-                (),
-                "No dependency graph was supplied; no structural conclusion can be drawn.",
-            )
-        )
+        findings.append(StructureFinding(
+            "empty_graph", GEBLens.GODEL, (),
+            "No dependency graph was supplied; no structural conclusion can be drawn.",
+        ))
 
     return StructureReport(len(normalized), edge_count, tuple(findings))
