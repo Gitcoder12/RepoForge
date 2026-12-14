@@ -11,6 +11,21 @@
 
 **Verification still required:** clean installation, actual test results, before/after diffs, rollback behavior and reproducible external-repository demonstrations.
 
+
+## Maintainer status snapshot — 2026-11-22
+
+**Default branch:** `main` at `ab3e7912055243d991b9eb91687e7bb171153ca6`. **Project status:** active development prototype; no verified release tag recorded.
+
+This snapshot is authoritative for current project status. Older example output, roadmap entries and feature descriptions elsewhere in this README are not proof that the corresponding workflow is available or has passed end-to-end validation on the current default branch.
+
+- The current documented mainline includes repository inspection/health signals, TestForge command discovery, bounded Blacksmith hygiene repairs and Megazords comparison. TestForge execution is **not OS-sandboxed**; do not execute untrusted repository code.
+- RepoRank/UpgradeForge, RepoBox, RAG/FastMCP, Resource Governor, Resources Hub and Global Repository Intelligence work remains in open PRs. These are not mainline features until merged and re-tested.
+- **Open PR snapshot:** 13 PRs were open at audit time. #30 (System Health), #28 (RAG/FastMCP) and #26 (UpgradeForge) had green recorded CI; #30 is the strongest non-draft candidate from this snapshot. #34 (Resources Hub) fails lint due to undefined `timezone`; #33 (Resource Governor) fails Ruff formatting; #31 (Global Repository Intelligence) fails Ruff checks. #32 depends on #31. #5 has unresolved security/architecture findings, and #20 requires further mergeability/CI review.
+- **Verification status:** this audit inspected PR metadata, selected diffs, review threads and recorded CI jobs. It did not execute every feature against arbitrary external repositories. Historical “tested repositories” and sample reports in this README must be backed by reproducible logs before being used as current evidence.
+
+See [docs/MAINTAINER_STATUS_2026-11-22.md](docs/MAINTAINER_STATUS_2026-11-22.md) for the audit snapshot, PR triage, known failures, branch policy and next steps. Recheck live GitHub state before merging because CI and branch heads can change.
+
+
 ## Autonomous AI Repository Engineering Platform
 
 RepoForge is an AI-powered repository engineering platform that analyzes software projects, understands repository structure, creates improvement strategies, executes engineering actions, validates changes, and generates detailed reports.
@@ -158,6 +173,25 @@ repoforge test . --execute --timeout 120
 
 Execution is **not sandboxed**. Tests can run arbitrary repository-controlled code; TestForge removes common credential environment variables, uses argument arrays instead of a shell, captures bounded output, and enforces a timeout, but it does not provide OS-level isolation or network denial. Do not run untrusted repositories with `--execute`. A container-backed isolated runner is a separate future milestone.
 
+## RepoRank & UpgradeForge — development branch
+
+RepoRank provides a transparent hygiene baseline. UpgradeForge turns missing engineering signals into selectable improvement paths rather than limiting RepoForge to repairs.
+
+```bash
+# Inspect current RepoRank and see all recommended upgrade paths
+repoforge blacksmith ./your-repository
+
+# Generate a focused upgrade plan
+repoforge upgrade ./your-repository --profile security
+repoforge upgrade ./your-repository --profile quality
+
+# Select exact recommendations for a review plan
+repoforge upgrade ./your-repository --select tests-real,ci-pipeline
+```
+
+Available profiles: `foundation`, `security`, `quality`, `delivery`, `maintainability`, and `all`. Each recommendation includes evidence, impact, effort, risk, implementation guidance and verification criteria. The score points shown are the maximum hygiene points associated with missing signals—not guaranteed quality gains.
+
+UpgradeForge is recommendation-only in this iteration. It does not invent tests, choose a license, overwrite files, delete files, execute target code or claim that a plan has been applied. Existing safe create-only `.gitignore` repair remains separate. Review and approve project-specific work before implementation.
 ## Blacksmith & Megazords
 
 **Blacksmith** audits a local repository, reports a transparent before/after RepoRank, and previews or applies safe create-only repairs.
@@ -175,24 +209,50 @@ repoforge megazords ../ARK ../Overdrive ../Chaos-Control
 
 The current Blacksmith repair adapter is intentionally narrow; arbitrary semantic code repair is not yet implemented. See [docs/BLACKSMITH_MEGazords.md](docs/BLACKSMITH_MEGazords.md) for scoring, safety boundaries and limitations.
 
-# Installation
+## Run RepoForge from VS Code
 
-## Requirements
+RepoForge is a terminal-first CLI; it does not require a separate website.
 
-* Python 3.10+
-* Git
+### Windows (PowerShell)
 
-Install:
-
-```bash
-pip install -e .
-```
-
-Verify:
-
-```bash
+```powershell
+git clone https://github.com/Gitcoder12/RepoForge.git
+cd RepoForge
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
 python -m repoforge --help
 ```
+
+If PowerShell blocks environment activation, allow it for this terminal session only:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+```
+
+### macOS / Linux
+
+```bash
+git clone https://github.com/Gitcoder12/RepoForge.git
+cd RepoForge
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
+python -m repoforge --help
+```
+
+To inspect another local repository:
+
+```bash
+repoforge blacksmith /path/to/your/repository
+```
+
+Use `--apply` only after reviewing the preview. TestForge execution is not OS-sandboxed; do not execute tests from untrusted repositories. The `repoforge upgrade` command is not available on the current default branch unless its feature PR is merged.
+
+---
 
 ---
 
@@ -470,3 +530,8 @@ OpenHands, SWE-agent and Aider have more mature agent workflows and ecosystems; 
 
 ### Evidence and limitations
 Publish reproducible before/after metrics, exact tools and versions, test outcomes, rollback behavior and repair acceptance rates. Keep heuristic RepoRank distinct from measured code quality. Require human approval for changes and OS-level isolation before executing untrusted tests. This is an architecture comparison, not a coding-agent benchmark.
+
+
+## Demos
+
+Run the isolated approved-write example from a disposable Git repository: [docs/DEMOS.md](docs/DEMOS.md). The current example demonstrates the local ActionRunner boundary, not the planned autonomous cross-repository hook/chain workflow.
