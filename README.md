@@ -8,7 +8,9 @@ RepoForge inspects software repositories, builds structural context, proposes pr
 
 | Resource | Purpose |
 |---|---|
-| [Architecture mind map](docs/ARCHITECTURE_MIND_MAP.md) | System modules, connections and the Forge decision path |
+| [Architecture mind map](docs/ARCHITECTURE_MIND_MAP.md) | System modules, verified connections and the Forge decision path |
+| [Example catalogue](docs/EXAMPLE_CATALOGUE.md) | Runnable workflows, expected outcomes and safety boundaries |
+| [Optional extensions and integrations](docs/EXTENSIONS_AND_INTEGRATIONS.md) | Declared install extras, entry points and future integration candidates |
 | [Engineering benchmark summary](docs/REPOFORGE_BENCHMARKS.md) | Verified CI evidence and unmeasured performance metrics |
 | [Portfolio benchmark dashboard](docs/PORTFOLIO_BENCHMARKS.md) | Cross-project evidence ledger and benchmark rules |
 | [Project status](PROJECT_STATUS.md) | Current engineering risks and prioritized work |
@@ -24,7 +26,7 @@ Python 3.10 or newer:
 git clone https://github.com/Gitcoder12/RepoForge.git
 cd RepoForge
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.\\.venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
 pip install -e ".[dev]"
 ```
