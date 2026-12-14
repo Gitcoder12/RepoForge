@@ -60,10 +60,7 @@ def revolve_by_goal(
         for _, item in sorted(
             indexed,
             key=lambda pair: (
-                -len(
-                    goal_terms
-                    & set(tokenize(text_of(pair[1])))
-                ),
+                -len(goal_terms & set(tokenize(text_of(pair[1])))),
                 pair[0],
             ),
         )
