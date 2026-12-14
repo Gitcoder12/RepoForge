@@ -26,7 +26,7 @@ PROVIDER_DEFINITIONS: dict[str, dict[str, Any]] = {
     },
     "openai": {
         "env": "OPENAI_API_KEY",
-        "base_url": "https://api.openai.com/v1",
+        "base_url": None,
         "model": "gpt-4o-mini",
         "kind": "remote",
     },
@@ -40,12 +40,6 @@ PROVIDER_DEFINITIONS: dict[str, dict[str, Any]] = {
         "env": "GROQ_API_KEY",
         "base_url": "https://api.groq.com/openai/v1",
         "model": "openai/gpt-oss-120b",
-        "kind": "remote",
-    },
-    "sarvam": {
-        "env": "SARVAM_API_KEY",
-        "base_url": "https://api.sarvam.ai/v2",
-        "model": "glm5.3",
         "kind": "remote",
     },
     "ollama": {
@@ -120,17 +114,6 @@ class ProviderFactory:
             raise ProviderConfigurationError(
                 f"Remote custom provider {name!r} requires an environment-variable name."
             )
-        if kind == "local" and env_name is not None:
-            raise ProviderConfigurationError(
-                f"Local custom provider {name!r} must not declare an environment variable."
-            )
-        if kind == "remote":
-            expected_env = f"REPOFORGE_CUSTOM_{name.upper().replace('-', '_')}_API_KEY"
-            if env_name != expected_env:
-                raise ProviderConfigurationError(
-                    f"Custom provider {name!r} must use its dedicated credential variable "
-                    f"{expected_env!r}; shared process secrets are not permitted."
-                )
 
         base_url = record.get("base_url")
         if not isinstance(base_url, str) or not base_url.strip():
@@ -182,7 +165,7 @@ class ProviderFactory:
             payload = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             raise ProviderConfigurationError(
-                "Could not read the custom provider configuration file."
+                f"Could not read custom provider configuration at {path}."
             ) from exc
         if (
             not isinstance(payload, dict)
@@ -193,21 +176,12 @@ class ProviderFactory:
                 "Custom provider configuration requires schema_version=1 and a providers list."
             )
 
-        custom_credential_variables: set[str] = set()
         for record in payload["providers"]:
             name, definition = self._validate_custom_provider(record)
             if name in self._definitions:
                 raise ProviderConfigurationError(
                     f"Custom provider {name!r} duplicates an existing provider."
                 )
-            credential_variable = definition["env"]
-            if credential_variable and credential_variable in custom_credential_variables:
-                raise ProviderConfigurationError(
-                    "Custom providers must use unique credential environment variables; "
-                    f"{credential_variable!r} is assigned more than once."
-                )
-            if credential_variable:
-                custom_credential_variables.add(credential_variable)
             self._definitions[name] = definition
 
     def list_status(self) -> list[dict[str, Any]]:
@@ -215,21 +189,11 @@ class ProviderFactory:
         status = []
         for name, definition in self._definitions.items():
             env_name = definition["env"]
-            environment_configured = bool(os.getenv(env_name, "").strip()) if env_name else True
-            keyring_configured = False
-            if env_name and not environment_configured and name in PROVIDER_DEFINITIONS:
-                try:
-                    from repoforge.credentials import CredentialStore
-
-                    keyring_configured = CredentialStore().get(name) is not None
-                except (ImportError, RuntimeError):
-                    keyring_configured = False
+            configured = bool(os.getenv(env_name, "").strip()) if env_name else True
             status.append(
                 {
                     "name": name,
-                    "configured": environment_configured or keyring_configured,
-                    "environment_configured": environment_configured,
-                    "keyring_configured": keyring_configured,
+                    "configured": configured,
                     "kind": definition["kind"],
                     "credential_variable": env_name,
                 }
@@ -255,17 +219,9 @@ class ProviderFactory:
         env_name = definition["env"]
         if env_name:
             api_key = os.getenv(env_name, "").strip()
-            if not api_key and name in PROVIDER_DEFINITIONS:
-                try:
-                    from repoforge.credentials import CredentialStore
-
-                    api_key = CredentialStore().get(name) or ""
-                except (ImportError, RuntimeError):
-                    api_key = ""
             if not api_key:
                 raise ProviderConfigurationError(
-                    f"{name} is not configured. Set {env_name} or install the vault extra "
-                    f"and run 'repoforge credentials set {name}'; no mock response will be used."
+                    f"{name} is not configured. Set {env_name}; no mock response will be used."
                 )
         else:
             # Local OpenAI-compatible servers may not use authentication.
