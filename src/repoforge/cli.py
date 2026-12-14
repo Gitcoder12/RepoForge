@@ -209,7 +209,7 @@ def _load_environment() -> None:
         return
     # Repository .env is untrusted: never load credentials or endpoint overrides.
     sensitive = {"OPENAI_BASE_URL", "OPENAI_API_BASE"}
-    for name, value in dotenv_values().items():
+    for name, value in dotenv_values(Path.cwd() / ".env").items():
         if value is None or name in sensitive or name.endswith("_API_KEY"):
             continue
         os.environ.setdefault(name, value)
