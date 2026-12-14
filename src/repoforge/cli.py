@@ -93,6 +93,13 @@ def validate(
             test_timeout=test_timeout,
         )
     )
+    if result.get("test_run", {}).get("status") == "blocked_unisolated":
+        typer.echo(
+            "Target test execution is blocked: no verified OS isolation backend.",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
     if result.get("passed"):
         typer.echo("Static validation passed.")
         test_status = result.get("test_run", {}).get("status")
@@ -290,6 +297,13 @@ def blacksmith_command(
         readable=True,
         help="Local repository to inspect.",
     ),
+    max_files: int = typer.Option(
+        20_000,
+        "--max-files",
+        min=1,
+        max=500_000,
+        help="Maximum number of repository files to inspect (1–500,000).",
+    ),
     apply_fixes: bool = typer.Option(
         False,
         "--apply",
@@ -300,7 +314,7 @@ def blacksmith_command(
     from repoforge.blacksmith import Blacksmith
 
     try:
-        result = Blacksmith(repo_path).run(apply_fixes=apply_fixes)
+        result = Blacksmith(repo_path, max_files=max_files).run(apply_fixes=apply_fixes)
     except ValueError as exc:
         typer.echo(f"Blacksmith error: {exc}", err=True)
         raise typer.Exit(code=2) from exc
@@ -376,24 +390,31 @@ def test_command(
         readable=True,
         help="Local repository to inspect or test.",
     ),
+    max_files: int = typer.Option(
+        20_000,
+        "--max-files",
+        min=1,
+        max=500_000,
+        help="Maximum number of repository files to inspect (1–500,000).",
+    ),
     execute: bool = typer.Option(
         False,
         "--execute",
-        help="Execute detected test commands. Only use this for repositories you trust.",
+        help="Execution is blocked until a verified OS-isolation backend is available.",
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
 ) -> None:
-    """Discover test commands; execution is opt-in and is not sandboxed."""
+    """Discover test commands; execution fails closed until OS isolation is verified."""
     from repoforge.testing import TestForge
 
     try:
-        result = TestForge(repo_path).run(execute=execute, timeout=timeout)
+        result = TestForge(repo_path, max_files=max_files).run(execute=execute, timeout=timeout)
     except ValueError as exc:
         typer.echo(f"TestForge error: {exc}", err=True)
         raise typer.Exit(code=2) from exc
 
     typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
-    if execute and result["status"] in {"failed", "scan_incomplete"}:
+    if execute and result["status"] in {"failed", "scan_incomplete", "blocked_unisolated"}:
         raise typer.Exit(code=1)
 
 
@@ -755,139 +776,106 @@ def favorite_remove(
     typer.echo("Favourite removed." if removed else "Favourite not found.")
 
 
-@app.command("profile")
-def execution_profile_command(
-    mode: str = typer.Option(
-        "adaptive",
-        "--mode",
-        help="Execution speed: adaptive, turbo, quick, standard, or deep.",
+@app.command("repos")
+def repos_command(
+    query: str = typer.Argument(..., help="GitHub repository search expression."),
+    output: Path = typer.Option(
+        Path.home() / ".repoforge" / "repositories.json",
+        "--output",
+        help="Local metadata inventory destination.",
     ),
-    stop_after: str | None = typer.Option(
+    token: str | None = typer.Option(
         None,
-        "--stop-after",
-        help="Inclusive stop point: inspect, plan, patch, validate, iterate, release_ready.",
+        "--token",
+        envvar="GITHUB_TOKEN",
+        help="Optional GitHub token; never written to the inventory.",
     ),
-    evolution: str = typer.Option(
-        "E2",
-        "--evolution",
-        help="Maximum evolution scope: E0, E1, E2, E3, or E4.",
-    ),
-    max_minutes: int | None = typer.Option(
-        None,
-        "--max-minutes",
-        min=1,
-        help="Optional lower time budget; cannot exceed the selected profile's cap.",
-    ),
-    max_iterations: int | None = typer.Option(
-        None,
-        "--max-iterations",
-        min=0,
-        help="Optional lower iteration budget; cannot exceed the selected profile's cap.",
-    ),
-    complexity: int = typer.Option(
-        3,
-        "--complexity",
-        min=1,
-        max=5,
-        help="Declared task complexity from 1 to 5.",
-    ),
-    urgency: str = typer.Option(
-        "batch",
-        "--urgency",
-        help="Task urgency: realtime, batch, or background.",
-    ),
-    final_review: bool = typer.Option(
-        False,
-        "--final-review",
-        help="Require deep mode for final review work.",
-    ),
+    max_pages: int = typer.Option(3, "--max-pages", min=1, max=10),
+    per_page: int = typer.Option(100, "--per-page", min=1, max=100),
+    timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
 ) -> None:
-    """Resolve an adaptive execution profile without modifying a repository."""
-    from repoforge.execution_profiles import ExecutionProfilePlanner
+    """Discover public GitHub repositories and merge metadata into the local Repos Box."""
+    from repoforge.repo_inventory import (
+        discover_github_repositories,
+        load_repository_inventory,
+        merge_repository_inventory,
+        save_repository_inventory,
+    )
 
     try:
-        plan = ExecutionProfilePlanner().resolve(
-            profile=mode,
-            stop_after=stop_after,
-            evolution=evolution,
-            max_minutes=max_minutes,
-            max_iterations=max_iterations,
-            complexity=complexity,
-            urgency=urgency,
-            is_final=final_review,
+        discovered = discover_github_repositories(
+            query,
+            token=token,
+            timeout=timeout,
+            max_pages=max_pages,
+            per_page=per_page,
         )
-    except ValueError as exc:
-        typer.echo(f"Execution profile error: {exc}", err=True)
+        existing = load_repository_inventory(output)
+        merged = merge_repository_inventory(existing, discovered["repositories"])
+        save_repository_inventory(output, merged)
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Repository discovery failed safely: {exc}", err=True)
         raise typer.Exit(code=2) from exc
-    typer.echo(json.dumps(plan, indent=2, ensure_ascii=False))
+
+    report = {
+        "query": discovered["query"],
+        "discovered_count": discovered.get("returned_count", len(discovered["repositories"])),
+        "inventory_total": len(merged),
+        "pages_fetched": discovered["pages_fetched"],
+        "total_count_reported": discovered["total_count_reported"],
+        "partial": discovered["partial"],
+        "output": str(output.expanduser()),
+        "repositories": merged,
+    }
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
 
 
 @app.command("models")
 def models_command(
-    catalog: Path = typer.Option(
+    query: str = typer.Argument("", help="Optional model ID/name search text."),
+    provider: str | None = typer.Option(None, "--provider", help="Filter by provider."),
+    refresh: bool = typer.Option(
+        False,
+        "--refresh",
+        help="Fetch public provider catalogues; offline unless --refresh is set.",
+    ),
+    output: Path = typer.Option(
         Path("data/discovered_models.json"),
-        "--catalog",
-        help="Read-only model catalogue JSON path.",
+        "--output",
+        help="Local model catalogue path.",
     ),
-    provider: str | None = typer.Option(
-        None,
-        "--provider",
-        help="Filter by provider, for example openrouter or huggingface.",
-    ),
-    query: str | None = typer.Option(
-        None,
-        "--query",
-        "-q",
-        help="Search exact model IDs, names, and provider names.",
-    ),
-    limit: int = typer.Option(50, "--limit", min=1, max=500),
+    timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
 ) -> None:
-    """Browse discovered model IDs; catalogue entries are not automatically enabled."""
-    from repoforge.model_discovery import load_catalog
+    """Search the local model catalogue; refresh from public sources only when requested."""
+    from repoforge.model_discovery import discover_models, load_catalog, merge_catalog, save_catalog
 
     try:
-        records = load_catalog(catalog)
-    except (OSError, ValueError) as exc:
-        typer.echo(f"Could not read model catalogue: {exc}", err=True)
+        records = load_catalog(output)
+        if refresh:
+            records = merge_catalog(records, discover_models(timeout=timeout))
+            save_catalog(output, records)
+        query_value = query.casefold().strip()
+        provider_value = provider.casefold().strip() if provider else ""
+        matches = [
+            row
+            for row in records
+            if (not provider_value or str(row.get("provider", "")).casefold() == provider_value)
+            and (
+                not query_value
+                or query_value
+                in " ".join(
+                    str(row.get(field, "")) for field in ("provider", "model_id", "name")
+                ).casefold()
+            )
+        ]
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Model catalogue operation failed safely: {exc}", err=True)
         raise typer.Exit(code=2) from exc
 
-    provider_filter = provider.casefold().strip() if provider else None
-    query_filter = query.casefold().strip() if query else None
-    matches = []
-    for row in records:
-        row_provider = str(row.get("provider", ""))
-        model_id = str(row.get("model_id", ""))
-        name = str(row.get("name", ""))
-        if provider_filter and row_provider.casefold() != provider_filter:
-            continue
-        searchable = " ".join((row_provider, model_id, name)).casefold()
-        if query_filter and query_filter not in searchable:
-            continue
-        matches.append(
-            {
-                "provider": row_provider,
-                "model_id": model_id,
-                "name": name or model_id,
-                "modalities": row.get("modalities", []),
-                "context_length": row.get("context_length"),
-                "status": row.get("status", "unknown"),
-                "enabled": bool(row.get("enabled", False)),
-                "catalog_only": bool(row.get("catalog_only", False)),
-                "source": row.get("source"),
-                "discovered_at": row.get("discovered_at"),
-            }
-        )
-    matches.sort(key=lambda row: (row["provider"].casefold(), row["model_id"].casefold()))
-    typer.echo(
-        json.dumps(
-            {
-                "catalog": str(catalog),
-                "total": len(matches),
-                "shown": min(len(matches), limit),
-                "models": matches[:limit],
-                "note": "Discovery metadata only; entries are not enabled or benchmark-qualified.",
-            },
-            indent=2,
-            ensure_ascii=False,
-        )
-    )
+    report = {
+        "catalog_total": len(records),
+        "matching_count": len(matches),
+        "refreshed": refresh,
+        "models": matches,
+    }
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))

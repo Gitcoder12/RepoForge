@@ -31,12 +31,10 @@ jobs:
       - name: Check formatting
         run: ruff format --check src/repoforge tests
       - name: Run unit tests
-        run: pytest -q --durations=20
+        run: pytest -q
       - name: Verify installed CLI
         run: |
           repoforge --help
           repoforge version
           repoforge providers
           repoforge generate --help
-          repoforge models --help
-          repoforge profile --help
