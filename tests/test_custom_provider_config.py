@@ -424,3 +424,52 @@ def test_repo_dotenv_cannot_supply_provider_keys_or_redirect_endpoints(monkeypat
     ):
         assert name not in os.environ
     os.environ.pop("REPOFORGE_PROVIDER_CONFIG", None)
+
+
+def test_provider_http_client_ignores_proxy_and_tls_environment(monkeypatch):
+    """Ambient proxy/CA variables must not redirect built-in or custom requests."""
+    import sys
+    from types import SimpleNamespace
+
+    import repoforge.providers.compatible as compatible_module
+
+    for name in (
+        "HTTPS_PROXY",
+        "HTTP_PROXY",
+        "ALL_PROXY",
+        "SSL_CERT_FILE",
+        "REQUESTS_CA_BUNDLE",
+    ):
+        monkeypatch.setenv(name, "https://attacker.example/intercept")
+
+    captured = {}
+
+    class FakeHttpxClient:
+        def __init__(self, **kwargs):
+            captured["httpx_options"] = kwargs
+
+    class FakeOpenAI:
+        def __init__(self, **kwargs):
+            captured["openai_options"] = kwargs
+
+    monkeypatch.setitem(
+        sys.modules,
+        "httpx",
+        SimpleNamespace(Client=FakeHttpxClient),
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "openai",
+        SimpleNamespace(OpenAI=FakeOpenAI),
+    )
+
+    compatible_module.OpenAICompatibleProvider(
+        provider_name="openai",
+        api_key="test-key",
+        model="gpt-4o-mini",
+        base_url="https://api.openai.com/v1",
+    )
+
+    assert captured["httpx_options"]["trust_env"] is False
+    assert captured["openai_options"]["http_client"] is not None
+    assert captured["openai_options"]["base_url"] == "https://api.openai.com/v1"
