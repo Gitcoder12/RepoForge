@@ -207,10 +207,11 @@ def _load_environment() -> None:
         from dotenv import dotenv_values
     except ImportError:
         return
-    # Repository .env is untrusted: never load credentials or endpoint overrides.
-    sensitive = {"OPENAI_BASE_URL", "OPENAI_API_BASE"}
+    # Repository .env is untrusted. Load only the one non-secret setting the
+    # provider factory needs; ignore proxy, TLS, credentials, and all other knobs.
+    allowed_names = {"REPOFORGE_PROVIDER_CONFIG"}
     for name, value in dotenv_values(Path.cwd() / ".env").items():
-        if value is None or name in sensitive or name.endswith("_API_KEY"):
+        if value is None or name not in allowed_names:
             continue
         os.environ.setdefault(name, value)
 
