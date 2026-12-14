@@ -177,6 +177,6 @@ def test_write_rechecks_target_before_mutation(
     )
 
     assert result["status"] == "rolled_back"
-    assert calls == 3
+    assert calls == 4
     assert not (tmp_path / "new.txt").exists()
     assert result["completed"] == 0

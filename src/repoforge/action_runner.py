@@ -151,6 +151,10 @@ class ActionRunner:
         for target, snapshot in reversed(list(snapshots.items())):
             temporary_path: str | None = None
             try:
+                relative_target = target.relative_to(self.repo_path)
+                current_target = self._resolve_target(relative_target.as_posix())
+                if current_target != target:
+                    raise SecurityError("rollback target changed after mutation preflight")
                 if snapshot is None:
                     target.unlink(missing_ok=True)
                     continue
