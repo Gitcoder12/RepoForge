@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import re
 from functools import lru_cache
+import re
 
 
 _TOKEN_PATTERN = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]+")
