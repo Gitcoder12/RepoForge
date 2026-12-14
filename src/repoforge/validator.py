@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger("RepoForge.Validator")
-MAX_TEST_TIMEOUT_SECONDS = 120
 
 
 class ThreatVisitor(ast.NodeVisitor):
@@ -130,12 +129,9 @@ class Validator:
         if (
             isinstance(test_timeout, bool)
             or not isinstance(test_timeout, (int, float))
-            or not 0 < test_timeout <= MAX_TEST_TIMEOUT_SECONDS
+            or test_timeout <= 0
         ):
-            raise ValueError(
-                "test_timeout must be greater than 0 and at most "
-                f"{MAX_TEST_TIMEOUT_SECONDS} seconds"
-            )
+            raise ValueError("test_timeout must be a positive number")
 
         logger.info(
             "Validating Python files (targets=%s)",
