@@ -1,6 +1,8 @@
 import ast
 import asyncio
 import logging
+import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -13,10 +15,18 @@ class ThreatVisitor(ast.NodeVisitor):
     def __init__(self) -> None:
         self.threats: list[str] = []
 
+    NETWORK_METHODS = {
+        "requests": {"get", "post", "put", "patch", "delete", "head", "options", "request", "send"},
+        "urllib": {"urlopen", "urlretrieve"},
+        "socket": {"connect", "connect_ex", "send", "sendall", "create_connection"},
+        "http": {"request", "connect"},
+    }
+
     @staticmethod
     def _root_name(node: ast.AST) -> str | None:
-        while isinstance(node, ast.Attribute):
-            node = node.value
+        """Resolve a dotted call root, including chained calls such as Session().get()."""
+        while isinstance(node, (ast.Attribute, ast.Call, ast.Subscript)):
+            node = node.value if isinstance(node, (ast.Attribute, ast.Subscript)) else node.func
         return node.id if isinstance(node, ast.Name) else None
 
     def visit_Call(self, node: ast.Call) -> None:
@@ -30,7 +40,7 @@ class ThreatVisitor(ast.NodeVisitor):
         elif isinstance(function, ast.Attribute):
             root = self._root_name(function.value)
             attribute = function.attr
-            if root in ("requests", "urllib", "socket", "http"):
+            if root in self.NETWORK_METHODS and attribute in self.NETWORK_METHODS[root]:
                 self.threats.append(
                     f"REVIEW: Network operation '{root}.{attribute}' at line {node.lineno}"
                 )
@@ -173,8 +183,17 @@ class Validator:
                     continue
                 candidates.append(resolved)
 
-        for file_path in candidates:
-            results.append(self._check_syntax(file_path))
+        # AST parsing and file reads are independent. Keep tiny validations
+        # sequential to avoid executor overhead; fan out larger scans with a
+        # bounded worker count and executor.map's stable input ordering.
+        if len(candidates) >= 8:
+            workers = min(32, (os.cpu_count() or 1) + 4, len(candidates))
+            with ThreadPoolExecutor(
+                max_workers=workers, thread_name_prefix="repoforge-validate"
+            ) as pool:
+                results.extend(pool.map(self._check_syntax, candidates))
+        else:
+            results.extend(self._check_syntax(path) for path in candidates)
 
         failed = [item for item in results if not item["passed"]]
         if invalid_paths or failed:
