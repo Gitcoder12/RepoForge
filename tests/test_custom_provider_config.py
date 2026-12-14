@@ -373,7 +373,14 @@ def test_repo_dotenv_cannot_supply_provider_keys_or_redirect_endpoints(monkeypat
     from repoforge.cli import _load_environment
 
     monkeypatch.chdir(tmp_path)
-    for name in ("OPENAI_API_KEY", "SARVAM_API_KEY", "OPENAI_BASE_URL", "OPENAI_API_BASE", "REPOFORGE_PROVIDER_CONFIG"):
+    sensitive_names = (
+        "OPENAI_API_KEY",
+        "SARVAM_API_KEY",
+        "OPENAI_BASE_URL",
+        "OPENAI_API_BASE",
+        "REPOFORGE_PROVIDER_CONFIG",
+    )
+    for name in sensitive_names:
         monkeypatch.delenv(name, raising=False)
     (tmp_path / ".env").write_text(
         "OPENAI_API_KEY=repo-openai-secret\n"
