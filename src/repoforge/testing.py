@@ -38,9 +38,6 @@ MAX_OUTPUT_BYTES = 8_000
 class TestForge:
     """Detect conventional test runners and execute them only after opt-in."""
 
-    # Prevent pytest from treating this imported helper as a test class.
-    __test__ = False
-
     def __init__(self, repo_path: str | Path = ".", *, max_files: int = DEFAULT_MAX_FILES) -> None:
         self.repo_path = Path(repo_path).expanduser().resolve()
         if not self.repo_path.is_dir():
@@ -390,14 +387,6 @@ class TestForge:
         reader.join(timeout=2)
         output = output_tail.decode("utf-8", errors="replace")
         status = "timed_out" if timed_out else ("passed" if return_code == 0 else "failed")
-        diagnostic_code = None
-        if status == "failed" and not output.strip():
-            diagnostic_code = "empty_failure_output"
-            output = (
-                "No stdout/stderr was captured. "
-                f"The process exited with code {return_code}; inspect runner availability, "
-                "test discovery, and process startup."
-            )
         result = {
             **item,
             "status": status,
@@ -405,7 +394,6 @@ class TestForge:
             "duration_seconds": round(time.monotonic() - started, 3),
             "output": output,
             "output_truncated": output_truncated[0],
-            "diagnostic_code": diagnostic_code,
         }
         return result
 
