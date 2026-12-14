@@ -1,103 +1,132 @@
-"""Explicit provider registry for the installable RepoForge package."""
+"""Environment-driven provider construction and model discovery."""
 
 from __future__ import annotations
 
 import os
 from typing import Any
 
-from .compatible import OpenAICompatibleProvider
-from .errors import ProviderConfigurationError
+from dotenv import load_dotenv
+
+from repoforge.base import BaseProvider
+from repoforge.providers.anthropic import AnthropicProvider
+from repoforge.providers.openai_compatible import OpenAICompatibleProvider
+
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
 
-PROVIDER_DEFINITIONS: dict[str, dict[str, Any]] = {
-    "deepseek": {
-        "env": "DEEPSEEK_API_KEY",
-        "base_url": "https://api.deepseek.com",
-        "model": "deepseek-flash",
-        "kind": "remote",
-    },
-    "openai": {
-        "env": "OPENAI_API_KEY",
-        "base_url": None,
-        "model": "gpt-4o-mini",
-        "kind": "remote",
-    },
-    "openrouter": {
-        "env": "OPENROUTER_API_KEY",
-        "base_url": "https://openrouter.ai/api/v1",
-        "model": "openrouter/auto",
-        "kind": "remote",
-    },
-    "groq": {
-        "env": "GROQ_API_KEY",
-        "base_url": "https://api.groq.com/openai/v1",
-        "model": "openai/gpt-oss-120b",
-        "kind": "remote",
-    },
-    "ollama": {
-        "env": None,
-        "base_url": "http://localhost:11434/v1",
-        "model": "llama3.2",
-        "kind": "local",
-    },
-}
+def create_provider(
+    provider: str = "openrouter",
+    *,
+    model: str | None = None,
+    api_key: str | None = None,
+    base_url: str | None = None,
+    timeout: float = 90.0,
+    max_retries: int = 2,
+) -> BaseProvider:
+    """Create a provider using explicit arguments first, then environment settings.
 
-
-class ProviderFactory:
-    """Build only the provider explicitly requested by the caller.
-
-    A missing key, exhausted quota, auth failure, or connection error is never
-    converted into mock output or an implicit paid-provider switch.
+    OpenRouter exposes a broad model catalog through one OpenAI-compatible endpoint.
+    Other OpenAI-compatible gateways can be configured with a base URL.
     """
+    load_dotenv()
+    name = provider.strip().lower()
 
-    def list_status(self) -> list[dict[str, Any]]:
-        """Return provider readiness without revealing credential values."""
-        status = []
-        for name, definition in PROVIDER_DEFINITIONS.items():
-            env_name = definition["env"]
-            configured = bool(os.getenv(env_name, "").strip()) if env_name else True
-            status.append(
-                {
-                    "name": name,
-                    "configured": configured,
-                    "kind": definition["kind"],
-                    "credential_variable": env_name,
-                }
-            )
-        return status
-
-    def get(
-        self,
-        provider_name: str,
-        *,
-        model: str | None = None,
-        timeout: float = 45.0,
-    ) -> OpenAICompatibleProvider:
-        """Construct the named provider or fail with an actionable error."""
-        name = provider_name.strip().lower() if isinstance(provider_name, str) else ""
-        definition = PROVIDER_DEFINITIONS.get(name)
-        if definition is None:
-            supported = ", ".join(PROVIDER_DEFINITIONS)
-            raise ProviderConfigurationError(
-                f"Unknown provider '{provider_name}'. Supported providers: {supported}."
-            )
-
-        env_name = definition["env"]
-        if env_name:
-            api_key = os.getenv(env_name, "").strip()
-            if not api_key:
-                raise ProviderConfigurationError(
-                    f"{name} is not configured. Set {env_name}; no mock response will be used."
-                )
-        else:
-            # OpenAI-compatible local servers require a non-empty SDK token,
-            # but Ollama does not use it for authentication.
-            api_key = "ollama-local"
-
+    if name == "openrouter":
+        key = api_key or os.getenv("OPENROUTER_API_KEY")
+        selected_model = model or os.getenv("OPENROUTER_MODEL", "openrouter/auto")
+        if not key:
+            raise ValueError("Set OPENROUTER_API_KEY or pass api_key")
+        headers: dict[str, str] = {}
+        referer = os.getenv("OPENROUTER_HTTP_REFERER")
+        title = os.getenv("OPENROUTER_APP_TITLE", "RepoForge")
+        if referer:
+            headers["HTTP-Referer"] = referer
+        if title:
+            headers["X-Title"] = title
         return OpenAICompatibleProvider(
-            provider_name=name,
-            api_key=api_key,
-            base_url=definition["base_url"],
-            model=model or definition["model"],
+            api_key=key,
+            model=selected_model,
+            base_url=base_url or os.getenv("OPENROUTER_BASE_URL", OPENROUTER_BASE_URL),
+            provider_name="openrouter",
+            default_headers=headers,
             timeout=timeout,
+            max_retries=max_retries,
         )
+
+    if name == "openai":
+        key = api_key or os.getenv("OPENAI_API_KEY")
+        selected_model = model or os.getenv("OPENAI_MODEL")
+        if not key:
+            raise ValueError("Set OPENAI_API_KEY or pass api_key")
+        if not selected_model:
+            raise ValueError("Set OPENAI_MODEL or pass --model")
+        return OpenAICompatibleProvider(
+            api_key=key,
+            model=selected_model,
+            base_url=base_url or os.getenv("OPENAI_BASE_URL"),
+            provider_name="openai",
+            timeout=timeout,
+            max_retries=max_retries,
+        )
+
+    if name == "anthropic":
+        key = api_key or os.getenv("ANTHROPIC_API_KEY")
+        selected_model = model or os.getenv("ANTHROPIC_MODEL")
+        if not key:
+            raise ValueError("Set ANTHROPIC_API_KEY or pass api_key")
+        if not selected_model:
+            raise ValueError("Set ANTHROPIC_MODEL or pass --model")
+        return AnthropicProvider(
+            api_key=key,
+            model=selected_model,
+            timeout=timeout,
+            max_retries=max_retries,
+        )
+
+    if name in {"openai-compatible", "compatible"}:
+        key = api_key or os.getenv("REPOFORGE_API_KEY") or "local-no-key"
+        selected_model = model or os.getenv("REPOFORGE_MODEL")
+        endpoint = base_url or os.getenv("REPOFORGE_BASE_URL")
+        if not endpoint:
+            raise ValueError("Set REPOFORGE_BASE_URL or pass --base-url")
+        if not selected_model:
+            raise ValueError("Set REPOFORGE_MODEL or pass --model")
+        return OpenAICompatibleProvider(
+            api_key=key,
+            model=selected_model,
+            base_url=endpoint,
+            provider_name="openai-compatible",
+            timeout=timeout,
+            max_retries=max_retries,
+        )
+
+    raise ValueError(
+        "Unsupported provider. Choose openrouter, openai, anthropic, or openai-compatible."
+    )
+
+
+def provider_status() -> list[dict[str, Any]]:
+    """Return configuration status without exposing API keys or secret values."""
+    load_dotenv()
+    return [
+        {
+            "provider": "openrouter",
+            "configured": bool(os.getenv("OPENROUTER_API_KEY")),
+            "model": os.getenv("OPENROUTER_MODEL", "openrouter/auto"),
+        },
+        {
+            "provider": "openai",
+            "configured": bool(os.getenv("OPENAI_API_KEY") and os.getenv("OPENAI_MODEL")),
+            "model": os.getenv("OPENAI_MODEL") or "(set OPENAI_MODEL)",
+        },
+        {
+            "provider": "anthropic",
+            "configured": bool(os.getenv("ANTHROPIC_API_KEY") and os.getenv("ANTHROPIC_MODEL")),
+            "model": os.getenv("ANTHROPIC_MODEL") or "(set ANTHROPIC_MODEL)",
+        },
+        {
+            "provider": "openai-compatible",
+            "configured": bool(os.getenv("REPOFORGE_BASE_URL") and os.getenv("REPOFORGE_MODEL")),
+            "model": os.getenv("REPOFORGE_MODEL") or "(set REPOFORGE_MODEL)",
+        },
+    ]
