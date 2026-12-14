@@ -155,10 +155,10 @@ def validate(
         "--test-timeout",
         min=1,
         max=1800,
-        help="Maximum seconds to wait when --run-tests is enabled.",
+        help="Request target test execution (currently blocked pending verified OS isolation).",
     ),
 ) -> None:
-    """Run static validation; target tests require explicit --run-tests opt-in."""
+    """Run static validation; --run-tests is blocked pending verified OS isolation."""
     import asyncio
 
     result = asyncio.run(

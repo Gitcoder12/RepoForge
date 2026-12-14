@@ -109,6 +109,7 @@ def test_key_snapshot_marks_unavailable_when_quota_fields_are_invalid(monkeypatc
     result = usage_meter.openrouter_key_snapshot("test-secret")
     assert result == {"status": "invalid_quota_metadata"}
 
+
 def test_key_snapshot_rejects_non_finite_usage_metadata(monkeypatch):
     monkeypatch.setattr(
         usage_meter,

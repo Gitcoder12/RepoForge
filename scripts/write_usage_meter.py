@@ -11,6 +11,22 @@ from pathlib import Path
 from repoforge.usage_meter import openrouter_key_snapshot
 
 
+def _safe_count(value: object) -> int:
+    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+        return value
+    return 0
+
+
+def _safe_latency(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        return None
+    return number if math.isfinite(number) and number >= 0 else None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--results", type=Path, required=True)
@@ -48,28 +64,25 @@ def main() -> int:
                 or "HTTP 429" in str(case.get("detail", ""))
             )
         ]
+        provider = result.get("provider")
+        model = result.get("model")
+        evaluation_status = result.get("status", "not_run")
         model_rows.append(
             {
-                "provider": result.get("provider") if isinstance(result.get("provider"), str) else None,
-                "model": result.get("model") if isinstance(result.get("model"), str) else None,
-                "evaluation_status": result.get("status", "not_run"),
-                "passed": result.get("passed", 0)
-                if isinstance(result.get("passed", 0), int) and not isinstance(result.get("passed", 0), bool)
-                else 0,
-                "failed": result.get("failed", 0)
-                if isinstance(result.get("failed", 0), int) and not isinstance(result.get("failed", 0), bool)
-                else 0,
-                "errors": result.get("errors", 0)
-                if isinstance(result.get("errors", 0), int) and not isinstance(result.get("errors", 0), bool)
-                else 0,
-                "average_latency_ms": result.get("average_latency_ms")
-                if isinstance(result.get("average_latency_ms"), (int, float))
-                and not isinstance(result.get("average_latency_ms"), bool)
-                and math.isfinite(float(result.get("average_latency_ms")))
-                else None,
+                "provider": provider if isinstance(provider, str) else None,
+                "model": model if isinstance(model, str) else None,
+                "evaluation_status": (
+                    evaluation_status if isinstance(evaluation_status, str) else "not_run"
+                ),
+                "passed": _safe_count(result.get("passed", 0)),
+                "failed": _safe_count(result.get("failed", 0)),
+                "errors": _safe_count(result.get("errors", 0)),
+                "average_latency_ms": _safe_latency(result.get("average_latency_ms")),
                 "limit_hit_detected": bool(limit_errors),
                 "limit_error_cases": [
-                    case["case_id"] for case in limit_errors if isinstance(case.get("case_id"), str)
+                    case["case_id"]
+                    for case in limit_errors
+                    if isinstance(case.get("case_id"), str)
                 ],
             }
         )

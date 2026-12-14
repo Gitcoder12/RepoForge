@@ -53,7 +53,7 @@ repoforge credentials list
 | `repoforge --help` / `repoforge version` | Discover commands / show package version. |
 | `repoforge blacksmith .` | Inspect and preview; `--apply` is explicit. |
 | `repoforge test .` | Discover test commands; no execution by default. |
-| `repoforge validate .` | Static validation; `--run-tests` is explicit opt-in. |
+| `repoforge validate .` | Static validation; `--run-tests` currently fails closed pending verified OS isolation. |
 | `repoforge forge . "..."` | Read-only plan by default; provider and apply options are explicit. |
 | `repoforge providers` / `repoforge generate "..." --provider sarvam` | List provider readiness / explicitly select a provider. |
 | `repoforge credentials set|list|remove <provider>` | Manage OS-keyring credentials (requires `.[vault]`). |
@@ -97,7 +97,7 @@ Sarvam Token Factory setup, secure OS-keyring storage, and paid-route controls a
 - A write-enabled Forge run requires explicit apply intent and exact approved paths.
 - `repoforge blacksmith` previews repairs; safe create-if-absent changes require `--apply`.
 - `repoforge test` discovers commands first. TestForge execution remains blocked until a verified OS-isolation backend is available; do not run untrusted target code.
-- `repoforge validate` is static by default; `--run-tests` is an explicit opt-in for trusted repositories and is not a sandbox.
+- `repoforge validate` is static by default; `--run-tests` currently fails closed pending verified OS isolation.
 - Neither a timeout nor a sanitized subprocess environment makes arbitrary target code sandboxed.
 
 ## Configuration boundaries
