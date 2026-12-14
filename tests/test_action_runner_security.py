@@ -152,3 +152,31 @@ def test_service_account_key_path_is_blocked(tmp_path: Path) -> None:
     runner = ActionRunner(tmp_path)
     with pytest.raises(SecurityError, match="sensitive location"):
         runner._resolve_target("service-account.json")
+
+
+def test_write_rechecks_target_before_mutation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _git_repo(tmp_path)
+    runner = ActionRunner(tmp_path)
+    original_resolve = runner._resolve_target
+    calls = 0
+
+    def reject_write_time_resolution(filepath: str) -> Path:
+        nonlocal calls
+        calls += 1
+        if calls == 3:
+            raise SecurityError("symlink traversal detected")
+        return original_resolve(filepath)
+
+    monkeypatch.setattr(runner, "_resolve_target", reject_write_time_resolution)
+    result = runner.run(
+        [{"type": "create", "file": "new.txt", "content": "unsafe"}],
+        approved_paths={"new.txt"},
+        dry_run=False,
+    )
+
+    assert result["status"] == "rolled_back"
+    assert calls == 4
+    assert not (tmp_path / "new.txt").exists()
+    assert result["completed"] == 0
