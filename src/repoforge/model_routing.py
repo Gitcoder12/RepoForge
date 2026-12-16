@@ -229,3 +229,16 @@ class ModelSelector:
             )
             reason = "highest measured task quality, then reliability, then latency"
         return ModelSelection(profile=chosen[0], benchmark=chosen[1], reason=reason)
+
+
+@dataclass(frozen=True)
+class RoutedGeneration:
+    """Generated text with the benchmark evidence and measured route latency."""
+
+    text: str
+    provider: str
+    model: str
+    latency_ms: float
+    benchmark_sample_count: int
+    benchmark_suite_version: str
+    selection_reason: str
