@@ -82,5 +82,8 @@ def test_discovery_rejects_invalid_limits(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="max_repositories"):
         discover_repositories(tmp_path, max_repositories=0)
 
+    with pytest.raises(ValueError, match="max_repositories"):
+        discover_repositories(tmp_path, max_repositories=31)
+
     with pytest.raises(ValueError, match="max_depth"):
         discover_repositories(tmp_path, max_depth=-1)
