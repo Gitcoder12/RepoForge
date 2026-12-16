@@ -5,7 +5,7 @@
 **Versioning rule:** 0.x numbers are software/package development versions. V1–V6 are product roadmap generations, not published package releases. They must never be used interchangeably.
 
 
-## Current verified status — 2026-12-06
+## Current verified status — 2026-12-16
 
 **Package version:** `0.6.0` in `pyproject.toml`. This is development metadata, not evidence of a stable release. No release tag was verified in this review.
 
@@ -582,84 +582,48 @@ The goal is to reduce repetitive engineering work while improving software quali
 
 ---
 
-## AI-maintained project notes (secondary — 2026-11-13)
+## Unified branch engineering update — 2026-12-16
 
-This section supplements the maintainer-authored README above; it does not replace or certify the original claims.
+The shared working branch is `unified`. `main` remains the stable baseline; this update describes the working branch and is not a stable release claim.
 
-- The current source tree, runtime data and tests are the implementation source of truth. Draft PRs and roadmap items are not shipped features.
-- Preserve real and maintainer-provided data. Never silently substitute synthetic or placeholder records; isolate and label test fixtures.
-- Verify installation, execution, tests and claims against the exact current commit before presenting the project to recruiters, researchers or professors.
-- See [MODEL_AUDIT_ROUTER.md](MODEL_AUDIT_ROUTER.md) for independent review instructions and the merge gate.
+### Cross-repository scan
 
+`repoforge-cross-scan` discovers local Git repositories within bounded depth and repository-count limits, then uses the existing Megazord engine to produce integration hypotheses.
 
-### Proposed implementation changes — not merged as of 2026-11-13
-
-The following work is in open pull requests and must not be presented as current default-branch functionality until merged and re-tested:
-
-- [PR #3](https://github.com/Gitcoder12/RepoForge/pull/3) proposes recovery of the canonical installable `src/repoforge` package, a `repoforge` CLI for version/help/repository validation, offline mock-provider primitives, structured logging, and stricter CI. Its branch README explicitly says the legacy autonomous `forge` command is not yet wired into the canonical CLI and that provider integrations are not yet exposed.
-- [PR #5](https://github.com/Gitcoder12/RepoForge/pull/5) proposes coding/research/reviewer agents and a five-stage, human-approved prompt assembly workflow. Its worklog states that branch test/format verification is pending and that this workflow does not automatically modify repositories or certify production readiness.
-
-Review each PR's exact head and CI before relying on these features. The original maintainer-authored README above is retained for historical continuity; claims about the scanner, quality scoring, tested repositories, and autonomous execution must be checked against the actual default-branch code before recruiters or users are told those features work.
-
----
-
-## Engineering Audit & Handover — 2026-11-17
-
-**Reviewed commit:** `7fb348b7f0fcde7032ba355d46adc7d5722d11b5` (`main`). Static inspection covered `pipeline.py` and `action_runner.py`; tests were not executed.
-
-### Confirmed findings
-- `ActionRunner` accepts `create`, `modify`, and `delete` actions. The delete path is an available destructive capability and must remain behind explicit, reviewable authorization; a dry-run default alone is not a sufficient production safety boundary.
-- `RepoForgePipeline.run()` attempts a Git checkpoint, but if checkpoint creation fails it logs a warning and continues toward action execution. This weakens the stated rollback/safety guarantee.
-- When non-dry-run validation fails, the pipeline calls rollback; the inspected path does not establish that rollback itself is guaranteed to succeed or that the repository is restored byte-for-byte.
-- The action runner contains repository-root path confinement checks, which are valuable safeguards; retain and test them.
-
-### Next actions
-1. Make checkpoint failure a hard stop for every write-capable run.
-2. Require explicit approval for destructive actions and default to deny deletion; log the exact target and obtain a fresh confirmation.
-3. Test traversal/symlink escapes, dry-run behavior, checkpoint failure, validator failure, rollback failure, and partial action errors.
-
-**Verification status:** static source inspection only; full test suite, live model workflow, rollback behavior, and end-to-end execution remain unverified.
-
-
----
-
-## Real model provider runtime — development PR
-
-The installable `src/repoforge` package now has an explicit OpenAI-compatible provider runtime for DeepSeek, OpenAI, OpenRouter, Groq, and a local Ollama endpoint. The DeepSeek default is `deepseek-flash`; the Groq default is `openai/gpt-oss-120b`. Both were checked against their providers' current model documentation on 2026-11-17.
-
-Install the provider SDK:
-
-```bash
-pip install -e ".[providers]"
+```powershell
+repoforge-cross-scan "C:\Users\satvik\Projects" --max-repositories 30 --max-depth 3 --top 10
 ```
 
-Configure the matching environment variable (for example, `DEEPSEEK_API_KEY`) and inspect readiness without displaying credential values:
+The first version is local-workspace only. It does not authenticate to GitHub, clone remote repositories, execute source code or tests, or modify files. Scores are heuristic suggestions, not compatibility probabilities.
 
-```bash
-repoforge providers
-```
+### Mutation safety
 
-Send a single prompt to an explicitly selected provider:
+- Mutation plans are preflighted before the first write.
+- Sensitive credential/configuration paths and GitHub workflow files are denied by the default policy.
+- Duplicate target paths are blocked before execution.
+- Failed batches restore original file contents and permissions; newly created files are removed.
+- Symlink targets are rejected.
+- Non-dry-run writes still require a clean Git working tree, an unprotected branch, and exact path approval.
 
-```bash
-repoforge generate "Review this Python function for correctness and performance" --provider deepseek
-```
+This is application-level rollback, not a crash-proof transaction or an OS sandbox. Do not execute untrusted repository tests as though TestForge were a security boundary.
 
-Use `--model`, `--timeout`, and `--max-tokens` to control the request. For DeepSeek's higher-capability V4-Pro model, select `--model deepseek-v4-pro` explicitly. Provider quota exhaustion, authentication errors, timeouts, and connection failures are reported explicitly. SDK retries are disabled, and RepoForge does not silently substitute mock output or switch to another paid provider. Choose another provider deliberately with `--provider`.
+### Provider runtime and evidence-based routing
 
-The CLI builds and enables the selected adapter through `AIOrchestrator`, so the same explicit provider-selection contract is available to programmatic orchestration. This is still a single-request provider runtime, not yet the autonomous repository-editing `forge` workflow. It must pass CI and review before it is treated as part of the released default branch.
+The provider registry supports explicitly selected OpenAI-compatible providers, local Ollama, Azure Foundry, and user-defined endpoints. Remote custom endpoints require HTTPS; credentials remain in environment variables. `repoforge providers` reports readiness without displaying secret values.
 
+`AIOrchestrator.generate_for_task` selects only benchmark-qualified models using measured task quality, reliability and latency. It requires the selected provider to be registered and enabled, does not allow callers to override the selected model, and does not silently fall back. Cost is reported separately rather than used to lower the quality/reliability bar.
 
-## Explicit standby model routing
+Standby routing is explicit. Transient connection, timeout and invalid-response failures may use configured standby providers; authentication/configuration/request failures stop. Persistent circuit-breaker state is stored locally in SQLite. A standby model is not guaranteed to be semantically equivalent to the primary model.
 
-Use an explicitly configured primary and ordered standby providers. Transient connection, timeout and unusable-response failures may trigger standby. Authentication/configuration/request failures stop; quota fallback is opt-in because it can incur extra cost. No implicit mock fallback is used.
+### Remaining limits
 
-```bash
-repoforge generate "Review this patch" --provider deepseek --standby openai --standby groq
-repoforge generate "Review this patch" --route-config configs/model_failover.json
-```
+- No OS-level sandbox for untrusted test/build execution.
+- Cross-scan is local only; a GitHub-wide remote registry/access broker is not implemented.
+- Benchmark evidence is task- and suite-specific; synthetic or small-sample results must be labeled.
+- RepoRank scores are repository-hygiene heuristics, not code-quality or security certifications.
+- Human review remains required for changes and releases.
 
-See `configs/model_failover.json` for the sample route policy. Standby routing is not a guarantee that different models are semantically equivalent; quality checks, cost budgets and data-residency rules remain operator responsibilities.
+**Verification:** the updated CI workflow is running against the exact `unified` head. Do not treat this branch as release-ready until the full matrix and rollback/routing regression tests pass.
 
 ---
 
