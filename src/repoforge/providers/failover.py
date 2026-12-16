@@ -40,6 +40,7 @@ class ProviderAttempt:
     model: str
     status: str
     error_type: str | None = None
+    retryable: bool = False
 
 
 @dataclass(frozen=True)
@@ -172,9 +173,15 @@ class StandbyProviderPool:
                         model=model,
                         status="failed",
                         error_type=type(exc).__name__,
+                        retryable=self._is_retryable(exc),
                     )
                 )
                 if not self._is_retryable(exc):
+                    # Preserve preceding transient attempts for the resilience layer.
+                    try:
+                        setattr(exc, "attempts", tuple(attempts))
+                    except (AttributeError, TypeError):
+                        pass
                     raise
                 if index == len(self.route) - 1:
                     raise ProviderFailoverExhaustedError(tuple(attempts)) from exc
@@ -187,6 +194,7 @@ class StandbyProviderPool:
                         model=model,
                         status="failed",
                         error_type="InvalidProviderResponse",
+                        retryable=True,
                     )
                 )
                 if index == len(self.route) - 1:
