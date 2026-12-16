@@ -186,6 +186,15 @@ class ActionRunner:
             raise ValueError("absolute paths are not allowed")
         if any(part in {"..", ""} for part in relative.parts):
             raise ValueError("path traversal is not allowed")
+        for part in relative.parts:
+            if (
+                ":" in part
+                or part.endswith((".", " "))
+                or PureWindowsPath(part).is_reserved()
+            ):
+                raise ValueError(
+                    "Windows alternate data stream, reserved, or aliased path components are not allowed"
+                )
         candidate = self.repo_path.joinpath(*relative.parts)
         cursor = self.repo_path
         for part in relative.parts:
