@@ -253,6 +253,9 @@ def create_provider(
             timeout=timeout,
         )
     except ProviderConfigurationError as exc:
-        if isinstance(provider_name, str) and provider_name.strip().lower() not in PROVIDER_DEFINITIONS:
+        if (
+            isinstance(provider_name, str)
+            and provider_name.strip().lower() not in PROVIDER_DEFINITIONS
+        ):
             raise ValueError(f"Unsupported provider: {provider_name}") from exc
         raise ValueError(str(exc)) from exc
