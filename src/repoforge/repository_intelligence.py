@@ -4,13 +4,13 @@ This module never executes target-repository code. Its audit findings are heuris
 signals, not security or quality certifications.
 """
 
-from collections import Counter
-from datetime import datetime, timezone
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
+from collections import Counter
+from datetime import datetime, timezone
+from pathlib import Path
 from urllib.parse import urlparse
 
 
