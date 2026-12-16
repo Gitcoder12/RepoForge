@@ -197,7 +197,7 @@ def test_blacksmith_gitignore_repair_is_safe_but_not_language_specific(tmp_path:
     assert result["applied"] == [{"path": ".gitignore", "status": "created"}]
     ignore_text = ignore_file.read_text(encoding="utf-8")
 
-    # Current generic adapter covers Python/JavaScript conventions, not Rust's
-    # target directory. This is a known cross-language repair gap, not a test failure.
-    assert "target/" not in ignore_text
+    # A single-language Rust repository receives stack-specific safe ignores.
+    assert "/target/" in ignore_text
+    assert "**/*.rs.bk" in ignore_text
     assert ".venv/" in ignore_text
