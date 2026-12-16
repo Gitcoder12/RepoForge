@@ -377,13 +377,21 @@ class Blacksmith:
         snapshot = self.inspect() if snapshot is None else snapshot
         repairs: list[dict[str, Any]] = []
         if not snapshot["signals"]["gitignore"]:
+            gitignore_content = GENERIC_GITIGNORE
+            detected_languages = {
+                str(language).casefold() for language in snapshot.get("languages", {})
+            }
+            if "rust" in detected_languages:
+                gitignore_content += "\n# Rust build output\n/target/\n"
+            if detected_languages.intersection({"c", "c++", "cpp"}):
+                gitignore_content += "\n# C/C++ build output\n/build/\nCMakeFiles/\n*.o\n*.a\n"
             repairs.append(
                 {
                     "path": ".gitignore",
                     "operation": "create_if_absent",
-                    "reason": ("Add ignores for local environments, caches, and build output"),
+                    "reason": ("Add language-aware ignores for local environments, caches, and build output"),
                     "safe_to_apply": True,
-                    "content": GENERIC_GITIGNORE,
+                    "content": gitignore_content,
                 }
             )
         if not snapshot["signals"]["ci"] and snapshot["languages"]:
