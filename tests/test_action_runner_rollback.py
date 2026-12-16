@@ -198,7 +198,9 @@ def test_hard_link_target_cannot_modify_file_outside_repository(tmp_path):
     assert external_target.read_text(encoding="utf-8") == "outside baseline"
 
 
-def test_modify_uses_atomic_replace_and_preserves_original_on_replace_failure(tmp_path, monkeypatch):
+def test_modify_uses_atomic_replace_and_preserves_original_on_replace_failure(
+    tmp_path, monkeypatch
+):
     _git_repo(tmp_path)
     target = tmp_path / "tracked.txt"
     original = target.read_bytes()
