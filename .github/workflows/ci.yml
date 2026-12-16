@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, unified]
   pull_request:
-    branches: [main, fix/canonical-package-layout]
+    branches: [main, unified, fix/canonical-package-layout]
 
 permissions:
   contents: read
