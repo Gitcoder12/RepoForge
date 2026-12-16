@@ -150,6 +150,11 @@ def test_testforge_reports_timeout_and_kills_process(tmp_path: Path, monkeypatch
     fake_process = FakeProcess(["python", "-m", "pytest"], timeout=True)
 
     monkeypatch.setattr(subprocess, "Popen", lambda *args, **kwargs: fake_process)
+
+    def fail_taskkill(command, **kwargs):
+        return subprocess.CompletedProcess(command, 1, stdout=b"", stderr=b"not available")
+
+    monkeypatch.setattr(subprocess, "run", fail_taskkill)
     report = TestForge(tmp_path).run(execute=True, timeout=2)
 
     assert report["status"] == "failed"
@@ -257,7 +262,8 @@ def test_testforge_detects_maven_tests_in_nested_module(tmp_path: Path):
 
 
 def test_testforge_detects_gradle_tests_in_nested_module(tmp_path: Path):
-    (tmp_path / "gradlew").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    wrapper_name = "gradlew.bat" if testing_module.os.name == "nt" else "gradlew"
+    (tmp_path / wrapper_name).write_text("exit /b 0\\n", encoding="utf-8")
     test_dir = tmp_path / "service" / "src" / "test" / "java"
     test_dir.mkdir(parents=True)
     (test_dir / "ServiceTest.java").write_text("class ServiceTest {}\n", encoding="utf-8")
