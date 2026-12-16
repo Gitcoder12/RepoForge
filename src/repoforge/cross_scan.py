@@ -104,9 +104,15 @@ class CrossRepositoryScanner:
             "scan_truncated": truncated,
             "analysis": None,
             "notices": [
-                "Repository discovery does not execute source code, tests, hooks, or build scripts.",
+                (
+                    "Repository discovery does not execute source code, tests, "
+                    "hooks, or build scripts."
+                ),
                 "Integration scores are heuristic hypotheses, not proof of compatibility.",
-                "Review APIs, dependency versions, data contracts, and licences before integration.",
+                (
+                    "Review APIs, dependency versions, data contracts, and licences "
+                    "before integration."
+                ),
                 "No repository files are modified.",
             ],
         }
