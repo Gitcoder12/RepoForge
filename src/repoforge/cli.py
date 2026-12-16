@@ -767,3 +767,429 @@ def favorite_remove(
         typer.echo(f"Could not remove favourite: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo("Favourite removed." if removed else "Favourite not found.")
+
+
+@app.command("forge")
+def forge_command(
+    prompt: str = typer.Argument(..., help="Prompt for the selected provider."),
+    provider: str = typer.Option("openai", "--provider", "-p"),
+    model: str | None = typer.Option(None, "--model"),
+    timeout: float = typer.Option(45.0, "--timeout", min=1.0, max=180.0),
+    max_tokens: int = typer.Option(2048, "--max-tokens", min=1, max=32768),
+) -> None:
+    """Run an explicit provider generation request."""
+    from repoforge.orchestrator import AIOrchestrator
+
+    _load_environment()
+    try:
+        orchestrator = AIOrchestrator()
+        orchestrator.register_real_provider(provider, model=model, timeout=timeout)
+        response = orchestrator.generate(
+            prompt,
+            provider=provider.strip().lower(),
+            max_tokens=max_tokens,
+        )
+    except (ValueError, RuntimeError) as exc:
+        typer.echo(f"Forge error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(response)
+
+
+@app.command("turbo")
+def turbo_command(
+    repo_path: Path = typer.Argument(..., exists=True, file_okay=False, readable=True),
+    file_path: str = typer.Argument(..., help="Repository-relative file to propose an edit for."),
+    instruction: str = typer.Argument(..., help="Requested change."),
+    provider: str = typer.Option("openai", "--provider"),
+    model: str | None = typer.Option(None, "--model"),
+    apply: bool = typer.Option(False, "--apply", help="Apply the reviewed proposal."),
+) -> None:
+    """Create a syntax-checked file edit proposal; writes require explicit --apply."""
+    from repoforge.providers.factory import ProviderFactory
+    from repoforge.turbo import apply_edit, propose_edit
+
+    _load_environment()
+    try:
+        selected_provider = ProviderFactory().get(provider, model=model)
+        proposal = propose_edit(repo_path, file_path, instruction, selected_provider)
+        typer.echo(proposal.diff)
+        if apply:
+            backup = apply_edit(proposal)
+            typer.echo(f"Applied. Backup: {backup}")
+        else:
+            typer.echo("Proposal only. No file was modified; rerun with --apply after review.")
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.echo(f"Turbo error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+
+@app.command("inspect")
+def inspect_command(
+    repo_path: Path = typer.Argument(Path("."), exists=True, file_okay=False, readable=True),
+    max_files: int = typer.Option(20_000, "--max-files", min=1, max=500_000),
+) -> None:
+    """Inspect repository hygiene without modifying or executing target code."""
+    from repoforge.blacksmith import Blacksmith
+
+    try:
+        report = Blacksmith(repo_path, max_files=max_files).inspect()
+    except ValueError as exc:
+        typer.echo(f"Inspect error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
+@app.command("scan")
+def scan_command(
+    repo_path: Path = typer.Argument(Path("."), exists=True, file_okay=False, readable=True),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Optional JSON report path."),
+    max_files: int = typer.Option(20_000, "--max-files", min=1, max=500_000),
+) -> None:
+    """Report repository hygiene signals; the score is not a security certification."""
+    from repoforge.blacksmith import Blacksmith
+
+    try:
+        report = Blacksmith(repo_path, max_files=max_files).inspect()
+    except ValueError as exc:
+        typer.echo(f"Scan error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(f"RepoForge scan: {report['name']}")
+    typer.echo(f"Files inspected: {report['files_scanned']}")
+    typer.echo(f"Repository hygiene: {report['rank']['score']}/100 ({report['rank']['grade']})")
+    typer.echo("This score is not a code-quality or security certification.")
+    if output is not None:
+        _write_json_report(output, report)
+        typer.echo(f"JSON report: {output.expanduser().resolve()}")
+
+
+@app.command("sentinel")
+def sentinel_command(
+    repo_path: Path = typer.Argument(Path("."), exists=True, file_okay=False, readable=True),
+    output: Path | None = typer.Option(None, "--output", "-o"),
+    max_files: int = typer.Option(10_000, "--max-files", min=1, max=100_000),
+    max_total_bytes: int = typer.Option(50_000_000, "--max-total-bytes", min=1),
+) -> None:
+    """Run the read-only heuristic risk-signal scanner."""
+    from repoforge.sentinel import scan_repository
+
+    try:
+        report = scan_repository(
+            repo_path,
+            max_files=max_files,
+            max_total_bytes=max_total_bytes,
+        ).to_dict()
+    except ValueError as exc:
+        typer.echo(f"Sentinel error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    rendered = json.dumps(report, indent=2, ensure_ascii=False)
+    if output is not None:
+        _write_json_report(output, report)
+    typer.echo(rendered)
+
+
+@app.command("swing")
+def swing_command(
+    repo_path: Path = typer.Argument(Path("."), exists=True, file_okay=False, readable=True),
+    apply_fixes: bool = typer.Option(False, "--apply", help="Apply safe create-if-absent repairs."),
+    max_files: int = typer.Option(20_000, "--max-files", min=1, max=500_000),
+) -> None:
+    """Run the user-facing SWING repository improvement workflow."""
+    from repoforge.swing import Swing
+
+    try:
+        report = Swing(repo_path, max_files=max_files).run(apply_fixes=apply_fixes)
+    except ValueError as exc:
+        typer.echo(f"SWING error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
+@app.command("repos")
+def repos_command(
+    query: str = typer.Argument("language:python", help="GitHub repository search query."),
+    output: Path = typer.Option(
+        Path.home() / ".repoforge" / "repositories.json",
+        "--output",
+        "-o",
+        help="Local metadata inventory destination.",
+    ),
+    max_pages: int = typer.Option(5, "--max-pages", min=1, max=10),
+    per_page: int = typer.Option(100, "--per-page", min=1, max=100),
+) -> None:
+    """Discover public GitHub repository metadata and persist an inactive local inventory."""
+    import os
+
+    from repoforge.repo_inventory import (
+        discover_github_repositories,
+        load_repository_inventory,
+        merge_repository_inventory,
+        save_repository_inventory,
+    )
+
+    token = os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN")
+    try:
+        discovered = discover_github_repositories(
+            query,
+            token=token,
+            max_pages=max_pages,
+            per_page=per_page,
+        )
+        existing = load_repository_inventory(output)
+        merged = merge_repository_inventory(existing, discovered["repositories"])
+        saved = save_repository_inventory(output, merged)
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Repository discovery failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    payload = {
+        "query": discovered["query"],
+        "partial": discovered["partial"],
+        "pages_fetched": discovered["pages_fetched"],
+        "total_count_reported": discovered["total_count_reported"],
+        "returned_count": discovered["returned_count"],
+        "inventory_total": len(merged),
+        "inventory_path": str(saved),
+        "repositories": merged,
+    }
+    typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
+
+
+@app.command("models")
+def models_command(
+    catalog: Path = typer.Option(
+        Path.home() / ".repoforge" / "discovered_models.json",
+        "--catalog",
+        help="Local discovered-model catalog; this command does not call providers.",
+    ),
+    query: str | None = typer.Option(None, "--query", "-q"),
+    provider: str | None = typer.Option(None, "--provider", "-p"),
+    limit: int = typer.Option(100, "--limit", min=1, max=1000),
+    output: Path | None = typer.Option(None, "--output", "-o"),
+) -> None:
+    """Search the local inactive model catalog without making network requests."""
+    from repoforge.model_discovery import load_catalog
+
+    try:
+        records = load_catalog(catalog)
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        typer.echo(f"Model catalog error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    filtered = []
+    for row in records:
+        if provider and str(row.get("provider", "")).casefold() != provider.casefold():
+            continue
+        searchable = " ".join(
+            str(row.get(key, "")) for key in ("provider", "model_id", "name")
+        ).casefold()
+        if query and query.casefold() not in searchable:
+            continue
+        filtered.append(row)
+    filtered.sort(
+        key=lambda row: (
+            str(row.get("provider", "")).casefold(),
+            str(row.get("model_id", "")).casefold(),
+        )
+    )
+    payload = {
+        "catalog_path": str(catalog.expanduser()),
+        "catalog_total": len(records),
+        "total": len(filtered),
+        "shown": min(len(filtered), limit),
+        "models": filtered[:limit],
+        "note": "Discovered candidates are inactive; catalog presence does not enable a provider.",
+    }
+    if output is not None:
+        _write_json_report(output, payload)
+    typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
+
+
+@app.command("models-list")
+def models_list_command(
+    provider: str = typer.Option("openrouter", "--provider", "-p"),
+    limit: int = typer.Option(100, "--limit", min=1, max=1000),
+) -> None:
+    """List model IDs from a supported provider's live model catalog."""
+    from repoforge.providers.catalog import list_models
+
+    _load_environment()
+    try:
+        models = list_models(provider)
+    except (OSError, RuntimeError, ValueError) as exc:
+        typer.echo(f"Model catalog request failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(models[:limit], indent=2, ensure_ascii=False))
+
+
+def _write_json_report(path: Path, payload: dict) -> Path:
+    destination = path.expanduser()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    temporary = destination.with_name(destination.name + ".tmp")
+    temporary.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    temporary.replace(destination)
+    return destination
+
+
+pipeline_app = typer.Typer(
+    name="pipeline",
+    help="Five-stage, human-approved project assembly pipeline.",
+    no_args_is_help=True,
+    add_completion=False,
+)
+app.add_typer(pipeline_app, name="pipeline")
+
+
+@pipeline_app.command("init")
+def pipeline_init(
+    project_name: str = typer.Option(..., "--project-name"),
+    description: str = typer.Option(..., "--description"),
+    target_environment: str = typer.Option(..., "--target-environment"),
+    stack: str = typer.Option(..., "--stack"),
+    edge_cases: str = typer.Option(..., "--edge-cases"),
+    state_file: Path = typer.Option(Path(".repoforge/assembly.json"), "--state-file"),
+) -> None:
+    """Create a new five-stage assembly state file."""
+    from repoforge.assembly import AssemblyPipeline
+
+    try:
+        pipeline = AssemblyPipeline.create(
+            state_file,
+            project_name,
+            description,
+            target_environment,
+            stack,
+            edge_cases,
+        )
+    except (OSError, ValueError) as exc:
+        typer.echo(f"Pipeline initialization failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(pipeline.status(), indent=2, ensure_ascii=False))
+
+
+@pipeline_app.command("prompt")
+def pipeline_prompt(
+    state_file: Path = typer.Option(Path(".repoforge/assembly.json"), "--state-file"),
+) -> None:
+    """Print the prompt for the current unapproved assembly stage."""
+    from repoforge.assembly import AssemblyPipeline
+
+    try:
+        typer.echo(AssemblyPipeline(state_file).prompt_for_current_stage())
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Pipeline prompt failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+
+@pipeline_app.command("status")
+def pipeline_status(
+    state_file: Path = typer.Option(Path(".repoforge/assembly.json"), "--state-file"),
+) -> None:
+    """Show current assembly progress and approval state."""
+    from repoforge.assembly import AssemblyPipeline
+
+    try:
+        status = AssemblyPipeline(state_file).status()
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Pipeline status failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(status, indent=2, ensure_ascii=False))
+
+
+@pipeline_app.command("submit")
+def pipeline_submit(
+    artifact: Path = typer.Argument(..., exists=True, dir_okay=False, readable=True),
+    state_file: Path = typer.Option(Path(".repoforge/assembly.json"), "--state-file"),
+) -> None:
+    """Submit a stage artifact for explicit human approval."""
+    from repoforge.assembly import AssemblyPipeline
+
+    try:
+        stage = AssemblyPipeline(state_file).submit_output(artifact.read_text(encoding="utf-8"))
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Pipeline submission failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(f"Submitted stage: {stage}; human approval is required before advancing.")
+
+
+@pipeline_app.command("approve")
+def pipeline_approve(
+    note: str = typer.Option("", "--note"),
+    state_file: Path = typer.Option(Path(".repoforge/assembly.json"), "--state-file"),
+) -> None:
+    """Approve the current submitted stage and advance the pipeline."""
+    from repoforge.assembly import AssemblyPipeline
+
+    try:
+        stage = AssemblyPipeline(state_file).approve_current(note)
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Pipeline approval failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(f"Approved stage: {stage}")
+
+
+@pipeline_app.command("reject")
+def pipeline_reject(
+    feedback: str = typer.Argument(...),
+    state_file: Path = typer.Option(Path(".repoforge/assembly.json"), "--state-file"),
+) -> None:
+    """Reject the current submitted stage with required reviewer feedback."""
+    from repoforge.assembly import AssemblyPipeline
+
+    try:
+        stage = AssemblyPipeline(state_file).reject_current(feedback)
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Pipeline rejection failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(f"Rejected stage: {stage}; revised output is required.")
+
+
+@app.command("chain")
+def chain_command(
+    repo_paths: list[Path] = typer.Argument(..., exists=True, file_okay=False, readable=True),
+    select: str | None = typer.Option(None, "--select", help="Comma-separated IDs or 'safe'."),
+    apply_safe: bool = typer.Option(False, "--apply-safe"),
+    output: Path | None = typer.Option(None, "--output", "-o"),
+    top_k: int = typer.Option(10, "--top", min=1, max=100),
+) -> None:
+    """Inspect repositories and optionally apply explicitly selected safe repairs."""
+    from repoforge.chain import HookChain
+
+    try:
+        resolved_repos = [path.expanduser().resolve() for path in repo_paths]
+        if output is not None:
+            destination = output.expanduser().resolve()
+            for repository in resolved_repos:
+                if destination == repository or repository in destination.parents:
+                    raise ValueError("report path must be outside every scanned repository")
+        chain = HookChain()
+        report = chain.inspect(resolved_repos, top_k=top_k)
+        selected_ids: list[str] = []
+        if select:
+            if select.casefold() == "safe":
+                selected_ids = [
+                    item["id"]
+                    for item in report["selection_items"]
+                    if item.get("kind") == "repair" and item.get("safe_to_apply") is True
+                ]
+            else:
+                selected_ids = [item.strip() for item in select.split(",") if item.strip()]
+        selection = {
+            "selected_ids": selected_ids,
+            "applied": chain.apply_selected(report, selected_ids)
+            if apply_safe
+            else {
+                "selected_ids": selected_ids,
+                "outcomes": [],
+                "applied_count": 0,
+                "review_only_count": 0,
+            },
+        }
+        report["selection"] = selection
+        if output is not None:
+            _write_json_report(output, report)
+            typer.echo(f"JSON report: {output.expanduser().resolve()}")
+    except (OSError, ValueError) as exc:
+        typer.echo(f"HookChain error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
