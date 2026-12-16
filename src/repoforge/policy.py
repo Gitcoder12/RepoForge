@@ -20,6 +20,8 @@ class PolicyEngine:
     """Checks repository state and per-path authorization before writes."""
 
     PROTECTED_BRANCHES = frozenset({"main", "master", "develop", "production", "release"})
+    SENSITIVE_ROOTS = frozenset({".git", ".ssh", ".aws"})
+    SENSITIVE_FILES = frozenset({".npmrc", ".pypirc", ".netrc", "service-account.json"})
 
     def __init__(self, repo_path: str | Path) -> None:
         self.repo_path = Path(repo_path).resolve()
@@ -189,6 +191,30 @@ class PolicyEngine:
         if not dry_run and path not in approved:
             return self._record(
                 PolicyResult(False, "RF-06", "exact target path has not been approved", path),
+                action_type,
+            )
+        normalized_parts = tuple(part.casefold() for part in path.split("/"))
+        filename = normalized_parts[-1]
+        is_sensitive = (
+            any(part in self.SENSITIVE_ROOTS for part in normalized_parts)
+            or any(part == ".env" or part.startswith(".env.") for part in normalized_parts)
+            or filename in self.SENSITIVE_FILES
+            or "secrets" in normalized_parts
+            or "credentials" in normalized_parts
+            or (
+                len(normalized_parts) >= 2
+                and normalized_parts[0] == ".github"
+                and normalized_parts[1] == "workflows"
+            )
+        )
+        if is_sensitive:
+            return self._record(
+                PolicyResult(
+                    False,
+                    "RF-13",
+                    "sensitive configuration, credential, or workflow path is protected",
+                    path,
+                ),
                 action_type,
             )
         reason = "dry-run preview; no filesystem mutation" if dry_run else "exact path approved"
