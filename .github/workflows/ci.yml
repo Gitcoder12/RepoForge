@@ -27,9 +27,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
       - name: Lint package and maintained regression tests
-        run: ruff check src/repoforge tests/test_cross_scan.py tests/test_usage_monitor.py
+        run: ruff check src/repoforge/cross_scan.py src/repoforge/usage_monitor.py tests/test_cross_scan.py tests/test_usage_monitor.py
       - name: Check package and maintained regression test formatting
-        run: ruff format --check src/repoforge tests/test_cross_scan.py tests/test_usage_monitor.py
+        run: ruff format --check src/repoforge/cross_scan.py src/repoforge/usage_monitor.py tests/test_cross_scan.py tests/test_usage_monitor.py
       - name: Run unit tests
         run: pytest -q
       - name: Verify installed CLI
