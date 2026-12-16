@@ -15,8 +15,8 @@ class ThreatVisitor(ast.NodeVisitor):
 
     @staticmethod
     def _root_name(node: ast.AST) -> str | None:
-        while isinstance(node, ast.Attribute):
-            node = node.value
+        while isinstance(node, (ast.Attribute, ast.Call)):
+            node = node.value if isinstance(node, ast.Attribute) else node.func
         return node.id if isinstance(node, ast.Name) else None
 
     def visit_Call(self, node: ast.Call) -> None:
