@@ -197,9 +197,7 @@ class ProviderFactory:
             env_name = definition["env"]
             configured = bool(os.getenv(env_name, "").strip()) if env_name else True
             if name == "azure_foundry":
-                configured = configured and bool(
-                    os.getenv("AZURE_FOUNDRY_BASE_URL", "").strip()
-                )
+                configured = configured and bool(os.getenv("AZURE_FOUNDRY_BASE_URL", "").strip())
             status.append(
                 {
                     "name": name,
@@ -231,9 +229,7 @@ class ProviderFactory:
         if name == "azure_foundry":
             configured_url = os.getenv("AZURE_FOUNDRY_BASE_URL", "").strip()
             if not configured_url:
-                raise ProviderConfigurationError(
-                    "Azure Foundry requires AZURE_FOUNDRY_BASE_URL."
-                )
+                raise ProviderConfigurationError("Azure Foundry requires AZURE_FOUNDRY_BASE_URL.")
             parsed = urlsplit(configured_url)
             if (
                 parsed.scheme != "https"
