@@ -16,7 +16,7 @@ def test_resolve_repository_requires_git_directory(tmp_path: Path) -> None:
 
 
 def test_resolve_repository_rejects_non_repository(tmp_path: Path) -> None:
-    with pytest.raises(DependencyBoxError, match="\.git"):
+    with pytest.raises(DependencyBoxError, match=r"\.git"):
         resolve_repository(tmp_path)
 
 
