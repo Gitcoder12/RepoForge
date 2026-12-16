@@ -101,3 +101,67 @@ def test_failed_batch_restores_deleted_file_and_permissions(tmp_path, monkeypatc
     assert stat.S_IMODE(target.stat().st_mode) == original_mode
     assert not (tmp_path / "new.txt").exists()
     assert result["completed"] == 0
+
+
+def _commit_all(path):
+    subprocess.run(["git", "add", "-A"], cwd=path, check=True)
+    subprocess.run(
+        ["git", "commit", "-m", "add symlink fixture"],
+        cwd=path,
+        check=True,
+        capture_output=True,
+    )
+
+
+def test_symlink_directory_cannot_redirect_write_outside_repository(tmp_path):
+    _git_repo(tmp_path)
+    outside = tmp_path.parent / f"{tmp_path.name}-outside"
+    outside.mkdir()
+    external_target = outside / "escaped.txt"
+    external_target.write_text("outside baseline", encoding="utf-8")
+
+    (tmp_path / "link").symlink_to(outside, target_is_directory=True)
+    _commit_all(tmp_path)
+
+    runner = ActionRunner(tmp_path)
+    result = runner.run(
+        [{"type": "create", "file": "link/escaped.txt", "content": "owned"}],
+        approved_paths={"link/escaped.txt"},
+        dry_run=False,
+    )
+
+    assert result["status"] == "blocked"
+    assert external_target.read_text(encoding="utf-8") == "outside baseline"
+
+
+def test_symlink_file_cannot_redirect_modify_outside_repository(tmp_path):
+    _git_repo(tmp_path)
+    external_target = tmp_path.parent / f"{tmp_path.name}-external.txt"
+    external_target.write_text("outside baseline", encoding="utf-8")
+
+    (tmp_path / "redirect.txt").symlink_to(external_target)
+    _commit_all(tmp_path)
+
+    runner = ActionRunner(tmp_path)
+    result = runner.run(
+        [{"type": "modify", "file": "redirect.txt", "content": "owned"}],
+        approved_paths={"redirect.txt"},
+        dry_run=False,
+    )
+
+    assert result["status"] == "blocked"
+    assert external_target.read_text(encoding="utf-8") == "outside baseline"
+
+
+def test_alternate_data_stream_path_is_blocked_before_mutation(tmp_path):
+    _git_repo(tmp_path)
+    runner = ActionRunner(tmp_path)
+
+    result = runner.run(
+        [{"type": "create", "file": "tracked.txt:hidden", "content": "payload"}],
+        approved_paths={"tracked.txt:hidden"},
+        dry_run=True,
+    )
+
+    assert result["status"] == "blocked"
+    assert not (tmp_path / "tracked.txt:hidden").exists()
