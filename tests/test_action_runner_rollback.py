@@ -1,6 +1,8 @@
 import stat
 import subprocess
 
+import pytest
+
 from repoforge.action_runner import ActionRunner
 
 
@@ -120,7 +122,10 @@ def test_symlink_directory_cannot_redirect_write_outside_repository(tmp_path):
     external_target = outside / "escaped.txt"
     external_target.write_text("outside baseline", encoding="utf-8")
 
-    (tmp_path / "link").symlink_to(outside, target_is_directory=True)
+    try:
+        (tmp_path / "link").symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"directory symlinks are unavailable on this platform: {exc}")
     _commit_all(tmp_path)
 
     runner = ActionRunner(tmp_path)
@@ -139,7 +144,10 @@ def test_symlink_file_cannot_redirect_modify_outside_repository(tmp_path):
     external_target = tmp_path.parent / f"{tmp_path.name}-external.txt"
     external_target.write_text("outside baseline", encoding="utf-8")
 
-    (tmp_path / "redirect.txt").symlink_to(external_target)
+    try:
+        (tmp_path / "redirect.txt").symlink_to(external_target)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"file symlinks are unavailable on this platform: {exc}")
     _commit_all(tmp_path)
 
     runner = ActionRunner(tmp_path)
