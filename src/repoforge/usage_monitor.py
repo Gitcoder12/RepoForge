@@ -126,11 +126,21 @@ class UsageLedger:
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    occurred_at, event.provider, event.model, event.repo,
-                    event.module, event.task, event.input_tokens,
-                    event.output_tokens, event.total_tokens, event.source,
-                    event.estimated_cost_usd, event.latency_ms,
-                    int(event.success), int(event.is_local), event.request_id,
+                    occurred_at,
+                    event.provider,
+                    event.model,
+                    event.repo,
+                    event.module,
+                    event.task,
+                    event.input_tokens,
+                    event.output_tokens,
+                    event.total_tokens,
+                    event.source,
+                    event.estimated_cost_usd,
+                    event.latency_ms,
+                    int(event.success),
+                    int(event.is_local),
+                    event.request_id,
                 ),
             )
             return int(cursor.lastrowid)
@@ -148,9 +158,7 @@ class UsageLedger:
         known_input = [row["input_tokens"] for row in rows if row["input_tokens"] is not None]
         known_output = [row["output_tokens"] for row in rows if row["output_tokens"] is not None]
         known_costs = [
-            row["estimated_cost_usd"]
-            for row in rows
-            if row["estimated_cost_usd"] is not None
+            row["estimated_cost_usd"] for row in rows if row["estimated_cost_usd"] is not None
         ]
         return {
             "requests": len(rows),
@@ -176,8 +184,14 @@ class UsageLedger:
         for row in rows:
             key = (row[fields[0]], row[fields[1]])
             item = groups.setdefault(
-                key, {"requests": 0, "input_tokens": 0, "output_tokens": 0,
-                      "estimated_cost_usd": 0.0, "unpriced_requests": 0}
+                key,
+                {
+                    "requests": 0,
+                    "input_tokens": 0,
+                    "output_tokens": 0,
+                    "estimated_cost_usd": 0.0,
+                    "unpriced_requests": 0,
+                },
             )
             item["requests"] += 1
             item["input_tokens"] += row["input_tokens"] or 0
@@ -187,8 +201,12 @@ class UsageLedger:
             else:
                 item["estimated_cost_usd"] += row["estimated_cost_usd"]
         return [
-            {fields[0]: key[0], fields[1]: key[1], **value,
-             "estimated_cost_usd": round(value["estimated_cost_usd"], 10)}
+            {
+                fields[0]: key[0],
+                fields[1]: key[1],
+                **value,
+                "estimated_cost_usd": round(value["estimated_cost_usd"], 10),
+            }
             for key, value in sorted(groups.items())
         ]
 
@@ -214,7 +232,8 @@ class UsageLedger:
             "limit_reached": spend >= daily_limit_usd,
             "unpriced_requests": unknown,
             "warning": "Some requests have unknown cost; actual spend may be higher."
-            if unknown else None,
+            if unknown
+            else None,
         }
 
 
