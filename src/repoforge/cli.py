@@ -919,7 +919,7 @@ def repos_command(
         "partial": discovered["partial"],
         "pages_fetched": discovered["pages_fetched"],
         "total_count_reported": discovered["total_count_reported"],
-        "returned_count": discovered["returned_count"],
+        "returned_count": discovered.get("returned_count", len(discovered["repositories"])),
         "inventory_total": len(merged),
         "inventory_path": str(saved),
         "repositories": merged,
