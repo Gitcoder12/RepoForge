@@ -21,11 +21,6 @@ from repoforge.policy import PolicyEngine
         "service-account.json",
         "config/credentials.json",
         ".github/workflows/ci.yml",
-        "notes.txt:alternate",
-        "CON",
-        "nested/AUX.log",
-        "trailing-dot.",
-        "trailing-space ",
     ],
 )
 def test_mutation_policy_denies_sensitive_paths(path: str) -> None:
@@ -60,3 +55,25 @@ def test_mutation_policy_allows_ordinary_project_paths(path: str) -> None:
 
     assert result.allowed
     assert result.rule_id == "RF-00"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "notes.txt:alternate",
+        "CON",
+        "nested/AUX.log",
+        "trailing-dot.",
+        "trailing-space ",
+    ],
+)
+def test_mutation_policy_rejects_windows_path_aliases_as_invalid_paths(path: str) -> None:
+    policy = PolicyEngine(".")
+    result = policy.evaluate_action(
+        {"type": "modify", "file": path, "content": "replacement"},
+        approved_paths={path},
+        dry_run=False,
+    )
+
+    assert not result.allowed
+    assert result.rule_id == "RF-04"
