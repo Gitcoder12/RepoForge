@@ -6,7 +6,7 @@ import logging
 import os
 import stat
 import tempfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from repoforge.policy import PolicyEngine
@@ -179,10 +179,14 @@ class ActionRunner:
         """Resolve a relative path and reject traversal or symlink escapes."""
         if not isinstance(filepath, str) or not filepath.strip():
             raise ValueError("action file path must be a non-empty string")
-        relative = Path(filepath)
-        if relative.is_absolute():
+        normalized = filepath.replace("\\", "/")
+        relative = PurePosixPath(normalized)
+        windows = PureWindowsPath(filepath)
+        if relative.is_absolute() or windows.is_absolute() or windows.drive:
             raise ValueError("absolute paths are not allowed")
-        candidate = self.repo_path / relative
+        if any(part in {"..", ""} for part in relative.parts):
+            raise ValueError("path traversal is not allowed")
+        candidate = self.repo_path.joinpath(*relative.parts)
         cursor = self.repo_path
         for part in relative.parts:
             cursor = cursor / part
