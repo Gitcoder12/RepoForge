@@ -243,4 +243,16 @@ def create_provider(
     timeout: float = 45.0,
 ) -> OpenAICompatibleProvider:
     """Backward-compatible convenience wrapper around the explicit provider registry."""
-    return ProviderFactory().get(provider_name, model=model, timeout=timeout)
+    selected_model = model
+    if selected_model is None and isinstance(provider_name, str):
+        selected_model = os.getenv(f"{provider_name.strip().upper()}_MODEL") or None
+    try:
+        return ProviderFactory().get(
+            provider_name,
+            model=selected_model,
+            timeout=timeout,
+        )
+    except ProviderConfigurationError as exc:
+        if isinstance(provider_name, str) and provider_name.strip().lower() not in PROVIDER_DEFINITIONS:
+            raise ValueError(f"Unsupported provider: {provider_name}") from exc
+        raise ValueError(str(exc)) from exc
