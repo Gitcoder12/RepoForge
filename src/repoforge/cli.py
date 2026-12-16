@@ -769,32 +769,6 @@ def favorite_remove(
     typer.echo("Favourite removed." if removed else "Favourite not found.")
 
 
-@app.command("forge")
-def forge_command(
-    prompt: str = typer.Argument(..., help="Prompt for the selected provider."),
-    provider: str = typer.Option("openai", "--provider", "-p"),
-    model: str | None = typer.Option(None, "--model"),
-    timeout: float = typer.Option(45.0, "--timeout", min=1.0, max=180.0),
-    max_tokens: int = typer.Option(2048, "--max-tokens", min=1, max=32768),
-) -> None:
-    """Run an explicit provider generation request."""
-    from repoforge.orchestrator import AIOrchestrator
-
-    _load_environment()
-    try:
-        orchestrator = AIOrchestrator()
-        orchestrator.register_real_provider(provider, model=model, timeout=timeout)
-        response = orchestrator.generate(
-            prompt,
-            provider=provider.strip().lower(),
-            max_tokens=max_tokens,
-        )
-    except (ValueError, RuntimeError) as exc:
-        typer.echo(f"Forge error: {exc}", err=True)
-        raise typer.Exit(code=2) from exc
-    typer.echo(response)
-
-
 @app.command("turbo")
 def turbo_command(
     repo_path: Path = typer.Argument(..., exists=True, file_okay=False, readable=True),
