@@ -11,11 +11,11 @@ import json
 import sqlite3
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
-
-UTC = timezone.utc
 from pathlib import Path
 from threading import RLock
 from typing import Any
+
+UTC = timezone.utc
 
 
 @dataclass(frozen=True)
