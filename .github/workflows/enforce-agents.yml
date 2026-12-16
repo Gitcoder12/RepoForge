@@ -4,7 +4,7 @@ on:
   push:
     branches: [ "main", "unified" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "unified" ]
 
 jobs:
   check-code:
