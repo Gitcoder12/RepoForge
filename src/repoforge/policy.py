@@ -160,6 +160,13 @@ class PolicyEngine:
         path = PurePosixPath(value.replace("\\", "/"))
         if any(part in ("", ".", "..") for part in path.parts):
             return None
+        for part in path.parts:
+            if (
+                ":" in part
+                or part.endswith((".", " "))
+                or PureWindowsPath(part).is_reserved()
+            ):
+                return None
         return path.as_posix()
 
     def evaluate_action(
