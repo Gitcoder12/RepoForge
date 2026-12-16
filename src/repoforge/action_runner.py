@@ -96,9 +96,7 @@ class ActionRunner:
                     ]
                     return self._result("rolled_back")
                 except OSError as rollback_error:
-                    self.errors.append(
-                        {"rollback_error": type(rollback_error).__name__}
-                    )
+                    self.errors.append({"rollback_error": type(rollback_error).__name__})
                     return self._result("rollback_failed")
             return self._result("failed")
 
@@ -187,11 +185,7 @@ class ActionRunner:
         if any(part in {"..", ""} for part in relative.parts):
             raise ValueError("path traversal is not allowed")
         for part in relative.parts:
-            if (
-                ":" in part
-                or part.endswith((".", " "))
-                or PureWindowsPath(part).is_reserved()
-            ):
+            if ":" in part or part.endswith((".", " ")) or PureWindowsPath(part).is_reserved():
                 raise ValueError(
                     "Windows alternate data stream, reserved, or aliased "
                     "path components are not allowed"
