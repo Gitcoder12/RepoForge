@@ -21,7 +21,21 @@ class PolicyEngine:
 
     PROTECTED_BRANCHES = frozenset({"main", "master", "develop", "production", "release"})
     SENSITIVE_ROOTS = frozenset({".git", ".ssh", ".aws"})
-    SENSITIVE_FILES = frozenset({".npmrc", ".pypirc", ".netrc", "service-account.json"})
+    SENSITIVE_FILES = frozenset(
+        {
+            ".npmrc",
+            ".pypirc",
+            ".netrc",
+            "service-account.json",
+            "credentials.json",
+            "id_rsa",
+            "id_ed25519",
+            "id_ecdsa",
+            "id_dsa",
+            "authorized_keys",
+        }
+    )
+    SENSITIVE_SUFFIXES = frozenset({".pem", ".key", ".p12", ".pfx", ".p8"})
 
     def __init__(self, repo_path: str | Path) -> None:
         self.repo_path = Path(repo_path).resolve()
@@ -194,6 +208,7 @@ class PolicyEngine:
             any(part in self.SENSITIVE_ROOTS for part in normalized_parts)
             or any(part == ".env" or part.startswith(".env.") for part in normalized_parts)
             or filename in self.SENSITIVE_FILES
+            or PurePosixPath(filename).suffix.casefold() in self.SENSITIVE_SUFFIXES
             or "secrets" in normalized_parts
             or "credentials" in normalized_parts
             or (
