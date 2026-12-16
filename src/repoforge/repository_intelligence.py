@@ -204,9 +204,9 @@ class RepositoryCatalog:
                 continue
             try:
                 def optional_text(key: str, default: str = "") -> str:
-                    value = entry.get(key, default)
-                    if value is None:
+                    if key not in entry:
                         return default
+                    value = entry[key]
                     if not isinstance(value, str):
                         raise ValueError(f"archive field {key!r} must be text")
                     return value
