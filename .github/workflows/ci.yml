@@ -38,3 +38,4 @@ jobs:
           repoforge version
           repoforge providers
           repoforge generate --help
+          repoforge-cross-scan --help
