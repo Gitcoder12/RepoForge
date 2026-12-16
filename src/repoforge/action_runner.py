@@ -182,7 +182,13 @@ class ActionRunner:
         relative = Path(filepath)
         if relative.is_absolute():
             raise ValueError("absolute paths are not allowed")
-        target = (self.repo_path / relative).resolve()
+        candidate = self.repo_path / relative
+        cursor = self.repo_path
+        for part in relative.parts:
+            cursor = cursor / part
+            if cursor.is_symlink():
+                raise ValueError("symlink paths are not allowed")
+        target = candidate.resolve()
         try:
             target.relative_to(self.repo_path)
         except ValueError as exc:
