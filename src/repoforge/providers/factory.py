@@ -17,6 +17,8 @@ from .compatible import OpenAICompatibleProvider
 from .errors import ProviderConfigurationError
 
 
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+
 PROVIDER_DEFINITIONS: dict[str, dict[str, Any]] = {
     "deepseek": {
         "env": "DEEPSEEK_API_KEY",
