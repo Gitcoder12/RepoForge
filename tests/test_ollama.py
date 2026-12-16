@@ -1,3 +1,12 @@
+import os
+import pytest
+
+if os.getenv("REPOFORGE_RUN_LIVE_PROVIDER_SMOKE") != "1":
+    pytest.skip(
+        "Manual live-provider smoke test; set REPOFORGE_RUN_LIVE_PROVIDER_SMOKE=1 to run.",
+        allow_module_level=True,
+    )
+
 import sys
 sys.path.insert(0, 'src')
 from repoforge.providers.ollama import OllamaProvider
