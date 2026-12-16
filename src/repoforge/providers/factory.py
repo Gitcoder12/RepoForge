@@ -258,17 +258,17 @@ class ProviderFactory:
             # Local OpenAI-compatible servers may not use authentication.
             api_key = "repoforge-local-no-auth"
 
+        selected_model = model or definition["model"]
+        if name == "azure_foundry":
+            selected_model = (
+                model or os.getenv("AZURE_FOUNDRY_MODEL", "").strip() or definition["model"]
+            )
+
         return OpenAICompatibleProvider(
             provider_name=name,
             api_key=api_key,
             base_url=base_url,
-            model=(
-                model
-                or os.getenv("AZURE_FOUNDRY_MODEL", "").strip()
-                or definition["model"]
-                if name == "azure_foundry"
-                else model or definition["model"]
-            ),
+            model=selected_model,
             timeout=timeout,
         )
 
