@@ -268,7 +268,31 @@ class ActionRunner:
                 stream.write(payload)
             status = "created"
         else:
-            target.write_bytes(payload)
+            temporary_path: str | None = None
+            try:
+                # Write beside the destination so os.replace stays on one filesystem.
+                # The destination remains intact until the complete payload is flushed.
+                with tempfile.NamedTemporaryFile(
+                    mode="wb",
+                    dir=target.parent,
+                    prefix=".repoforge-write-",
+                    delete=False,
+                ) as stream:
+                    temporary_path = stream.name
+                    stream.write(payload)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+
+                # Re-resolve immediately before replacement to catch path redirection.
+                if self._resolve_target(filepath) != target:
+                    raise ValueError("action target changed during write")
+                if not target.is_file() or target.stat(follow_symlinks=False).st_nlink > 1:
+                    raise ValueError("modify target changed or became unsafe during write")
+                os.replace(temporary_path, target)
+                temporary_path = None
+            finally:
+                if temporary_path and os.path.exists(temporary_path):
+                    os.unlink(temporary_path)
             status = "modified"
         logger.info("%s: %s", status.title(), target)
         self.executed.append({"action": f"{mode.title()} {filepath}", "status": status})

@@ -196,3 +196,23 @@ def test_hard_link_target_cannot_modify_file_outside_repository(tmp_path):
     assert result["status"] == "blocked"
     assert link_path.read_text(encoding="utf-8") == "outside baseline"
     assert external_target.read_text(encoding="utf-8") == "outside baseline"
+
+
+def test_modify_uses_atomic_replace_and_preserves_original_on_replace_failure(tmp_path, monkeypatch):
+    _git_repo(tmp_path)
+    target = tmp_path / "tracked.txt"
+    original = target.read_bytes()
+    runner = ActionRunner(tmp_path)
+
+    def fail_replace(source, destination):
+        source_path = __import__("pathlib").Path(source)
+        assert source_path.parent == target.parent
+        assert source_path.read_bytes() == b"updated"
+        raise OSError("simulated atomic replace failure")
+
+    monkeypatch.setattr("repoforge.action_runner.os.replace", fail_replace)
+    with pytest.raises(OSError, match="simulated atomic replace failure"):
+        runner._write_file("tracked.txt", "updated", False, mode="modify")
+
+    assert target.read_bytes() == original
+    assert not list(tmp_path.glob(".repoforge-write-*"))
