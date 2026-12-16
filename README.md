@@ -627,6 +627,24 @@ Standby routing is explicit. Transient connection, timeout and invalid-response 
 
 ---
 
+## Command-line surface
+
+```powershell
+repoforge --help
+repoforge forge "Explain this repository"
+repoforge turbo . src/example.py "Add input validation"
+repoforge inspect .
+repoforge scan . --output scan-report.json
+repoforge sentinel . --output sentinel-report.json
+repoforge swing .
+repoforge repos "language:python" --output repositories.json
+repoforge models --query qwen --limit 20
+repoforge models-list --provider openrouter
+repoforge-cross-scan "C:\Users\satvik\Projects" --max-repositories 30 --max-depth 3
+```
+
+The `pipeline` command group manages a five-stage human-approved assembly workflow. The `chain` command inspects multiple repositories and only applies explicitly selected repairs. Commands that mutate files require explicit approval; dry-run and read-only modes are the defaults where supported.
+
 ## Examples Used
 - Repairing a failing software repository like a blacksmith restoring a machine
 - Comparing repository health before and after a bounded repair
