@@ -83,7 +83,11 @@ class CrossRepositoryScanner:
         max_depth: int = 3,
         top_k: int = 10,
     ) -> dict[str, Any]:
-        if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= 100:
+        if (
+            isinstance(top_k, bool)
+            or not isinstance(top_k, int)
+            or not 1 <= top_k <= 100
+        ):
             raise ValueError("top_k must be an integer between 1 and 100")
 
         repositories, truncated = discover_repositories(
@@ -116,7 +120,9 @@ class CrossRepositoryScanner:
                 "Only one repository was found; at least two are required for pair analysis."
             )
         else:
-            report["notices"].append("No Git repositories were found within the configured depth.")
+            report["notices"].append(
+                "No Git repositories were found within the configured depth."
+            )
 
         if truncated:
             report["notices"].append(
@@ -129,9 +135,16 @@ class CrossRepositoryScanner:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="repoforge-cross-scan",
-        description="Discover local repositories and rank possible integrations without editing them.",
+        description=(
+            "Discover local repositories and rank possible integrations "
+            "without editing them."
+        ),
     )
-    parser.add_argument("workspace", type=Path, help="Workspace directory containing Git repositories.")
+    parser.add_argument(
+        "workspace",
+        type=Path,
+        help="Workspace directory containing Git repositories.",
+    )
     parser.add_argument("--max-repositories", type=int, default=30)
     parser.add_argument("--max-depth", type=int, default=3)
     parser.add_argument("--top", type=int, default=10, dest="top_k")
