@@ -75,7 +75,7 @@ class ActionRunner:
             seen_paths.add(policy_result.path or "")
             try:
                 self._preflight_file_action(action)
-            except (OSError, TypeError, ValueError) as exc:
+            except Exception as exc:
                 self.errors.append({"path": policy_result.path, "error": str(exc)})
 
         if self.errors:
