@@ -48,6 +48,12 @@ PROVIDER_DEFINITIONS: dict[str, dict[str, Any]] = {
         "model": "llama3.2",
         "kind": "local",
     },
+    "azure_foundry": {
+        "env": "AZURE_FOUNDRY_API_KEY",
+        "base_url": None,
+        "model": "auto",
+        "kind": "remote",
+    },
 }
 
 _PROVIDER_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -190,6 +196,10 @@ class ProviderFactory:
         for name, definition in self._definitions.items():
             env_name = definition["env"]
             configured = bool(os.getenv(env_name, "").strip()) if env_name else True
+            if name == "azure_foundry":
+                configured = configured and bool(
+                    os.getenv("AZURE_FOUNDRY_BASE_URL", "").strip()
+                )
             status.append(
                 {
                     "name": name,
@@ -217,6 +227,27 @@ class ProviderFactory:
             )
 
         env_name = definition["env"]
+        base_url = definition["base_url"]
+        if name == "azure_foundry":
+            configured_url = os.getenv("AZURE_FOUNDRY_BASE_URL", "").strip()
+            if not configured_url:
+                raise ProviderConfigurationError(
+                    "Azure Foundry requires AZURE_FOUNDRY_BASE_URL."
+                )
+            parsed = urlsplit(configured_url)
+            if (
+                parsed.scheme != "https"
+                or not parsed.hostname
+                or parsed.username is not None
+                or parsed.password is not None
+                or parsed.query
+                or parsed.fragment
+                or parsed.path.rstrip("/") != "/openai/v1"
+            ):
+                raise ProviderConfigurationError(
+                    "AZURE_FOUNDRY_BASE_URL must be HTTPS and end in /openai/v1."
+                )
+            base_url = configured_url.rstrip("/")
         if env_name:
             api_key = os.getenv(env_name, "").strip()
             if not api_key:
@@ -230,8 +261,14 @@ class ProviderFactory:
         return OpenAICompatibleProvider(
             provider_name=name,
             api_key=api_key,
-            base_url=definition["base_url"],
-            model=model or definition["model"],
+            base_url=base_url,
+            model=(
+                model
+                or os.getenv("AZURE_FOUNDRY_MODEL", "").strip()
+                or definition["model"]
+                if name == "azure_foundry"
+                else model or definition["model"]
+            ),
             timeout=timeout,
         )
 
