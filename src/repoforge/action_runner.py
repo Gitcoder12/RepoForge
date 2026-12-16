@@ -262,12 +262,13 @@ class ActionRunner:
             return
 
         target.parent.mkdir(parents=True, exist_ok=True)
+        payload = content.encode("utf-8")
         if mode == "create":
-            with target.open("x", encoding="utf-8") as stream:
-                stream.write(content)
+            with target.open("xb") as stream:
+                stream.write(payload)
             status = "created"
         else:
-            target.write_text(content, encoding="utf-8")
+            target.write_bytes(payload)
             status = "modified"
         logger.info("%s: %s", status.title(), target)
         self.executed.append({"action": f"{mode.title()} {filepath}", "status": status})
