@@ -26,9 +26,7 @@ def test_records_actual_usage_and_calculates_cost(tmp_path):
 
 def test_unknown_usage_is_not_guessed_or_priced(tmp_path):
     ledger = UsageLedger(tmp_path / "usage.sqlite3")
-    event = event_from_provider_usage(
-        provider="provider", model="model", usage={}, repo="ARK"
-    )
+    event = event_from_provider_usage(provider="provider", model="model", usage={}, repo="ARK")
     ledger.record(event)
     summary = ledger.summary()
     assert summary["total_tokens"] is None
