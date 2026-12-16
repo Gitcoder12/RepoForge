@@ -98,7 +98,7 @@ def test_safe_rsi_step_restores_only_approved_path_after_partial_apply(tmp_path,
     def partial_run(self, actions, dry_run=False, **kwargs):
         if dry_run:
             return {"status": "completed", "executed": [], "errors": []}
-        target.write_text(actions[0]["content"], encoding="utf-8")
+        target.write_bytes(actions[0]["content"].encode("utf-8"))
         return {"status": "partial", "executed": [], "errors": [{"error": "injected failure"}]}
 
     monkeypatch.setattr(ActionRunner, "run", partial_run)
