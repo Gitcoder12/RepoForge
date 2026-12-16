@@ -21,6 +21,11 @@ from repoforge.policy import PolicyEngine
         "service-account.json",
         "config/credentials.json",
         ".github/workflows/ci.yml",
+        "notes.txt:alternate",
+        "CON",
+        "nested/AUX.log",
+        "trailing-dot.",
+        "trailing-space ",
     ],
 )
 def test_mutation_policy_denies_sensitive_paths(path: str) -> None:
