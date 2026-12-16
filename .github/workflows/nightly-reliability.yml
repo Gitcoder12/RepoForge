@@ -40,16 +40,17 @@ jobs:
       - name: Lint canonical package and tests
         run: ruff check src/repoforge tests
       - name: Check formatting
-        run: ruff format --check \
-  src/repoforge/cross_scan.py \
-  src/repoforge/usage_monitor.py \
-  src/repoforge/policy.py \
-  src/repoforge/action_runner.py \
-  src/repoforge/providers/factory.py \
-  tests/test_cross_scan.py \
-  tests/test_usage_monitor.py \
-  tests/test_policy_sensitive_paths.py \
-  tests/test_action_runner_rollback.py
+        run: |
+          ruff format --check \
+            src/repoforge/cross_scan.py \
+            src/repoforge/usage_monitor.py \
+            src/repoforge/policy.py \
+            src/repoforge/action_runner.py \
+            src/repoforge/providers/factory.py \
+            tests/test_cross_scan.py \
+            tests/test_usage_monitor.py \
+            tests/test_policy_sensitive_paths.py \
+            tests/test_action_runner_rollback.py
       - name: Run full test suite
         run: pytest -q
       - name: Repeat mutation, rollback and path-boundary regressions
