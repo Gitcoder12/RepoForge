@@ -38,8 +38,8 @@ def discover_repositories(
         raise ValueError(f"workspace is not a directory: {root}")
     if isinstance(max_repositories, bool) or not isinstance(max_repositories, int):
         raise ValueError("max_repositories must be an integer")
-    if not 1 <= max_repositories <= 500:
-        raise ValueError("max_repositories must be between 1 and 500")
+    if not 1 <= max_repositories <= 30:
+        raise ValueError("max_repositories must be between 1 and 30")
     if isinstance(max_depth, bool) or not isinstance(max_depth, int) or max_depth < 0:
         raise ValueError("max_depth must be a non-negative integer")
 
