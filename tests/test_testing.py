@@ -36,6 +36,13 @@ class FakeProcess:
             raise subprocess.TimeoutExpired(self.command, timeout)
         return self.return_code
 
+    def poll(self) -> int | None:
+        if self.killed:
+            return -9
+        if not self.timeout:
+            return self.return_code
+        return None
+
     def kill(self) -> None:
         self.killed = True
 
