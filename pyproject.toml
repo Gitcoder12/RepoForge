@@ -8,7 +8,7 @@ version = "0.6.0"
 description = "Early-stage repository validation and agent-safety toolkit"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "MIT"}
+license = "MIT"
 authors = [{name = "DHARAVATH SATVIK", email = "gitcoder12@users.noreply.github.com"}]
 dependencies = [
     "pyyaml>=6.0",
