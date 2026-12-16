@@ -173,3 +173,26 @@ def test_alternate_data_stream_path_is_blocked_before_mutation(tmp_path):
 
     assert result["status"] == "blocked"
     assert not (tmp_path / "tracked.txt:hidden").exists()
+
+
+def test_hard_link_target_cannot_modify_file_outside_repository(tmp_path):
+    _git_repo(tmp_path)
+    external_target = tmp_path.parent / f"{tmp_path.name}-hardlinked-outside.txt"
+    external_target.write_text("outside baseline", encoding="utf-8")
+    link_path = tmp_path / "external-link.txt"
+    try:
+        link_path.hardlink_to(external_target)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"hard links are unavailable on this platform: {exc}")
+    _commit_all(tmp_path)
+
+    runner = ActionRunner(tmp_path)
+    result = runner.run(
+        [{"type": "modify", "file": "external-link.txt", "content": "owned"}],
+        approved_paths={"external-link.txt"},
+        dry_run=False,
+    )
+
+    assert result["status"] == "blocked"
+    assert link_path.read_text(encoding="utf-8") == "outside baseline"
+    assert external_target.read_text(encoding="utf-8") == "outside baseline"
