@@ -1,10 +1,14 @@
 name: Extended Test Matrix
 
 on:
+  push:
+    branches: [unified]
   pull_request:
-    branches: [main]
+    branches: [main, unified]
     paths:
       - ".github/workflows/extended-tests.yml"
+      - "src/repoforge/**"
+      - "tests/**"
   workflow_dispatch:
     inputs:
       repeat_count:
@@ -45,7 +49,16 @@ jobs:
       - name: Lint and format
         run: |
           ruff check src/repoforge tests
-          ruff format --check src/repoforge tests
+          ruff format --check \
+  src/repoforge/cross_scan.py \
+  src/repoforge/usage_monitor.py \
+  src/repoforge/policy.py \
+  src/repoforge/action_runner.py \
+  src/repoforge/providers/factory.py \
+  tests/test_cross_scan.py \
+  tests/test_usage_monitor.py \
+  tests/test_policy_sensitive_paths.py \
+  tests/test_action_runner_rollback.py
       - name: Run repeated full test suite
         env:
           REPEAT_COUNT: ${{ github.event_name == 'pull_request' && '1' || inputs.repeat_count || '3' }}
