@@ -193,7 +193,8 @@ class ActionRunner:
                 or PureWindowsPath(part).is_reserved()
             ):
                 raise ValueError(
-                    "Windows alternate data stream, reserved, or aliased path components are not allowed"
+                    "Windows alternate data stream, reserved, or aliased "
+                    "path components are not allowed"
                 )
         candidate = self.repo_path.joinpath(*relative.parts)
         cursor = self.repo_path
