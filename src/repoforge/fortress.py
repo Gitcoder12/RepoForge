@@ -8,6 +8,7 @@ and safe backpressure when every configured root is unavailable.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import tempfile
 import threading
@@ -43,18 +44,26 @@ class WorkspaceBackend:
 class WorkspaceLease:
     """A single isolated workspace. Use as a context manager."""
 
-    def __init__(self, pool: "Fortress", backend: WorkspaceBackend, path: Path) -> None:
+    def __init__(
+        self,
+        pool: "Fortress",
+        backend: WorkspaceBackend,
+        path: Path,
+        lease_id: str,
+        task_id: str,
+    ) -> None:
         self._pool = pool
         self.backend = backend
         self.path = path
-        self.lease_id = path.name
+        self.lease_id = lease_id
+        self.task_id = task_id
         self._released = False
 
     def heartbeat(self) -> None:
         """Refresh the lease timestamp so recovery does not reclaim active work."""
         if self._released:
             raise RuntimeError("cannot heartbeat a released workspace")
-        self._pool._write_lease(self.path, self.lease_id)
+        self._pool._write_lease(self.path, self.lease_id, self.task_id)
 
     def release(self, *, preserve: bool = False) -> None:
         """Release the workspace; preserve=True leaves its contents for inspection."""
@@ -142,7 +151,13 @@ class Fortress:
                 if usage.free < backend.min_free_bytes:
                     errors.append(f"{backend.name}: insufficient free disk space")
                     continue
-                entries = [p for p in root.iterdir() if p.is_dir() and p.name.startswith("lease-")]
+                entries = [
+                    path
+                    for path in root.iterdir()
+                    if path.is_dir()
+                    and path.name.startswith("lease-")
+                    and (path / self.LEASE_FILE).is_file()
+                ]
                 with self._condition:
                     if len(entries) >= backend.max_workspaces:
                         errors.append(f"{backend.name}: workspace capacity reached")
@@ -151,9 +166,15 @@ class Fortress:
                     path.relative_to(root)
                     self._active.add(path)
                 lease_id = uuid.uuid4().hex
-                self._write_lease(path, lease_id, task_id)
+                try:
+                    self._write_lease(path, lease_id, task_id)
+                except OSError:
+                    with self._condition:
+                        self._active.discard(path)
+                    shutil.rmtree(path, ignore_errors=True)
+                    raise
                 self._next_backend = (index + 1) % count
-                return WorkspaceLease(self, backend, path)
+                return WorkspaceLease(self, backend, path, lease_id, task_id)
             except (OSError, ValueError) as exc:
                 errors.append(f"{backend.name}: {type(exc).__name__}: {exc}")
         return None
@@ -164,7 +185,7 @@ class Fortress:
             "lease_id": lease_id,
             "task_id": task_id,
             "heartbeat": time.time(),
-            "pid": __import__("os").getpid(),
+            "pid": os.getpid(),
         }
         temporary = marker.with_suffix(".tmp")
         temporary.write_text(json.dumps(payload), encoding="utf-8")
