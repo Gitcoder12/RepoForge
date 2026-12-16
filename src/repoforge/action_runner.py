@@ -214,6 +214,11 @@ class ActionRunner:
         action_type = str(action.get("type", "")).lower()
         filepath = action.get("file", "")
         target = self._resolve_target(filepath)
+        if action_type in ("modify", "delete") and target.is_file():
+            target_info = target.stat(follow_symlinks=False)
+            if target_info.st_nlink > 1:
+                raise ValueError("hard-linked mutation targets are not allowed")
+
         if action_type in ("create", "modify"):
             if not isinstance(action.get("content", ""), str):
                 raise ValueError("action content must be a string")
@@ -252,6 +257,8 @@ class ActionRunner:
             raise FileExistsError(f"create action will not overwrite existing file: {filepath}")
         if mode == "modify" and not target.is_file():
             raise FileNotFoundError(f"modify action target does not exist: {filepath}")
+        if mode == "modify" and target.stat(follow_symlinks=False).st_nlink > 1:
+            raise ValueError("hard-linked mutation targets are not allowed")
         if not isinstance(content, str):
             raise ValueError("action content must be a string")
         if dry_run:
