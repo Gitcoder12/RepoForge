@@ -188,11 +188,6 @@ class PolicyEngine:
             for item in (approved_paths or set())
             if (normalized := self._normalize_path(item)) is not None
         }
-        if not dry_run and path not in approved:
-            return self._record(
-                PolicyResult(False, "RF-06", "exact target path has not been approved", path),
-                action_type,
-            )
         normalized_parts = tuple(part.casefold() for part in path.split("/"))
         filename = normalized_parts[-1]
         is_sensitive = (
@@ -215,6 +210,11 @@ class PolicyEngine:
                     "sensitive configuration, credential, or workflow path is protected",
                     path,
                 ),
+                action_type,
+            )
+        if not dry_run and path not in approved:
+            return self._record(
+                PolicyResult(False, "RF-06", "exact target path has not been approved", path),
                 action_type,
             )
         reason = "dry-run preview; no filesystem mutation" if dry_run else "exact path approved"
