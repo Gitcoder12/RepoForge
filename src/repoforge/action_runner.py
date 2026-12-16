@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import logging
+import os
+import stat
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -41,8 +44,9 @@ class ActionRunner:
                 )
                 return self._result("blocked")
 
-        # Validate every action before the first write. A single denial blocks
-        # the batch so a mixed approved/unapproved plan cannot partially apply.
+        # Validate every action before the first write. A single denial or
+        # duplicate target blocks the batch before any filesystem mutation.
+        seen_paths: set[str] = set()
         for action in actions:
             policy_result = self.policy.evaluate_action(
                 action,
@@ -59,6 +63,16 @@ class ActionRunner:
                     }
                 )
                 continue
+            if policy_result.path in seen_paths:
+                self.errors.append(
+                    {
+                        "policy": "RF-12",
+                        "path": policy_result.path,
+                        "error": "duplicate target path in action batch",
+                    }
+                )
+                continue
+            seen_paths.add(policy_result.path or "")
             try:
                 self._preflight_file_action(action)
             except (OSError, TypeError, ValueError) as exc:
@@ -67,14 +81,87 @@ class ActionRunner:
         if self.errors:
             return self._result("blocked")
 
-        for action in actions:
-            try:
+        snapshots = self._snapshot_actions(actions) if not dry_run else {}
+        try:
+            for action in actions:
                 self._execute_dict_action(action, dry_run)
-            except (OSError, TypeError, ValueError) as exc:
-                logger.error("Action failed: %s", exc)
-                self.errors.append({"action": str(action)[:200], "error": str(exc)})
+        except (OSError, TypeError, ValueError) as exc:
+            logger.error("Action batch failed; restoring original file state: %s", exc)
+            self.errors.append({"action": str(action)[:200], "error": str(exc)})
+            if not dry_run:
+                try:
+                    self._rollback_actions(snapshots)
+                    self.executed = [
+                        {"action": "Restore original batch state", "status": "rolled_back"}
+                    ]
+                    return self._result("rolled_back")
+                except OSError as rollback_error:
+                    self.errors.append(
+                        {"rollback_error": type(rollback_error).__name__}
+                    )
+                    return self._result("rollback_failed")
+            return self._result("failed")
 
-        return self._result("completed" if not self.errors else "partial")
+        return self._result("completed")
+
+    def _snapshot_actions(self, actions: list[dict[str, Any]]) -> dict[Path, dict[str, Any]]:
+        """Capture bytes and permissions for every target before the first write."""
+        snapshots: dict[Path, dict[str, Any]] = {}
+        for action in actions:
+            target = self._resolve_target(action.get("file", ""))
+            if target in snapshots:
+                continue
+            if target.is_file():
+                snapshots[target] = {
+                    "exists": True,
+                    "content": target.read_bytes(),
+                    "mode": stat.S_IMODE(target.stat().st_mode),
+                }
+            else:
+                snapshots[target] = {"exists": False, "content": None, "mode": None}
+        return snapshots
+
+    def _rollback_actions(self, snapshots: dict[Path, dict[str, Any]]) -> None:
+        """Restore original bytes/modes and remove files created by the failed batch."""
+        created_directories: set[Path] = set()
+        for target in snapshots:
+            parent = target.parent
+            while parent != self.repo_path and self.repo_path in parent.parents:
+                if not parent.exists():
+                    created_directories.add(parent)
+                parent = parent.parent
+
+        for target, snapshot in snapshots.items():
+            if snapshot["exists"]:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                temporary_path: str | None = None
+                try:
+                    with tempfile.NamedTemporaryFile(
+                        mode="wb",
+                        dir=target.parent,
+                        prefix=".repoforge-rollback-",
+                        delete=False,
+                    ) as stream:
+                        temporary_path = stream.name
+                        stream.write(snapshot["content"])
+                        stream.flush()
+                        os.fsync(stream.fileno())
+                    os.replace(temporary_path, target)
+                    os.chmod(target, snapshot["mode"])
+                finally:
+                    if temporary_path and os.path.exists(temporary_path):
+                        os.unlink(temporary_path)
+            elif target.exists() and target.is_file():
+                target.unlink()
+
+        for directory in sorted(
+            created_directories, key=lambda item: len(item.parts), reverse=True
+        ):
+            try:
+                directory.rmdir()
+            except OSError:
+                # Keep non-empty directories; rollback must never delete unrelated data.
+                pass
 
     def _result(self, status: str) -> dict[str, Any]:
         completed = sum(
