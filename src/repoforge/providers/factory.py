@@ -234,3 +234,13 @@ class ProviderFactory:
             model=model or definition["model"],
             timeout=timeout,
         )
+
+
+def create_provider(
+    provider_name: str,
+    *,
+    model: str | None = None,
+    timeout: float = 45.0,
+) -> OpenAICompatibleProvider:
+    """Backward-compatible convenience wrapper around the explicit provider registry."""
+    return ProviderFactory().get(provider_name, model=model, timeout=timeout)
