@@ -30,7 +30,13 @@ class ThreatVisitor(ast.NodeVisitor):
         elif isinstance(function, ast.Attribute):
             root = self._root_name(function.value)
             attribute = function.attr
-            if root in ("requests", "urllib", "socket", "http"):
+            network_methods = {
+                "requests": {"get", "post", "put", "patch", "delete", "request"},
+                "urllib": {"urlopen", "urlretrieve"},
+                "socket": {"connect", "create_connection", "create_server", "send"},
+                "http": {"request", "send"},
+            }
+            if attribute in network_methods.get(root or "", set()):
                 self.threats.append(
                     f"REVIEW: Network operation '{root}.{attribute}' at line {node.lineno}"
                 )
