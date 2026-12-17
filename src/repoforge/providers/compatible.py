@@ -55,22 +55,31 @@ class OpenAICompatibleProvider(BaseProvider):
         )
 
     def _initialize(self) -> None:
-        """Create a client with SDK retries disabled to avoid surprise repeat charges."""
+        """Create a client without inheriting ambient proxy or TLS environment settings."""
         if self._injected_client is not None:
             self.client = self._injected_client
             return
 
         try:
+            import httpx
             from openai import OpenAI
         except ImportError as exc:
             raise ProviderConfigurationError(
                 'Install the provider SDK with: pip install -e ".[providers]"'
             ) from exc
 
+        # HTTPX otherwise reads proxy and certificate overrides from process
+        # environment variables. Disable that implicit configuration for every
+        # built-in and custom endpoint; repository .env values are not trusted.
+        http_client = httpx.Client(
+            timeout=self.config["timeout"],
+            trust_env=False,
+        )
         options: dict[str, Any] = {
             "api_key": self.api_key,
             "timeout": self.config["timeout"],
             "max_retries": 0,
+            "http_client": http_client,
         }
         if self.config.get("base_url"):
             options["base_url"] = self.config["base_url"]
@@ -124,7 +133,7 @@ class OpenAICompatibleProvider(BaseProvider):
         except Exception as exc:
             error_name = type(exc).__name__
             status_code = getattr(exc, "status_code", None)
-            if error_name == "RateLimitError" or status_code == 429:
+            if error_name == "RateLimitError" or status_code in (402, 429):
                 raise ProviderRateLimitError(
                     f"{self.provider_name} rate limit or quota exhausted. "
                     "No automatic provider switch or retry was attempted."
