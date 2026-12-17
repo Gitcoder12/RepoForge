@@ -58,7 +58,7 @@ class Defect:
             ):
                 raise ValueError(f"defect path must be repository-relative: {path!r}")
             normalized_paths.append(PurePosixPath(normalized).as_posix())
-        if len(set(normalized_paths)) != len(normalized_paths):
+        if len({path.casefold() for path in normalized_paths}) != len(normalized_paths):
             raise ValueError(f"defect {self.id!r} contains duplicate paths")
         object.__setattr__(self, "paths", tuple(normalized_paths))
 
@@ -82,6 +82,8 @@ class RepairMethod:
             raise ValueError("repair method id and title must be strings")
         if not self.id.strip() or not self.title.strip():
             raise ValueError("repair methods require a non-empty id and title")
+        if not isinstance(self.description, str) or not self.description.strip():
+            raise ValueError("repair method description must be non-empty text")
         if not isinstance(self.categories, frozenset) or not self.categories:
             raise ValueError("repair method categories must be a non-empty frozenset")
         if any(not isinstance(category, str) or not category.strip() for category in self.categories):
@@ -244,7 +246,9 @@ class RepairPlanner:
     """Select explainable strategies and compose them without executing them."""
 
     def __init__(self, registry: RepairRegistry | None = None) -> None:
-        self.registry = registry or RepairRegistry()
+        if registry is not None and not isinstance(registry, RepairRegistry):
+            raise TypeError("registry must be a RepairRegistry")
+        self.registry = registry if registry is not None else RepairRegistry()
 
     @staticmethod
     def _mode(
