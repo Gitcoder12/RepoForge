@@ -1,6 +1,7 @@
 import ast
-import asyncio
 import logging
+import os
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -15,8 +16,8 @@ class ThreatVisitor(ast.NodeVisitor):
 
     @staticmethod
     def _root_name(node: ast.AST) -> str | None:
-        while isinstance(node, (ast.Attribute, ast.Call)):
-            node = node.value if isinstance(node, ast.Attribute) else node.func
+        while isinstance(node, ast.Attribute):
+            node = node.value
         return node.id if isinstance(node, ast.Name) else None
 
     def visit_Call(self, node: ast.Call) -> None:
@@ -30,13 +31,7 @@ class ThreatVisitor(ast.NodeVisitor):
         elif isinstance(function, ast.Attribute):
             root = self._root_name(function.value)
             attribute = function.attr
-            network_methods = {
-                "requests": {"get", "post", "put", "patch", "delete", "request"},
-                "urllib": {"urlopen", "urlretrieve"},
-                "socket": {"connect", "create_connection", "create_server", "send"},
-                "http": {"request", "send"},
-            }
-            if attribute in network_methods.get(root or "", set()):
+            if root in ("requests", "urllib", "socket", "http"):
                 self.threats.append(
                     f"REVIEW: Network operation '{root}.{attribute}' at line {node.lineno}"
                 )
@@ -123,12 +118,12 @@ class Validator:
         run_tests: bool = False,
         test_timeout: float = 120.0,
     ) -> dict[str, Any]:
-        """Validate Python syntax; run pytest only after explicit opt-in.
+        """Validate Python syntax; target test execution currently fails closed.
 
         Args:
             target_files: Optional repository-relative Python file paths.
-            run_tests: Explicitly allow execution of the target repository's tests.
-            test_timeout: Maximum seconds to wait for pytest when enabled.
+            run_tests: Request target test execution; currently blocked pending OS isolation.
+            test_timeout: Reserved timeout setting for a future isolated backend.
         """
         if not isinstance(run_tests, bool):
             raise ValueError("run_tests must be a boolean")
@@ -179,8 +174,17 @@ class Validator:
                     continue
                 candidates.append(resolved)
 
-        for file_path in candidates:
-            results.append(self._check_syntax(file_path))
+        # AST parsing and file reads are independent. Keep tiny validations
+        # sequential to avoid executor overhead; fan out larger scans with a
+        # bounded worker count and executor.map's stable input ordering.
+        if len(candidates) >= 8:
+            workers = min(32, (os.cpu_count() or 1) + 4, len(candidates))
+            with ThreadPoolExecutor(
+                max_workers=workers, thread_name_prefix="repoforge-validate"
+            ) as pool:
+                results.extend(pool.map(self._check_syntax, candidates))
+        else:
+            results.extend(self._check_syntax(path) for path in candidates)
 
         failed = [item for item in results if not item["passed"]]
         if invalid_paths or failed:
@@ -202,62 +206,17 @@ class Validator:
                 },
             }
 
-        logger.warning(
-            "Executing tests in %s. This is not a sandbox; run only trusted repositories.",
-            self.repo_path,
-        )
-        try:
-            process = await asyncio.create_subprocess_exec(
-                "pytest",
-                "--tb=short",
-                "-q",
-                cwd=str(self.repo_path),
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-            )
-            try:
-                stdout, stderr = await asyncio.wait_for(
-                    process.communicate(), timeout=float(test_timeout)
-                )
-            except asyncio.TimeoutError:
-                try:
-                    process.kill()
-                except ProcessLookupError:
-                    pass
-                try:
-                    await asyncio.wait_for(process.communicate(), timeout=5.0)
-                except asyncio.TimeoutError:
-                    logger.error("Timed out while collecting output after killing pytest")
-                return {
-                    "passed": False,
-                    "reason": "test_timeout",
-                    "results": results,
-                    "test_run": {
-                        "status": "timed_out",
-                        "timeout_seconds": float(test_timeout),
-                    },
-                }
-            output = (stdout + stderr).decode(errors="replace")
-            if process.returncode != 0:
-                return {
-                    "passed": False,
-                    "reason": "test_failures",
-                    "output": output[-8000:],
-                    "results": results,
-                    "test_run": {"status": "failed"},
-                }
-        except FileNotFoundError:
-            return {
-                "passed": False,
-                "reason": "pytest_unavailable",
-                "results": results,
-                "test_run": {"status": "unavailable"},
-            }
-
         return {
-            "passed": True,
+            "passed": False,
+            "reason": "test_execution_blocked",
             "results": results,
-            "test_run": {"status": "passed", "output": output[-8000:]},
+            "test_run": {
+                "status": "blocked_unisolated",
+                "reason": (
+                    "Target test execution is disabled until a verified OS-isolation "
+                    "backend is implemented. No repository-controlled code was executed."
+                ),
+            },
         }
 
 
