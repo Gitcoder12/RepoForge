@@ -199,7 +199,7 @@ def test_repair_method_normalizes_categories_and_rejects_invalid_verification() 
     assert method.categories == frozenset({"bug"})
     assert method.risk == "low"
     with pytest.raises(ValueError, match="verification"):
-        RepairMethod("bad", "Bad", frozenset({"bug"}), "low", "Bad", ()) 
+        RepairMethod("bad", "Bad", frozenset({"bug"}), "low", "Bad", ())
 
 
 def test_planner_rejects_non_defect_items_and_non_boolean_controls() -> None:
