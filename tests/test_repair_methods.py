@@ -121,3 +121,95 @@ def test_empty_plan_input_is_rejected() -> None:
 def test_plan_serialization_is_explicitly_non_mutating() -> None:
     result = RepairPlanner().plan([Defect("D1", "bug", "Bad condition")]).to_dict()
     assert result["execution"] == "planning_only_no_repository_mutations"
+
+def test_category_and_windows_separator_paths_are_canonicalized() -> None:
+    defect = Defect("D1", " BUG ", "Wrong result", ("src\\\\math.py",))
+    plan = RepairPlanner().plan([defect])
+    assert defect.category == "bug"
+    assert defect.paths == ("src/math.py",)
+    assert plan.candidates[0].affected_paths == ("src/math.py",)
+
+
+def test_path_aliases_are_rejected_as_duplicate_scopes() -> None:
+    with pytest.raises(ValueError, match="duplicate paths"):
+        Defect("D1", "bug", "Alias paths", ("src\\\\module.py", "src/module.py"))
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "C:/outside.py",
+        "//server/share/file.py",
+        "src/file.py:secret",
+        "src/CON.py",
+        "src/trailing.py.",
+        "src//file.py",
+        "src/./file.py",
+        "src/../file.py",
+        "src/file.py\\x00",
+    ],
+)
+def test_rejects_platform_ambiguous_or_unsafe_paths(path: str) -> None:
+    with pytest.raises(ValueError, match="repository-relative"):
+        Defect("D1", "bug", "Unsafe path", (path,))
+
+
+def test_rejects_mutable_or_non_string_path_collections() -> None:
+    with pytest.raises(ValueError, match="paths must be an immutable tuple"):
+        Defect("D1", "bug", "Mutable paths", ["src/a.py"])  # type: ignore[arg-type]
+    with pytest.raises(ValueError, match="path must be a string"):
+        Defect("D2", "bug", "Non-string path", (42,))  # type: ignore[arg-type]
+
+
+def test_parent_child_scopes_are_not_hybridized() -> None:
+    plan = RepairPlanner().plan(
+        [
+            Defect("D1", "bug", "Directory-wide repair", ("src",)),
+            Defect("D2", "version_conflict", "Dependency repair", ("src/pyproject.toml",)),
+        ]
+    )
+    assert plan.mode is RepairMode.SEQUENTIAL
+
+
+def test_case_insensitive_scope_collision_is_not_hybridized() -> None:
+    plan = RepairPlanner().plan(
+        [
+            Defect("D1", "bug", "Uppercase path", ("src/Config.py",)),
+            Defect("D2", "version_conflict", "Lowercase path", ("src/config.py",)),
+        ]
+    )
+    assert plan.mode is RepairMode.SEQUENTIAL
+
+
+def test_hybrid_can_be_disabled_even_for_disjoint_scopes() -> None:
+    plan = RepairPlanner().plan(
+        [
+            Defect("D1", "bug", "Source repair", ("src/a.py",)),
+            Defect("D2", "version_conflict", "Manifest repair", ("pyproject.toml",)),
+        ],
+        allow_hybrid=False,
+    )
+    assert plan.mode is RepairMode.SEQUENTIAL
+
+
+def test_repair_method_normalizes_categories_and_rejects_invalid_verification() -> None:
+    method = RepairMethod(
+        "custom", "Custom", frozenset({" BUG ", "Bug"}), "LOW", "Localized repair", ("Run tests",)
+    )
+    assert method.categories == frozenset({"bug"})
+    assert method.risk == "low"
+    with pytest.raises(ValueError, match="verification"):
+        RepairMethod("bad", "Bad", frozenset({"bug"}), "low", "Bad", ()) 
+
+
+def test_planner_rejects_non_defect_items_and_non_boolean_controls() -> None:
+    planner = RepairPlanner()
+    with pytest.raises(TypeError, match="Defect"):
+        planner.plan(["not a defect"])  # type: ignore[list-item]
+    with pytest.raises(TypeError, match="boolean"):
+        planner.plan([Defect("D1", "bug", "Issue")], allow_hybrid=1)  # type: ignore[arg-type]
+
+
+def test_registry_category_lookup_is_whitespace_and_case_insensitive() -> None:
+    methods = RepairRegistry().for_category("  BUG ")
+    assert [method.id for method in methods] == ["precision"]
