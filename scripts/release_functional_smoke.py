@@ -12,6 +12,23 @@ from repoforge.blacksmith import Blacksmith
 from repoforge.megazord import MegazordEngine
 
 
+def _git_snapshot(path: Path) -> tuple[str, str, str]:
+    def run(*args: str) -> str:
+        completed = subprocess.run(
+            ["git", "-C", str(path), *args],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return completed.stdout
+
+    return (
+        run("rev-parse", "HEAD").strip(),
+        run("diff", "--binary"),
+        run("diff", "--cached", "--binary"),
+    )
+
+
 def _snapshot(path: Path) -> dict[str, Any]:
     report = Blacksmith(path).inspect()
     if report["scan_incomplete"]:
@@ -40,8 +57,14 @@ def main() -> int:
         raise SystemExit("Both ARK and RepoForge paths must exist and be directories.")
 
     # Read-only inspections of the actual repositories.
+    ark_before = _git_snapshot(ark_path)
+    repoforge_before = _git_snapshot(repoforge_path)
     ark_snapshot = _snapshot(ark_path)
     repoforge_snapshot = _snapshot(repoforge_path)
+    if _git_snapshot(ark_path) != ark_before:
+        raise AssertionError("Blacksmith unexpectedly changed the ARK checkout.")
+    if _git_snapshot(repoforge_path) != repoforge_before:
+        raise AssertionError("Blacksmith unexpectedly changed the RepoForge checkout.")
 
     # Exercise the one supported write only inside a disposable temporary repo.
     with tempfile.TemporaryDirectory(prefix="repoforge-blacksmith-smoke-") as temp_dir:
