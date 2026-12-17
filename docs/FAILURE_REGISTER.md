@@ -95,3 +95,22 @@ The 2026-11-22 maintainer snapshot recorded lint/test failures on several then-o
 - **Rollback verified?:** Not applicable; planner is non-mutating.
 - **What we learned:** A path-disjointness check must reason about normalized path components, not just exact strings. Planning metadata needs the same defensive input validation as the eventual executor.
 - **Related issue, PR or experiment:** Multi-Method Repair planning MVP.
+
+### RF-F-005 — Repair E2E fixture reused stale Python bytecode after same-size edit
+
+- **Date (UTC):** 2026-12-17
+- **Status:** Closed — harness corrected; end-to-end repair workflow passed.
+- **Area:** Repair E2E evidence harness (`scripts/repair_e2e.py`), not the ActionRunner implementation.
+- **Severity and impact:** Low — the first experiment modified the fixture source correctly, but an immediate pytest rerun loaded timestamp-valid cached bytecode and reported the old behavior.
+- **RepoForge commit SHA:** Harness `4dd15d723b6f542e62f3c91d3280e27f9b49fccc`; correction `605fdd6001aab73ec7d68b8ebc4b28f6c407e5bd`.
+- **Target repository and target commit SHA:** Temporary synthetic fixture; no user repository was modified.
+- **Environment and command:** GitHub Actions, Python 3.12; `python scripts/repair_e2e.py --output-dir repair-e2e-evidence`.
+- **Expected behaviour:** The deliberately failing fixture test should pass after ActionRunner modifies the source.
+- **Observed behaviour:** The source file contained the corrected implementation, but pytest initially loaded a stale timestamp-based `.pyc` created earlier in the same timestamp tick.
+- **Minimal reproduction:** Change a Python source file to different same-length contents and rerun pytest immediately without invalidating `__pycache__`.
+- **Logs, diff and artifact links:** Initial failure https://github.com/Gitcoder12/RepoForge/actions/runs/50093374284 ; corrected successful run https://github.com/Gitcoder12/RepoForge/actions/runs/50093563063 .
+- **Root cause:** Confirmed — same-size source edits within one filesystem timestamp tick can leave timestamp-based bytecode apparently current.
+- **Fix or mitigation:** Remove the disposable fixture's `__pycache__` before the post-repair test run. Preserve logs and JSON evidence even when the harness fails.
+- **Regression test and result:** Corrected end-to-end run passed: expected pre-repair failure, ActionRunner modified `calculator.py`, and post-repair pytest passed. The workflow uploaded JSON report, text log, source diff, and changed-file list.
+- **Rollback verified?:** Not applicable to this harness-only cache correction. ActionRunner rollback has separate unit coverage.
+- **What we learned:** A repair test must invalidate interpreter caches when it rewrites source files with unchanged size and immediate timestamps; otherwise test evidence can reflect stale code.
