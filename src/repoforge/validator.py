@@ -205,7 +205,10 @@ class Validator:
                 "results": results,
                 "test_run": {
                     "status": "skipped",
-                    "reason": "target test execution is disabled pending a verified OS-isolation backend",
+                    "reason": (
+                        "target test execution is disabled pending a verified "
+                        "OS-isolation backend"
+                    ),
                 },
             }
 
