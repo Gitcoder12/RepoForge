@@ -2,9 +2,10 @@ name: RepoBox Real Repository Matrix
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, unified]
     paths:
       - ".github/workflows/repobox-real-repository-matrix.yml"
+      - "scripts/release_functional_smoke.py"
       - "src/repoforge/repobox.py"
       - "src/repoforge/blacksmith.py"
       - "src/repoforge/megazord.py"
@@ -62,7 +63,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Gitcoder12/ARK
-          ref: main
+          ref: unified
           path: targets/ARK
 
       - name: Set up Python
@@ -76,6 +77,14 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e .
+
+      - name: Verify Blacksmith and Megazords release workflows
+        working-directory: RepoForge
+        run: |
+          python scripts/release_functional_smoke.py \
+            --ark-path ../targets/ARK \
+            --repoforge-path . \
+            --output release-functional-smoke.json
 
       - name: Import, isolate, and inspect repositories through RepoBox
         working-directory: RepoForge
@@ -212,5 +221,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: repobox-real-repository-report
-          path: RepoForge/repobox-real-repository-report.json
+          path: |
+            RepoForge/repobox-real-repository-report.json
+            RepoForge/release-functional-smoke.json
           if-no-files-found: ignore
