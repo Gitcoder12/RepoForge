@@ -504,7 +504,7 @@ def forge_command(
         [], "--approve", help="Exact repository-relative path to approve; repeat as needed."
     ),
     run_tests: bool = typer.Option(
-        False, "--run-tests", help="Run target tests after apply; only for trusted repositories."
+        False, "--run-tests", help="Request target tests; currently blocked before model calls or repository mutation."
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
     output: Path | None = typer.Option(None, "--output", help="Optional JSON report path."),
@@ -535,6 +535,8 @@ def forge_command(
             output.write_text(rendered + "\n", encoding="utf-8")
             typer.echo(f"Report written to {output}")
         typer.echo(rendered)
+        if report.get("status") == "test_execution_blocked":
+            raise typer.Exit(code=1)
     except (ValueError, OSError, RuntimeError) as exc:
         typer.echo(f"Forge failed safely: {exc}", err=True)
         raise typer.Exit(code=2) from exc
