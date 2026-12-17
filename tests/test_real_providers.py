@@ -90,6 +90,7 @@ def test_factory_builds_deepseek_with_explicit_endpoint_and_zero_retries(monkeyp
     assert provider.models == ["deepseek-flash"]
     assert options["base_url"] == "https://api.deepseek.com"
     assert options["max_retries"] == 0
+    assert options["http_client_options"]["trust_env"] is False
     assert completions.request["model"] == "deepseek-flash"
     assert completions.request["max_tokens"] == 512
     assert completions.request["messages"][0]["role"] == "system"
