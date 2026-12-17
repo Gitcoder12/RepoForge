@@ -361,8 +361,6 @@ class ForgeWorkflow:
             raise ValueError("request must be non-empty")
         if apply and not provider:
             raise ValueError("--apply requires an explicitly selected --provider")
-        if run_tests and not apply:
-            raise ValueError("--run-tests is only available after an approved apply run")
 
         indexer = CodebaseIndexer(root)
         repository_dictionary = indexer.load_cached()
@@ -406,10 +404,23 @@ class ForgeWorkflow:
                 "delete_actions_enabled": False,
                 "apply_requires_exact_path_approval": True,
                 "target_tests_are_sandboxed": False,
+                "target_test_execution_enabled": False,
                 "batch_writes_are_transactional": False,
                 "automatic_rollback": False,
             },
         }
+
+        if run_tests:
+            report["status"] = "test_execution_blocked"
+            report["test_execution"] = {
+                "status": "blocked_unisolated",
+                "reason": (
+                    "Target test execution is disabled until a verified OS-isolation "
+                    "backend is available. No model proposal or repository mutation was started."
+                ),
+            }
+            report["mutation"] = {"status": "not_started"}
+            return report
 
         if provider is None:
             report["status"] = "plan_only"
@@ -466,21 +477,9 @@ class ForgeWorkflow:
             report["status"] = "applied_validation_failed"
             return report
 
-        if run_tests:
-            report["test_execution"] = TestForge(root).run(execute=True, timeout=timeout)
-            test_status = report["test_execution"].get("status")
-            if test_status in {"failed", "scan_incomplete"}:
-                report["status"] = "applied_tests_failed"
-                return report
-            if test_status == "passed":
-                report["status"] = "applied_and_tested"
-                return report
-            report["status"] = "applied_validated_no_tests_detected"
-            return report
-
         report["test_execution"] = {
             "status": "skipped",
-            "reason": "Pass --run-tests only for a repository whose code you trust.",
+            "reason": "Target test execution is disabled until a verified OS-isolation backend is available.",
         }
         report["status"] = "applied_and_validated"
         return report
