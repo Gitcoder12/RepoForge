@@ -17,14 +17,14 @@ This is the capability contract for Omega. Implemented code, CI evidence, and op
 | Megazords | Compares 2–30 local repositories and ranks pairings using heuristic capabilities and shared languages | No code copying, cloning, merging, dependency resolution, or proof of compatibility |
 | UpgradeForge | Produces a ranked recommendation catalogue with evidence and verification guidance | Does not implement recommended tests, CI, refactors, or security policies |
 | Model Lab/providers | Explicit provider/model selection for configured model endpoints | Not an automatic model router or general-purpose model ranking |
-| Forge workflow | Inspect → plan → propose → explicitly approve exact paths → validate/report | Target test execution is not OS-sandboxed; writes are not a universal transaction |
+| Forge workflow | Inspect → plan → propose → explicitly approve exact paths → validate/report | Target test execution is blocked pending verified OS isolation; writes are not a crash-proof transaction |
 
 ## Where Omega stops
 
 Omega does not claim:
 - General semantic repair across arbitrary repositories or languages.
 - Autonomous multi-repository merging or integration.
-- OS isolation for test/build commands from target repositories.
+- OS isolation for test/build commands from target repositories; those commands are blocked until such isolation is implemented and verified.
 - Atomic all-or-nothing behavior across a multi-file action batch; later write failures may follow earlier applied actions.
 - A security certification or a ranking that predicts delivery quality.
 - That every UpgradeForge recommendation is implemented.
