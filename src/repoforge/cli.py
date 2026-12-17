@@ -74,17 +74,17 @@ def validate(
     run_tests: bool = typer.Option(
         False,
         "--run-tests",
-        help="Execute the target repository's pytest suite (only for trusted repositories).",
+        help="Request target tests; currently fails closed until OS isolation is verified.",
     ),
     test_timeout: int = typer.Option(
         120,
         "--test-timeout",
         min=1,
         max=1800,
-        help="Maximum seconds to wait when --run-tests is enabled.",
+        help="Reserved timeout for a future isolated runner; no target process is started today.",
     ),
 ) -> None:
-    """Run static validation; target tests require explicit --run-tests opt-in."""
+    """Run static validation; target test execution is currently disabled."""
     import asyncio
 
     result = asyncio.run(
@@ -99,7 +99,7 @@ def validate(
         if test_status == "passed":
             typer.echo("Target test suite passed.")
         elif test_status == "skipped":
-            typer.echo("Target tests were not executed. Use --run-tests for trusted repositories.")
+            typer.echo("Target test execution is disabled until a verified OS-isolation backend is available.")
         return
 
     typer.echo(f"Validation failed: {result.get('reason')}", err=True)
@@ -393,11 +393,11 @@ def test_command(
     execute: bool = typer.Option(
         False,
         "--execute",
-        help="Execute detected test commands. Only use this for repositories you trust.",
+        help="Request test execution; currently returns blocked_unisolated and launches no process.",
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
 ) -> None:
-    """Discover test commands; execution is opt-in and is not sandboxed."""
+    """Discover test commands; execution is disabled pending verified OS isolation."""
     from repoforge.testing import TestForge
 
     try:
@@ -407,7 +407,7 @@ def test_command(
         raise typer.Exit(code=2) from exc
 
     typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
-    if execute and result["status"] in {"failed", "scan_incomplete"}:
+    if execute and result["status"] in {"failed", "scan_incomplete", "blocked_unisolated"}:
         raise typer.Exit(code=1)
 
 
