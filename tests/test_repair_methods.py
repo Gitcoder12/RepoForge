@@ -213,3 +213,27 @@ def test_planner_rejects_non_defect_items_and_non_boolean_controls() -> None:
 def test_registry_category_lookup_is_whitespace_and_case_insensitive() -> None:
     methods = RepairRegistry().for_category("  BUG ")
     assert [method.id for method in methods] == ["precision"]
+
+def test_case_insensitive_duplicate_paths_are_rejected() -> None:
+    with pytest.raises(ValueError, match="duplicate paths"):
+        Defect("D1", "bug", "Case alias", ("src/Config.py", "src/config.py"))
+
+
+def test_repair_method_rejects_invalid_description_and_priority_types() -> None:
+    with pytest.raises(ValueError, match="description"):
+        RepairMethod("bad", "Bad", frozenset({"bug"}), "low", "", ("Run tests",))
+    with pytest.raises(ValueError, match="priority"):
+        RepairMethod(
+            "bad-priority", "Bad", frozenset({"bug"}), "low", "Repair", ("Run tests",),
+            priority=True,
+        )
+
+
+def test_planner_rejects_invalid_registry_type() -> None:
+    with pytest.raises(TypeError, match="RepairRegistry"):
+        RepairPlanner([])  # type: ignore[arg-type]
+
+
+def test_registry_rejects_non_method_registration() -> None:
+    with pytest.raises(TypeError, match="RepairMethod"):
+        RepairRegistry().register("not a method")  # type: ignore[arg-type]
