@@ -48,29 +48,37 @@ def test_high_risk_security_requires_explicit_opt_in() -> None:
 
 
 def test_multiple_disjoint_methods_can_be_hybrid() -> None:
-    plan = RepairPlanner().plan([
-        Defect("D1", "bug", "Wrong result", ("src/a.py",)),
-        Defect("D2", "version_conflict", "Conflicting pins", ("pyproject.toml",)),
-    ])
+    plan = RepairPlanner().plan(
+        [
+            Defect("D1", "bug", "Wrong result", ("src/a.py",)),
+            Defect("D2", "version_conflict", "Conflicting pins", ("pyproject.toml",)),
+        ]
+    )
     assert plan.mode is RepairMode.HYBRID
     assert {item.method_id for item in plan.candidates} == {"precision", "dependency"}
 
 
 def test_overlapping_or_unknown_scopes_are_sequential() -> None:
-    plan = RepairPlanner().plan([
-        Defect("D1", "bug", "Wrong result", ("src/shared.py",)),
-        Defect("D2", "regression", "Regression", ("src/shared.py",)),
-    ])
+    plan = RepairPlanner().plan(
+        [
+            Defect("D1", "bug", "Wrong result", ("src/shared.py",)),
+            Defect("D2", "regression", "Regression", ("src/shared.py",)),
+        ]
+    )
     assert plan.mode is RepairMode.SEQUENTIAL
 
 
 def test_alternative_methods_are_independent() -> None:
-    registry = RepairRegistry([
-        RepairMethod("a", "A", frozenset({"bug"}), "low", "A strategy", ("test A",), priority=80),
-        RepairMethod(
-            "b", "B", frozenset({"bug"}), "medium", "B strategy", ("test B",), priority=70
-        ),
-    ])
+    registry = RepairRegistry(
+        [
+            RepairMethod(
+                "a", "A", frozenset({"bug"}), "low", "A strategy", ("test A",), priority=80
+            ),
+            RepairMethod(
+                "b", "B", frozenset({"bug"}), "medium", "B strategy", ("test B",), priority=70
+            ),
+        ]
+    )
     plan = RepairPlanner(registry).plan(
         [Defect("D1", "bug", "Wrong result")],
         compare_alternatives=True,
@@ -102,10 +110,12 @@ def test_registry_can_replace_method_explicitly() -> None:
 
 def test_rejects_duplicate_defect_ids() -> None:
     with pytest.raises(ValueError, match="unique"):
-        RepairPlanner().plan([
-            Defect("D1", "bug", "One"),
-            Defect("D1", "regression", "Two"),
-        ])
+        RepairPlanner().plan(
+            [
+                Defect("D1", "bug", "One"),
+                Defect("D1", "regression", "Two"),
+            ]
+        )
 
 
 def test_rejects_unsafe_paths() -> None:
@@ -224,7 +234,12 @@ def test_repair_method_rejects_invalid_description_and_priority_types() -> None:
         RepairMethod("bad", "Bad", frozenset({"bug"}), "low", "", ("Run tests",))
     with pytest.raises(ValueError, match="priority"):
         RepairMethod(
-            "bad-priority", "Bad", frozenset({"bug"}), "low", "Repair", ("Run tests",),
+            "bad-priority",
+            "Bad",
+            frozenset({"bug"}),
+            "low",
+            "Repair",
+            ("Run tests",),
             priority=True,
         )
 
