@@ -123,7 +123,7 @@ def test_plan_serialization_is_explicitly_non_mutating() -> None:
     assert result["execution"] == "planning_only_no_repository_mutations"
 
 def test_category_and_windows_separator_paths_are_canonicalized() -> None:
-    defect = Defect("D1", " BUG ", "Wrong result", ("src\\\\math.py",))
+    defect = Defect("D1", " BUG ", "Wrong result", ("src\\math.py",))
     plan = RepairPlanner().plan([defect])
     assert defect.category == "bug"
     assert defect.paths == ("src/math.py",)
@@ -132,7 +132,7 @@ def test_category_and_windows_separator_paths_are_canonicalized() -> None:
 
 def test_path_aliases_are_rejected_as_duplicate_scopes() -> None:
     with pytest.raises(ValueError, match="duplicate paths"):
-        Defect("D1", "bug", "Alias paths", ("src\\\\module.py", "src/module.py"))
+        Defect("D1", "bug", "Alias paths", ("src\\module.py", "src/module.py"))
 
 
 @pytest.mark.parametrize(
@@ -146,7 +146,7 @@ def test_path_aliases_are_rejected_as_duplicate_scopes() -> None:
         "src//file.py",
         "src/./file.py",
         "src/../file.py",
-        "src/file.py\\x00",
+        "src/file.py\x00",
     ],
 )
 def test_rejects_platform_ambiguous_or_unsafe_paths(path: str) -> None:
