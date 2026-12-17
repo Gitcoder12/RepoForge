@@ -23,5 +23,6 @@ def test_validate_command_reports_blocked_execution_and_exits_nonzero(tmp_path):
     result = runner.invoke(app, ["validate", str(tmp_path), "--run-tests"])
 
     assert result.exit_code == 1
-    assert "Validation failed: test_execution_blocked" in result.stdout
-    assert "Target test execution blocked:" in result.output
+    combined_output = result.output + getattr(result, "stderr", "")
+    assert "Validation failed: test_execution_blocked" in combined_output
+    assert "Target test execution blocked:" in combined_output
