@@ -260,7 +260,6 @@ class RepairPlanner:
                 RepairMode.INDEPENDENT,
                 "Candidates are alternatives and must be evaluated separately.",
             )
-        scopes = [tuple(path.casefold().split("/")) for candidate in candidates for path in candidate.affected_paths]
         candidate_scopes = [
             tuple(tuple(path.casefold().split("/")) for path in candidate.affected_paths)
             for candidate in candidates
