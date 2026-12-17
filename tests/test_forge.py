@@ -332,6 +332,8 @@ def test_forge_preview_and_explicit_approval_apply_on_disposable_git_repo(tmp_pa
         apply=True,
         approved_paths={"src/generated.py"},
     )
+    assert applied["mutation"]["status"] == "completed", applied["mutation"]
+    assert applied["validation"]["passed"], applied["validation"]
     assert applied["status"] == "applied_and_validated", applied
     assert target.read_text(encoding="utf-8") == "VALUE = 42\\n"
     assert applied["test_execution"]["status"] == "skipped"
