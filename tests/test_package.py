@@ -132,26 +132,20 @@ def test_validator_does_not_execute_target_tests_by_default(tmp_path, monkeypatc
     create_process.assert_not_awaited()
 
 
-def test_validator_executes_target_tests_only_after_opt_in(tmp_path, monkeypatch) -> None:
+def test_validator_blocks_target_test_execution_without_verified_isolation(tmp_path, monkeypatch) -> None:
     from repoforge.validator import Validator
 
     (tmp_path / "safe.py").write_text("VALUE = 1\n", encoding="utf-8")
 
-    class FakeProcess:
-        returncode = 0
+    def forbidden(*args, **kwargs):
+        raise AssertionError("unisolated target tests must never execute")
 
-        async def communicate(self):
-            return b"2 passed", b""
-
-    create_process = AsyncMock(return_value=FakeProcess())
-    monkeypatch.setattr(asyncio, "create_subprocess_exec", create_process)
-
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", forbidden)
     result = asyncio.run(Validator(str(tmp_path)).validate(run_tests=True))
 
-    assert result["passed"] is True
-    assert result["test_run"]["status"] == "passed"
-    create_process.assert_awaited_once()
-    assert create_process.await_args.args[:3] == ("pytest", "--tb=short", "-q")
+    assert result["passed"] is False
+    assert result["reason"] == "test_execution_blocked"
+    assert result["test_run"]["status"] == "blocked_unisolated"
 
 
 def test_validator_rejects_invalid_target_and_timeout(tmp_path) -> None:

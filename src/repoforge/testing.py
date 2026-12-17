@@ -1,14 +1,15 @@
 """Fast, explicit test discovery and bounded-output execution for local repositories.
 
-TestForge plans commands without executing repository code by default. Running a
-repository's tests is arbitrary code execution, not a sandbox; use --execute only
-for repositories you trust.
+TestForge plans commands without executing repository code. Execution is blocked
+until a verified OS-isolation backend exists; --execute fails closed and starts no
+repository-controlled command.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -36,7 +37,7 @@ MAX_OUTPUT_BYTES = 8_000
 
 
 class TestForge:
-    """Detect conventional test runners and execute them only after opt-in."""
+    """Detect conventional test runners; target execution is currently blocked."""
 
     # Prevent pytest from treating this imported helper as a test class.
     __test__ = False
@@ -166,6 +167,47 @@ class TestForge:
                 }
             )
 
+        # Inspect the root Makefile as plain text only. Never invoke make or
+        # expand Makefile expressions during discovery.
+        root_makefile = self.repo_path / "Makefile"
+        if root_makefile.is_file() and not root_makefile.is_symlink():
+            try:
+                makefile_text = root_makefile.read_bytes()[:1_000_000].decode(
+                    "utf-8", errors="ignore"
+                )
+            except OSError:
+                makefile_text = ""
+
+            # Choose one canonical test target because --execute runs every
+            # planned command. This is static discovery, not execution.
+            make_targets = (
+                "kselftest",
+                "kunit",
+                "lite-test",
+                "fast-test-all",
+                "check",
+                "test",
+                "tests",
+                "check-local",
+                "unit-test",
+                "unit_tests",
+                "test-all",
+            )
+            for target in make_targets:
+                target_pattern = rf"(?m)^\s*{re.escape(target)}\s*:(?![=])"
+                if re.search(target_pattern, makefile_text):
+                    commands.append(
+                        {
+                            "ecosystem": "make",
+                            "command": ["make", target],
+                            "reason": (
+                                f"The root Makefile declares the '{target}' test target. "
+                                "The target was identified by static text inspection only."
+                            ),
+                        }
+                    )
+                    break
+
         java_test_roots = set()
         for item in files:
             parts = Path(item).parts
@@ -238,8 +280,8 @@ class TestForge:
                 "max_files": self.max_files,
             },
             "warning": (
-                "Executing tests runs repository-controlled code. This runner is not an OS "
-                "sandbox; only use --execute for repositories you trust."
+                "Test execution is disabled until a verified OS-isolation backend exists. "
+                "The --execute option returns blocked_unisolated and starts no target process."
             ),
             "commands": commands,
             "status": (
@@ -401,7 +443,7 @@ class TestForge:
         return result
 
     def run(self, *, execute: bool = False, timeout: int = 120) -> dict[str, Any]:
-        """Plan tests, or run detected commands after explicit opt-in."""
+        """Plan tests; fail closed when execution is requested without OS isolation."""
         if not isinstance(execute, bool):
             raise ValueError("execute must be a boolean")
         if isinstance(timeout, bool) or not isinstance(timeout, int) or not 1 <= timeout <= 1800:
@@ -415,19 +457,15 @@ class TestForge:
                 "increase max_files or fix the traversal errors before relying on results."
             )
             return report
-        if not execute or not report["commands"]:
+        if not execute:
             return report
-
-        report["mode"] = "execute"
-        report["results"] = []
-        report["status"] = "passed"
-        environment = self._safe_environment()
-
-        for item in report["commands"]:
-            result = self._execute_one(item, environment=environment, timeout=timeout)
-            report["results"].append(result)
-            if result["status"] != "passed":
-                report["status"] = "failed"
-                break
-
+        if execute:
+            report["status"] = "blocked_unisolated"
+            report["execution_blocked"] = True
+            report["warning"] = (
+                "Execution is disabled: TestForge has no verified OS-isolation backend. "
+                "No repository-controlled command was started. Use plan-only mode until "
+                "a sandboxed runner is implemented and independently tested."
+            )
+            return report
         return report

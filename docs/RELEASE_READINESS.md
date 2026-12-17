@@ -8,7 +8,7 @@
 
 This branch is limited to stabilization, correctness fixes, regression tests, documentation, repository organization, and release evidence. Do not add new product features during this release cycle.
 
-RepoForge must be described accurately: repository inspection and selected bounded workflows are implemented, but heuristic scores are not proof of software quality, and test execution against a target repository is not OS-sandboxed.
+RepoForge must be described accurately: repository inspection and selected bounded workflows are implemented, but heuristic scores are not proof of software quality, and target-repository test execution is blocked pending a verified OS-isolation backend.
 
 ## Initial findings
 
@@ -19,7 +19,7 @@ RepoForge must be described accurately: repository inspection and selected bound
 | CI | Quality matrix now runs on pushes to this release branch | Preserve exact run evidence |
 | Blacksmith | Actual ARK and RepoForge checkouts scanned read-only; disposable fixture received create-only `.gitignore` repair | This proves the bounded repair path, not semantic repair |
 | Megazords | Compared actual ARK and RepoForge checkouts and emitted a pairing report | The low fit score and empty complementarity list indicate no strong synergy was detected |
-| TestForge | Discovery is read-only by default; explicit execution runs repository-controlled code | Keep the warning prominent; do not imply sandboxing |
+| TestForge | Discovery is read-only; `--execute` fails closed with `blocked_unisolated` | Keep target execution disabled until OS isolation is verified |
 | ActionRunner | Actions are applied sequentially after preflight; later write failures can follow earlier writes | Do not claim multi-file transactionality |
 
 ## Required acceptance gates
@@ -31,9 +31,9 @@ RepoForge must be described accurately: repository inspection and selected bound
 - [x] Blacksmith scans the real ARK and RepoForge checkouts without modifying either.
 - [x] Blacksmith applies its missing-`.gitignore` action only to a disposable fixture and reports the before/after rank delta.
 - [x] Megazords compares the real ARK and RepoForge checkouts and emits a pairing report with capabilities, score, and risks.
-- [x] Test execution warnings remain clear; no target tests/build commands were executed by the functional smoke.
-- [ ] Independently review path traversal, absolute paths, symlink escapes, existing-file create, missing-file modify, and deletion-policy regression coverage.
-- [ ] Explicitly verify and document partial batch failure and rollback behavior; no all-or-nothing guarantee is claimed.
+- [x] TestForge and Validator fail closed on target test execution; regression tests verify no process is launched.
+- [x] Review path traversal, absolute paths, symlink escapes, existing-file create, missing-file modify, and deletion-policy regression coverage.
+- [x] Verify partial batch failure and rollback behavior with disposable Git fixtures; rollback remains application-level, not crash-proof.
 - [ ] README, package metadata, changelog, and release notes agree on the release identity.
 - [ ] Final release is tagged only after all gates are evidenced on the exact release commit.
 
