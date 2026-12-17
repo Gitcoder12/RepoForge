@@ -70,9 +70,7 @@ jobs:
             tests/test_repair_methods.py \
             tests/test_provider_resilience.py \
             tests/test_routed_generation.py \
-            tests/test_microsoft_foundry_provider.py \
-            src/repoforge/repair_methods.py \
-            tests/test_repair_methods.py
+            tests/test_microsoft_foundry_provider.py
       - name: Check maintained formatting
         run: |
           ruff format --check \
@@ -84,7 +82,9 @@ jobs:
             tests/test_cross_scan.py \
             tests/test_usage_monitor.py \
             tests/test_policy_sensitive_paths.py \
-            tests/test_action_runner_rollback.py
+            tests/test_action_runner_rollback.py \
+            src/repoforge/repair_methods.py \
+            tests/test_repair_methods.py
       - name: Run repeated full test suite
         env:
           REPEAT_COUNT: ${{ github.event_name == 'pull_request' && '1' || inputs.repeat_count || '3' }}
