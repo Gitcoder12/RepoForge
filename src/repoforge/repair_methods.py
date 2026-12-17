@@ -39,7 +39,7 @@ class Defect:
         for path in self.paths:
             if not isinstance(path, str):
                 raise ValueError("defect path must be a string")
-            if not path or path != path.strip() or "\\x00" in path:
+            if not path or path != path.strip() or "\x00" in path:
                 raise ValueError(f"defect path must be repository-relative: {path!r}")
             normalized = path.replace("\\", "/")
             windows = PureWindowsPath(path)
