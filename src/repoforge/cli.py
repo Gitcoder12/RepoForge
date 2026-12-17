@@ -102,6 +102,14 @@ def validate(
             typer.echo("Target test execution is disabled until a verified OS-isolation backend is available.")
         return
 
+    test_run = result.get("test_run", {})
+    if test_run.get("status") == "blocked_unisolated":
+        typer.echo(
+            "Target test execution blocked: "
+            + test_run.get("reason", "OS isolation is not available."),
+            err=True,
+        )
+
     typer.echo(f"Validation failed: {result.get('reason')}", err=True)
     for item in result.get("results", []):
         if not isinstance(item, dict) or item.get("passed") is True:
