@@ -1,8 +1,8 @@
 # RepoForge Omega 1.0 — Release Readiness
 
-**Working branch:** `release/omega-1.0`  
-**Baseline:** `main` at the time this branch was created  
-**Status:** CI and Blacksmith/Megazords functional smoke verified; release gates remain open
+**Working branch:** `unified` (release candidate not cut)  
+**Baseline:** `a4b6c520bbedeb88ecf1a48ced319c26020e60cf` (verified unified commit)  
+**Status:** core workflows and functional smoke verified; package/release identity and fresh external-user acceptance remain open
 
 ## Release policy
 
@@ -43,15 +43,23 @@ Allowed: bug fixes, regression tests, safe cleanup, documentation corrections, C
 
 Out of scope: new agents, new provider integrations, new autonomous capabilities, new dashboards, and roadmap expansion.
 
-## Verification record — 2026-11-27
+## Verification record — 2026-12-18
 
-- **Verified commit:** `efb42788588e8a1a2818b6db11f04122298b357b`
-- **CI run:** [46038075565](https://github.com/Gitcoder12/RepoForge/actions/runs/46038075565) — success
-- **Jobs:** full unit/quality/CLI matrix on Python 3.10, 3.11, 3.12, and 3.13; Blacksmith and Megazords real-repository functional demo.
-- **Blacksmith actual-repo scan:** ARK RepoRank 85, 154 Python files; RepoForge RepoRank 80, 340 Python files. Neither target repository was modified.
-- **Blacksmith write demo:** disposable fixture only; created missing `.gitignore`; RepoRank moved from 12 to 17 (+5). No existing project file was overwritten.
-- **Megazords actual-repo comparison:** 2 repositories, 1 pairing, fit score 5, shared language Python, no cross-repository capability complementarity detected. It recommended an adapter-based integration hypothesis and listed API/dependency/licence/ownership risks. No integration or source modification occurred.
-- **Artifact:** [repoforge-omega-functional-smoke](https://github.com/Gitcoder12/RepoForge/actions/runs/46038075565/artifacts/15218771590).
-- **Not tested:** executing arbitrary external-repository test suites, OS sandboxing, semantic repair, transactional rollback under process failure, or actual repository merging.
+- **Verified unified commit:** `a4b6c520bbedeb88ecf1a48ced319c26020e60cf`
+- **CI:** [50138914998](https://github.com/Gitcoder12/RepoForge/actions/runs/50138914998) — success.
+- **Extended Test Matrix:** [50138915199](https://github.com/Gitcoder12/RepoForge/actions/runs/50138915199) — success.
+- **RepoBox Real Repository Matrix:** [50138915051](https://github.com/Gitcoder12/RepoForge/actions/runs/50138915051) — success.
+- **Hyper Stress Benchmarks:** [50138915287](https://github.com/Gitcoder12/RepoForge/actions/runs/50138915287) — success.
+- **External Repository Campaign:** [50138915058](https://github.com/Gitcoder12/RepoForge/actions/runs/50138915058) — success.
+- **ARK + RepoForge Cross-Platform:** [50138915451](https://github.com/Gitcoder12/RepoForge/actions/runs/50138915451) — success.
+- **Beginner first-run smoke:** [50138915036](https://github.com/Gitcoder12/RepoForge/actions/runs/50138915036) — success.
+- **Nightly Reliability:** [50138915082](https://github.com/Gitcoder12/RepoForge/actions/runs/50138915082) — success.
+- **Agent Protocol Enforcement:** [50138915261](https://github.com/Gitcoder12/RepoForge/actions/runs/50138915261) — success.
+- **Pytest:** 804 passed, 4 skipped on Python 3.10, 3.11, and 3.12; the Python 3.13 quality job also passed.
+- **Real-repository smoke:** six repositories imported; 15 Megazord pairings evaluated; no target code executed; all six source checkouts remained unchanged.
+- **Disposable repair:** only the temporary fixture received a missing `.gitignore`; RepoRank moved from 12 to 17 (+5). Real ARK and RepoForge source trees remained unchanged.
+- **Model Lab:** a manual-only bounded workflow is available for up to four explicit provider:model targets. No live provider request or credential was used in CI; quota/report handling is tested offline.
+- **TestForge/Validator:** target-repository test execution returns `blocked_unisolated`; no OS sandbox is claimed.
+- **Not tested:** fresh install by an external user, live provider inference, OS sandboxing, crash-proof transactions, arbitrary semantic repair, or autonomous repository merging.
 
-The smoke confirms the implemented narrow workflows execute. It does not justify calling Omega 1.0 a production-grade autonomous engineering agent or a release candidate while the remaining gates are open.
+This evidence verifies the current narrow workflows. It does not justify calling Omega a production-grade autonomous engineer or tagging 1.0.0 while the remaining gates are open.
