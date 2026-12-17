@@ -114,3 +114,16 @@ The 2026-11-22 maintainer snapshot recorded lint/test failures on several then-o
 - **Regression test and result:** Corrected end-to-end run passed: expected pre-repair failure, ActionRunner modified `calculator.py`, and post-repair pytest passed. The workflow uploaded JSON report, text log, source diff, and changed-file list.
 - **Rollback verified?:** Not applicable to this harness-only cache correction. ActionRunner rollback has separate unit coverage.
 - **What we learned:** A repair test must invalidate interpreter caches when it rewrites source files with unchanged size and immediate timestamps; otherwise test evidence can reflect stale code.
+
+### RF-F-006 — Target test execution lacked an OS-isolation boundary
+
+- **Date (UTC):** 2026-12-18
+- **Status:** Mitigated — target execution now fails closed; an isolated runner remains future work.
+- **Area:** TestForge and RepoValidator
+- **Severity and impact:** High — explicit opt-in previously launched repository-controlled test code in the RepoForge process environment without OS-level isolation.
+- **Observed behaviour:** TestForge.run(execute=True) and Validator.validate(run_tests=True) could execute target-controlled commands after opt-in. Environment filtering and timeouts were not a security boundary.
+- **Root cause:** The implementation treated explicit user approval as sufficient authorization to execute untrusted code without a verified isolation backend.
+- **Fix or mitigation:** Both paths now return a blocked status and do not launch a subprocess. Regression tests monkeypatch process creation to fail if called.
+- **Regression test and result:** The focused CI and full test matrix on the sprint PR verify blocked_unisolated; path and symlink protections remain covered separately.
+- **Remaining limitation:** No OS-isolated test runner is shipped. Re-enable only after isolation, resource limits, network policy, and adversarial escape tests are independently verified.
+- **What we learned:** Explicit approval is not equivalent to containment. Untrusted code execution requires a real isolation boundary.
