@@ -1,4 +1,5 @@
 import json
+import subprocess
 
 import pytest
 
@@ -249,3 +250,114 @@ def test_forge_can_explicitly_select_an_inactive_memory_context(tmp_path, monkey
 
     assert report["memory_context"] == {"name": "alternate-context", "notes_loaded": 1}
     assert store.load(repository)["name"] == "active-context"
+
+
+def _initialize_repair_repo(path):
+    (path / "README.md").write_text("# Disposable Forge fixture\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(path), "init"], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(path), "config", "user.name", "RepoForge Test"],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "-C", str(path), "config", "user.email", "repoforge-test@example.invalid"],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(["git", "-C", str(path), "add", "README.md"], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(path), "commit", "-m", "initial fixture"],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "-C", str(path), "checkout", "-b", "repoforge/repair/e2e"],
+        check=True,
+        capture_output=True,
+    )
+
+
+def _patch_forge_context(monkeypatch):
+    class FakeIndexer:
+        def __init__(self, root):
+            self.root = root
+
+        def load_cached(self):
+            return {
+                "schema_version": 1,
+                "languages": {"python": 0},
+                "summary": {"indexed_files": 0, "symbols": 0},
+                "files": [],
+                "dependencies": {},
+            }
+
+        def build(self):
+            return self.load_cached()
+
+    class FakeOrchestrator:
+        def register_real_provider(self, provider, model=None):
+            self.provider = provider
+
+        def generate(self, prompt, *, provider, max_tokens):
+            return json.dumps(
+                {
+                    "actions": [
+                        {
+                            "type": "create",
+                            "file": "src/generated.py",
+                            "content": "VALUE = 42\n",
+                        }
+                    ]
+                }
+            )
+
+    monkeypatch.setattr("repoforge.forge.CodebaseIndexer", FakeIndexer)
+    monkeypatch.setattr("repoforge.orchestrator.AIOrchestrator", FakeOrchestrator)
+
+
+def test_forge_preview_and_explicit_approval_apply_on_disposable_git_repo(tmp_path, monkeypatch):
+    _initialize_repair_repo(tmp_path)
+    _patch_forge_context(monkeypatch)
+
+    preview = ForgeWorkflow().run(tmp_path, "Add a generated constant", provider="mock")
+    target = tmp_path / "src" / "generated.py"
+    assert preview["status"] == "previewed"
+    assert not target.exists()
+
+    applied = ForgeWorkflow().run(
+        tmp_path,
+        "Add a generated constant",
+        provider="mock",
+        apply=True,
+        approved_paths={"src/generated.py"},
+    )
+    assert applied["mutation"]["status"] == "completed", applied["mutation"]
+    assert applied["post_validation"]["passed"], applied["post_validation"]
+    assert applied["status"] == "applied_and_validated", applied
+    assert target.read_text(encoding="utf-8") == "VALUE = 42\n"
+    assert applied["test_execution"]["status"] == "skipped"
+
+
+def test_forge_blocks_requested_target_tests_before_provider_or_mutation(tmp_path, monkeypatch):
+    _initialize_repair_repo(tmp_path)
+
+    class ForbiddenOrchestrator:
+        def __init__(self):
+            raise AssertionError("provider must not be called when target tests are blocked")
+
+    monkeypatch.setattr("repoforge.orchestrator.AIOrchestrator", ForbiddenOrchestrator)
+    target = tmp_path / "src" / "generated.py"
+    report = ForgeWorkflow().run(
+        tmp_path,
+        "Add a generated constant",
+        provider="mock",
+        apply=True,
+        approved_paths={"src/generated.py"},
+        run_tests=True,
+    )
+
+    assert report["status"] == "test_execution_blocked"
+    assert report["test_execution"]["status"] == "blocked_unisolated"
+    assert report["mutation"]["status"] == "not_started"
+    assert not target.exists()
