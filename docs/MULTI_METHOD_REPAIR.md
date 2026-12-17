@@ -32,6 +32,11 @@ a guessed repair method.
 High-risk strategies are withheld unless the caller explicitly sets
 `allow_high_risk=True`. Even then, the candidate remains approval-gated.
 
+A plan's `ready` flag means every supplied defect has an eligible strategy and no
+strategy was withheld. It does **not** mean a human approved the plan, that patches
+exist, or that execution is authorized. `allow_high_risk=True` only includes high-risk
+candidates in the plan; it does not satisfy their approval requirement.
+
 ## Python API
 
 ```python
