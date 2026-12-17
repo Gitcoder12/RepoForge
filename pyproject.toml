@@ -27,6 +27,7 @@ rag = ["fastmcp>=2.0.0"]
 
 [project.scripts]
 repoforge = "repoforge.cli:app"
+repoforge-box = "repoforge.repo_box:main"
 repoforge-rag-mcp = "repoforge.rag.server:main"
 repoforge-cross-scan = "repoforge.cross_scan:main"
 
