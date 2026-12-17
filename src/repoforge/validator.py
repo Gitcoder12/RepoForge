@@ -32,7 +32,9 @@ class ThreatVisitor(ast.NodeVisitor):
             root = self._root_name(function.value)
             attribute = function.attr
             network_methods = {
-                "requests": {"get", "post", "put", "patch", "delete", "head", "options", "request", "send"},
+                "requests": {
+                    "get", "post", "put", "patch", "delete", "head", "options", "request", "send"
+                },
                 "urllib": {"urlopen"},
                 "socket": {"connect", "connect_ex", "create_connection", "send", "sendall"},
                 "http": {"request", "connect"},
