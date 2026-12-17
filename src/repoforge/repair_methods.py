@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from enum import Enum
+from pathlib import PurePosixPath, PureWindowsPath
 from typing import Iterable
 
 
@@ -27,16 +28,39 @@ class Defect:
     paths: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
+        if not all(isinstance(value, str) for value in (self.id, self.category, self.summary)):
+            raise ValueError("defect id, category, and summary must be strings")
         if not self.id.strip() or not self.category.strip() or not self.summary.strip():
             raise ValueError("defect id, category, and summary must be non-empty")
-        if len(set(self.paths)) != len(self.paths):
-            raise ValueError(f"defect {self.id!r} contains duplicate paths")
+        object.__setattr__(self, "category", self.category.strip().casefold())
+        if not isinstance(self.paths, tuple):
+            raise ValueError("defect paths must be an immutable tuple")
+        normalized_paths: list[str] = []
         for path in self.paths:
+            if not isinstance(path, str):
+                raise ValueError("defect path must be a string")
+            if not path or path != path.strip() or "\\x00" in path:
+                raise ValueError(f"defect path must be repository-relative: {path!r}")
             normalized = path.replace("\\", "/")
-            if normalized.startswith("/") or any(
-                part in {"", ".", ".."} for part in normalized.split("/")
+            windows = PureWindowsPath(path)
+            parts = normalized.split("/")
+            if (
+                normalized.startswith("/")
+                or windows.is_absolute()
+                or windows.drive
+                or any(part in {"", ".", ".."} for part in parts)
+                or any(
+                    ":" in part
+                    or part.endswith((".", " "))
+                    or PureWindowsPath(part).is_reserved()
+                    for part in parts
+                )
             ):
                 raise ValueError(f"defect path must be repository-relative: {path!r}")
+            normalized_paths.append(PurePosixPath(normalized).as_posix())
+        if len(set(normalized_paths)) != len(normalized_paths):
+            raise ValueError(f"defect {self.id!r} contains duplicate paths")
+        object.__setattr__(self, "paths", tuple(normalized_paths))
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,12 +78,27 @@ class RepairMethod:
     enabled: bool = True
 
     def __post_init__(self) -> None:
-        if not self.id.strip() or not self.title.strip() or not self.categories:
-            raise ValueError("repair methods require an id, title, and categories")
-        if self.risk not in {"low", "medium", "high"}:
+        if not isinstance(self.id, str) or not isinstance(self.title, str):
+            raise ValueError("repair method id and title must be strings")
+        if not self.id.strip() or not self.title.strip():
+            raise ValueError("repair methods require a non-empty id and title")
+        if not isinstance(self.categories, frozenset) or not self.categories:
+            raise ValueError("repair method categories must be a non-empty frozenset")
+        if any(not isinstance(category, str) or not category.strip() for category in self.categories):
+            raise ValueError("repair method categories must contain non-empty strings")
+        normalized_categories = frozenset(category.strip().casefold() for category in self.categories)
+        object.__setattr__(self, "categories", normalized_categories)
+        if not isinstance(self.risk, str) or self.risk.casefold() not in {"low", "medium", "high"}:
             raise ValueError(f"unsupported risk level: {self.risk!r}")
-        if not 0 <= self.priority <= 100:
-            raise ValueError("priority must be between 0 and 100")
+        object.__setattr__(self, "risk", self.risk.casefold())
+        if not isinstance(self.verification, tuple) or not self.verification or any(
+            not isinstance(step, str) or not step.strip() for step in self.verification
+        ):
+            raise ValueError("repair methods require non-empty verification steps in a tuple")
+        if isinstance(self.priority, bool) or not isinstance(self.priority, int) or not 0 <= self.priority <= 100:
+            raise ValueError("priority must be an integer between 0 and 100")
+        if not isinstance(self.requires_approval, bool) or not isinstance(self.enabled, bool):
+            raise ValueError("repair method approval and enabled flags must be boolean")
 
 
 @dataclass(frozen=True, slots=True)
@@ -192,9 +231,12 @@ class RepairRegistry:
         return tuple(sorted(self._methods.values(), key=lambda item: (-item.priority, item.id)))
 
     def for_category(self, category: str) -> tuple[RepairMethod, ...]:
+        if not isinstance(category, str):
+            return ()
+        normalized = category.strip().casefold()
         return tuple(
             method for method in self.all()
-            if method.enabled and category.casefold() in method.categories
+            if method.enabled and normalized in method.categories
         )
 
 
@@ -218,12 +260,23 @@ class RepairPlanner:
                 RepairMode.INDEPENDENT,
                 "Candidates are alternatives and must be evaluated separately.",
             )
-        scopes = [set(candidate.affected_paths) for candidate in candidates]
-        all_scoped = all(scopes)
+        scopes = [tuple(path.casefold().split("/")) for candidate in candidates for path in candidate.affected_paths]
+        candidate_scopes = [
+            tuple(tuple(path.casefold().split("/")) for path in candidate.affected_paths)
+            for candidate in candidates
+        ]
+        all_scoped = all(candidate_scopes)
+
+        def overlaps(left: tuple[str, ...], right: tuple[str, ...]) -> bool:
+            shared = min(len(left), len(right))
+            return left[:shared] == right[:shared]
+
         disjoint = all_scoped and all(
-            scopes[left].isdisjoint(scopes[right])
-            for left in range(len(scopes))
-            for right in range(left + 1, len(scopes))
+            not overlaps(left_path, right_path)
+            for left_index, left_scope in enumerate(candidate_scopes)
+            for right_scope in candidate_scopes[left_index + 1 :]
+            for left_path in left_scope
+            for right_path in right_scope
         )
         if allow_hybrid and disjoint:
             return (
@@ -244,9 +297,14 @@ class RepairPlanner:
         allow_hybrid: bool = True,
         allow_high_risk: bool = False,
     ) -> RepairPlan:
+        controls = (compare_alternatives, allow_hybrid, allow_high_risk)
+        if any(not isinstance(value, bool) for value in controls):
+            raise TypeError("planner controls must be boolean")
         items = tuple(defects)
         if not items:
             raise ValueError("at least one defect is required")
+        if any(not isinstance(item, Defect) for item in items):
+            raise TypeError("all planner inputs must be Defect instances")
         ids = [item.id for item in items]
         if len(ids) != len(set(ids)):
             raise ValueError("defect ids must be unique")
