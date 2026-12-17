@@ -253,7 +253,7 @@ def test_forge_can_explicitly_select_an_inactive_memory_context(tmp_path, monkey
 
 
 def _initialize_repair_repo(path):
-    (path / "README.md").write_text("# Disposable Forge fixture\\n", encoding="utf-8")
+    (path / "README.md").write_text("# Disposable Forge fixture\n", encoding="utf-8")
     subprocess.run(["git", "-C", str(path), "init"], check=True, capture_output=True)
     subprocess.run(
         ["git", "-C", str(path), "config", "user.name", "RepoForge Test"],
@@ -306,7 +306,7 @@ def _patch_forge_context(monkeypatch):
                         {
                             "type": "create",
                             "file": "src/generated.py",
-                            "content": "VALUE = 42\\n",
+                            "content": "VALUE = 42\n",
                         }
                     ]
                 }
@@ -335,7 +335,7 @@ def test_forge_preview_and_explicit_approval_apply_on_disposable_git_repo(tmp_pa
     assert applied["mutation"]["status"] == "completed", applied["mutation"]
     assert applied["validation"]["passed"], applied["validation"]
     assert applied["status"] == "applied_and_validated", applied
-    assert target.read_text(encoding="utf-8") == "VALUE = 42\\n"
+    assert target.read_text(encoding="utf-8") == "VALUE = 42\n"
     assert applied["test_execution"]["status"] == "skipped"
 
 
