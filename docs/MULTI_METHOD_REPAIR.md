@@ -59,6 +59,20 @@ print(plan.to_dict())
   scope cannot be treated as independent from a file below it.
 - Callers can disable hybrid composition even when scopes appear disjoint.
 
+## Input and composition guarantees
+
+- Defect categories are trimmed and case-folded before strategy lookup.
+- Defect path scopes must be immutable tuples of repository-relative strings. Windows
+  drive/UNC paths, traversal, alternate data streams, reserved names, ambiguous trailing
+  dots/spaces, null bytes, and duplicate normalized paths are rejected.
+- Backslash separators are normalized to forward slashes before planning.
+- Strategy categories and risk labels are normalized; malformed registry descriptors,
+  non-boolean planner controls, and non-Defect planner inputs are rejected explicitly.
+- Hybrid composition requires every candidate to have an explicit path scope. Scopes
+  are compared case-insensitively and parent/child path scopes conflict, so a directory
+  scope cannot be treated as independent from a file below it.
+- Callers can disable hybrid composition even when scopes appear disjoint.
+
 ## Safety boundaries and known limitations
 
 1. Plans are recommendations, not proof that a repair is correct.
