@@ -76,3 +76,22 @@ The 2026-11-22 maintainer snapshot recorded lint/test failures on several then-o
 3. Label provider/network failures separately from RepoForge defects.
 4. Do not claim a rollback works until it has been exercised.
 5. Close only with recorded verification.
+
+### RF-F-004 — Multi-method planner accepted ambiguous repair scopes and malformed inputs
+
+- **Date (UTC):** 2026-12-17
+- **Status:** Investigating — implementation committed; final CI verification pending.
+- **Module:** `src/repoforge/repair_methods.py` and `tests/test_repair_methods.py`
+- **Severity and impact:** Medium — malformed or platform-ambiguous paths could be accepted as repair scopes, and hybrid plans could classify parent/child or case-colliding paths as independent. Invalid planner inputs could fail with incidental Python exceptions instead of explicit validation errors.
+- **RepoForge commit SHA:** Baseline `2deda1f01ae04f3f1488cf3f3d59068aa05dba92`; regression tests `257efe09f71dda1aa5300640e205a715ca52d3f6`; implementation `204b561a5357cb948932621b256891b9e3ee24a8`; path fixture correction `e2d90a513b619e2fbcb087e2d6f994b06a3d6bc5`.
+- **Environment and command:** GitHub Actions, RepoForge quality matrix on Python 3.10–3.13; pytest unit suite.
+- **Expected behaviour:** Normalize categories and separators; reject unsafe or mutable path scopes; serialize hybrid candidates when their path scopes overlap, including parent/child and case-insensitive collisions; validate planner inputs explicitly.
+- **Observed behaviour:** Baseline planner compared only exact path-string sets and accepted malformed path/type inputs; category matching did not trim/case-fold consistently. Regression tests reproduced these gaps.
+- **Minimal reproduction:** Plan defects with scopes `src` and `src/config.py`, or `src/Config.py` and `src/config.py`; pass Windows/UNC/ADS/reserved paths; pass a non-Defect object or non-boolean planner flag.
+- **Logs, diff and artifact links:** Pre-fix regression run https://github.com/Gitcoder12/RepoForge/actions/runs/50029156256 ; implementation CI https://github.com/Gitcoder12/RepoForge/actions/runs/50029234606
+- **Root cause:** Confirmed — path validation was POSIX-only and incomplete; hybrid composition checked exact string-set intersection only; registry and planner inputs lacked normalization/type validation.
+- **Fix or mitigation:** Normalize and validate defect/method descriptors; reject unsafe and mutable path scopes; compare path components case-insensitively and detect ancestor/descendant conflicts; validate planner controls and input instances.
+- **Regression test and result:** Added coverage for Windows separator normalization, alias duplicates, traversal/drive/UNC/ADS/reserved/trailing-dot/null-byte paths, mutable/non-string paths, parent-child and case-collision scopes, hybrid opt-out, method normalization, and invalid planner controls. Final CI pending.
+- **Rollback verified?:** Not applicable; planner is non-mutating.
+- **What we learned:** A path-disjointness check must reason about normalized path components, not just exact strings. Planning metadata needs the same defensive input validation as the eventual executor.
+- **Related issue, PR or experiment:** Multi-Method Repair planning MVP.
