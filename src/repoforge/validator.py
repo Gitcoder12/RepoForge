@@ -61,12 +61,7 @@ class ThreatVisitor(ast.NodeVisitor):
 
 
 class Validator:
-    """Static Python checks with opt-in, time-limited target test execution.
-
-    Target-repository tests are arbitrary code. They are not launched unless
-    the caller explicitly sets run_tests=True. This is an opt-in safeguard,
-    not an operating-system sandbox; only run tests for repositories you trust.
-    """
+    """Static Python checks; target test execution fails closed pending OS isolation."""
 
     IGNORE_DIRS = {
         ".git",
@@ -210,7 +205,7 @@ class Validator:
                 "results": results,
                 "test_run": {
                     "status": "skipped",
-                    "reason": "target tests execute repository code; pass run_tests=True to opt in",
+                    "reason": "target test execution is disabled pending a verified OS-isolation backend",
                 },
             }
 
