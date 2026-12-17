@@ -1,4 +1,4 @@
-"""Fast, explicit test discovery and bounded-output execution for local repositories.
+"""Fast, read-only test discovery for local repositories.
 
 TestForge plans commands without executing repository code. Execution is blocked
 until a verified OS-isolation backend exists; --execute fails closed and starts no
