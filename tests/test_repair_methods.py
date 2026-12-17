@@ -132,6 +132,7 @@ def test_plan_serialization_is_explicitly_non_mutating() -> None:
     result = RepairPlanner().plan([Defect("D1", "bug", "Bad condition")]).to_dict()
     assert result["execution"] == "planning_only_no_repository_mutations"
 
+
 def test_category_and_windows_separator_paths_are_canonicalized() -> None:
     defect = Defect("D1", " BUG ", "Wrong result", ("src\\math.py",))
     plan = RepairPlanner().plan([defect])
@@ -224,6 +225,7 @@ def test_registry_category_lookup_is_whitespace_and_case_insensitive() -> None:
     methods = RepairRegistry().for_category("  BUG ")
     assert [method.id for method in methods] == ["precision"]
 
+
 def test_case_insensitive_duplicate_paths_are_rejected() -> None:
     with pytest.raises(ValueError, match="duplicate paths"):
         Defect("D1", "bug", "Case alias", ("src/Config.py", "src/config.py"))
@@ -252,6 +254,7 @@ def test_planner_rejects_invalid_registry_type() -> None:
 def test_registry_rejects_non_method_registration() -> None:
     with pytest.raises(TypeError, match="RepairMethod"):
         RepairRegistry().register("not a method")  # type: ignore[arg-type]
+
 
 @pytest.mark.parametrize(
     ("category", "method_id"),
