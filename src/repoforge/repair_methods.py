@@ -86,9 +86,14 @@ class RepairMethod:
             raise ValueError("repair method description must be non-empty text")
         if not isinstance(self.categories, frozenset) or not self.categories:
             raise ValueError("repair method categories must be a non-empty frozenset")
-        if any(not isinstance(category, str) or not category.strip() for category in self.categories):
+        if any(
+            not isinstance(category, str) or not category.strip()
+            for category in self.categories
+        ):
             raise ValueError("repair method categories must contain non-empty strings")
-        normalized_categories = frozenset(category.strip().casefold() for category in self.categories)
+        normalized_categories = frozenset(
+            category.strip().casefold() for category in self.categories
+        )
         object.__setattr__(self, "categories", normalized_categories)
         if not isinstance(self.risk, str) or self.risk.casefold() not in {"low", "medium", "high"}:
             raise ValueError(f"unsupported risk level: {self.risk!r}")
@@ -97,7 +102,11 @@ class RepairMethod:
             not isinstance(step, str) or not step.strip() for step in self.verification
         ):
             raise ValueError("repair methods require non-empty verification steps in a tuple")
-        if isinstance(self.priority, bool) or not isinstance(self.priority, int) or not 0 <= self.priority <= 100:
+        if (
+            isinstance(self.priority, bool)
+            or not isinstance(self.priority, int)
+            or not 0 <= self.priority <= 100
+        ):
             raise ValueError("priority must be an integer between 0 and 100")
         if not isinstance(self.requires_approval, bool) or not isinstance(self.enabled, bool):
             raise ValueError("repair method approval and enabled flags must be boolean")
