@@ -45,13 +45,27 @@ plan = RepairPlanner().plan([
 print(plan.to_dict())
 ```
 
+## Input and composition guarantees
+
+- Defect categories are trimmed and case-folded before strategy lookup.
+- Defect path scopes must be immutable tuples of repository-relative strings. Windows
+  drive/UNC paths, traversal, alternate data streams, reserved names, ambiguous trailing
+  dots/spaces, null bytes, and duplicate normalized paths are rejected.
+- Backslash separators are normalized to forward slashes before planning.
+- Strategy categories and risk labels are normalized; malformed registry descriptors,
+  non-boolean planner controls, and non-Defect planner inputs are rejected explicitly.
+- Hybrid composition requires every candidate to have an explicit path scope. Scopes
+  are compared case-insensitively and parent/child path scopes conflict, so a directory
+  scope cannot be treated as independent from a file below it.
+- Callers can disable hybrid composition even when scopes appear disjoint.
+
 ## Safety boundaries and known limitations
 
 1. Plans are recommendations, not proof that a repair is correct.
 2. Defect categories are supplied by callers; current Forge scanners are not yet wired
    to normalize every finding into this schema.
 3. Strategy descriptors do not contain executable patch logic.
-4. Hybrid planning uses declared path scopes, not semantic conflict analysis.
+4. Hybrid planning uses declared path scopes, not semantic conflict analysis or dependency-graph analysis.
 5. There is no automatic rollback or transactional multi-file patch application here.
 6. High-risk strategies require explicit opt-in and human approval.
 7. TestForge execution is not an OS sandbox; never execute untrusted repository tests
