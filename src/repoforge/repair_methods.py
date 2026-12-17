@@ -4,6 +4,7 @@ This module produces explainable, non-mutating repair plans. It does not execute
 model output, edit files, install packages, or run repository-controlled code.
 Execution remains behind Forge's existing approval and validation boundaries.
 """
+
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
@@ -50,9 +51,7 @@ class Defect:
                 or windows.drive
                 or any(part in {"", ".", ".."} for part in parts)
                 or any(
-                    ":" in part
-                    or part.endswith((".", " "))
-                    or PureWindowsPath(part).is_reserved()
+                    ":" in part or part.endswith((".", " ")) or PureWindowsPath(part).is_reserved()
                     for part in parts
                 )
             ):
@@ -87,8 +86,7 @@ class RepairMethod:
         if not isinstance(self.categories, frozenset) or not self.categories:
             raise ValueError("repair method categories must be a non-empty frozenset")
         if any(
-            not isinstance(category, str) or not category.strip()
-            for category in self.categories
+            not isinstance(category, str) or not category.strip() for category in self.categories
         ):
             raise ValueError("repair method categories must contain non-empty strings")
         normalized_categories = frozenset(
@@ -98,8 +96,10 @@ class RepairMethod:
         if not isinstance(self.risk, str) or self.risk.casefold() not in {"low", "medium", "high"}:
             raise ValueError(f"unsupported risk level: {self.risk!r}")
         object.__setattr__(self, "risk", self.risk.casefold())
-        if not isinstance(self.verification, tuple) or not self.verification or any(
-            not isinstance(step, str) or not step.strip() for step in self.verification
+        if (
+            not isinstance(self.verification, tuple)
+            or not self.verification
+            or any(not isinstance(step, str) or not step.strip() for step in self.verification)
         ):
             raise ValueError("repair methods require non-empty verification steps in a tuple")
         if (
@@ -150,9 +150,11 @@ class RepairPlan:
 
 DEFAULT_METHODS = (
     RepairMethod(
-        "precision", "Precision Repair",
+        "precision",
+        "Precision Repair",
         frozenset({"bug", "logic_error", "small_fix"}),
-        "low", "Propose the smallest localized correction.",
+        "low",
+        "Propose the smallest localized correction.",
         (
             "Add or update a focused regression test.",
             "Run the affected test subset.",
@@ -161,9 +163,11 @@ DEFAULT_METHODS = (
         priority=90,
     ),
     RepairMethod(
-        "dependency", "Dependency Repair",
+        "dependency",
+        "Dependency Repair",
         frozenset({"dependency", "package_conflict", "missing_package", "version_conflict"}),
-        "medium", "Resolve manifest and lockfile inconsistencies without blind upgrades.",
+        "medium",
+        "Resolve manifest and lockfile inconsistencies without blind upgrades.",
         (
             "Resolve the dependency graph.",
             "Install in a clean environment.",
@@ -172,9 +176,11 @@ DEFAULT_METHODS = (
         priority=85,
     ),
     RepairMethod(
-        "test_guided", "Test-Guided Repair",
+        "test_guided",
+        "Test-Guided Repair",
         frozenset({"regression", "flaky_test", "unknown_failure", "test_failure"}),
-        "medium", "Reproduce the failure, establish a regression test, then propose a repair.",
+        "medium",
+        "Reproduce the failure, establish a regression test, then propose a repair.",
         (
             "Reproduce the failure before editing.",
             "Verify the regression test fails before the fix.",
@@ -187,7 +193,8 @@ DEFAULT_METHODS = (
         frozenset(
             {"security", "injection", "secret_exposure", "unsafe_execution", "vulnerability"}
         ),
-        "high", "Prioritize threat containment and a security-specific remediation.",
+        "high",
+        "Prioritize threat containment and a security-specific remediation.",
         (
             "Add a negative security test.",
             "Run relevant static/security analysis.",
@@ -196,9 +203,11 @@ DEFAULT_METHODS = (
         priority=100,
     ),
     RepairMethod(
-        "structural", "Structural Repair",
+        "structural",
+        "Structural Repair",
         frozenset({"architecture", "circular_dependency", "module_boundary", "maintainability"}),
-        "high", "Restructure module boundaries while preserving public behavior.",
+        "high",
+        "Restructure module boundaries while preserving public behavior.",
         (
             "Capture public API behavior.",
             "Run import and architecture checks.",
@@ -207,9 +216,11 @@ DEFAULT_METHODS = (
         priority=60,
     ),
     RepairMethod(
-        "reconstruction", "Reconstruction",
+        "reconstruction",
+        "Reconstruction",
         frozenset({"unrecoverable_component", "obsolete_component", "broken_subsystem"}),
-        "high", "Plan a controlled replacement when localized repair is not credible.",
+        "high",
+        "Plan a controlled replacement when localized repair is not credible.",
         (
             "Document compatibility requirements.",
             "Build replacement behind a reversible boundary.",
@@ -246,8 +257,7 @@ class RepairRegistry:
             return ()
         normalized = category.strip().casefold()
         return tuple(
-            method for method in self.all()
-            if method.enabled and normalized in method.categories
+            method for method in self.all() if method.enabled and normalized in method.categories
         )
 
 
@@ -356,9 +366,7 @@ class RepairPlanner:
                 rationale=method.description,
                 verification=method.verification,
                 affected_paths=tuple(
-                    sorted(
-                        {path for defect in grouped[method.id] for path in defect.paths}
-                    )
+                    sorted({path for defect in grouped[method.id] for path in defect.paths})
                 ),
                 requires_approval=method.requires_approval or method.risk == "high",
             )
