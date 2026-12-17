@@ -70,7 +70,7 @@ jobs:
             tests/test_repair_methods.py \
             tests/test_provider_resilience.py \
             tests/test_routed_generation.py \
-            tests/test_microsoft_foundry_provider.py
+            tests/test_microsoft_foundry_provider.py \
             src/repoforge/repair_methods.py \
             tests/test_repair_methods.py
       - name: Check maintained formatting
