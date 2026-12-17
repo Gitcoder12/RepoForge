@@ -13,7 +13,7 @@ def test_catalog_contains_category_and_names_only():
 
 def test_discovery_preserves_partial_status():
     def discover(query,**kwargs):
-        return {"repositories":[{"name":"demo","language":"Python"}],
+        return {"repositories":[{"owner":"someone","name":"demo","language":"Python","private":False,"archived":False,"visibility":"public"}],
                 "partial":True,"total_count":12,"pages_fetched":1}
     result=discover_name_catalog("language:python",discover,max_pages=1)
     assert result["partial"] is True

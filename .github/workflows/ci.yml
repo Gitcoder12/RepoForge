@@ -36,6 +36,7 @@ jobs:
         run: |
           repoforge --help
           repoforge version
+          repoforge-box --help
           repoforge providers
           repoforge generate --help
           repoforge-cross-scan --help

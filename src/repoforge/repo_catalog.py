@@ -124,15 +124,41 @@ def build_name_catalog(records: list[dict[str, Any]]) -> dict[str, Any]:
 
 
 def discover_name_catalog(
-    query: str, discover: Callable[..., dict[str, Any]], **limits: Any
+    query: str,
+    discover: Callable[..., dict[str, Any]],
+    *,
+    exclude_owners: tuple[str, ...] = ("Gitcoder12",),
+    **limits: Any,
 ) -> dict[str, Any]:
-    """Adapt bounded repository discovery while preserving partial-coverage provenance."""
+    """Build a global public-repository catalogue, excluding private, archived and owner repos."""
     result = discover(query, **limits)
-    records = result.get("repositories", [])
-    catalog = build_name_catalog(records if isinstance(records, list) else [])
+    raw_records = result.get("repositories", [])
+    records = []
+    excluded_owners = {owner.casefold() for owner in exclude_owners}
+    if isinstance(raw_records, list):
+        for row in raw_records:
+            if not isinstance(row, dict):
+                continue
+            owner = str(row.get("owner") or "").casefold()
+            if owner in excluded_owners:
+                continue
+            if row.get("private") is True or str(row.get("visibility") or "").casefold() == "private":
+                continue
+            if row.get("archived") is True:
+                continue
+            # The default global query is public-only. If visibility is unknown,
+            # retain only rows whose source explicitly marked them public.
+            if row.get("private") is None and str(row.get("visibility") or "").casefold() != "public":
+                continue
+            records.append(row)
+    catalog = build_name_catalog(records)
     catalog.update(
         {
             "query": query,
+            "scope": "global_public_github_repositories",
+            "excluded_owners": sorted(excluded_owners),
+            "excluded_private": True,
+            "excluded_archived": True,
             "partial": bool(result.get("partial", True)),
             "source": result.get("source", "GitHub repository search"),
             "source_total": result.get("total_count_reported", result.get("total_count")),

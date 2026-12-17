@@ -2,20 +2,19 @@
 
 ## Browse repository types
 
-The Repos Box uses bounded GitHub repository search and groups repository names
-by public topics and primary language. Categories may overlap. It deliberately
+The Repos Box searches GitHub globally (not the connected user account) and groups public repository names
+by public topics and primary language. By default it excludes the connected owner (`Gitcoder12`), all private repositories, and archived repositories. Use `--exclude-owner` to exclude additional owners. Categories may overlap. It deliberately
 returns repository names and category labels only: no source paths, file names,
 or file contents are included.
 
 After installing RepoForge:
 
 ```bash
-repoforge-box catalog "stars:>100" --max-pages 3 --per-page 100
+repoforge-box catalog "stars:>0 is:public archived:false" --max-pages 10 --per-page 100
 ```
 
 The report includes the search query, number returned, reported total, and
-whether coverage is partial. GitHub search is bounded and cannot represent a
-complete census of every repository.
+whether coverage is partial. GitHub Search API results are capped at 1,000 matches per query and subject to rate limits. This is a broad global discovery box, not a complete census of every repository ever created. Change the query to explore languages, topics, stars, and other GitHub qualifiers.
 
 ## Preview a repair path for a chosen repository
 

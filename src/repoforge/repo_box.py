@@ -99,9 +99,10 @@ def main(argv: list[str] | None = None) -> int:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     catalog_parser = subparsers.add_parser("catalog", help="Browse repository names grouped by category.")
-    catalog_parser.add_argument("query", nargs="?", default="stars:>0", help="GitHub repository search query.")
-    catalog_parser.add_argument("--max-pages", type=int, default=3)
+    catalog_parser.add_argument("query", nargs="?", default="stars:>0 is:public archived:false", help="Global GitHub search query; public repositories only.")
+    catalog_parser.add_argument("--max-pages", type=int, default=10)
     catalog_parser.add_argument("--per-page", type=int, default=100)
+    catalog_parser.add_argument("--exclude-owner", action="append", default=["Gitcoder12"], help="Exclude this owner from global results; repeat as needed.")
     catalog_parser.add_argument("--output", type=Path)
 
     repair_parser = subparsers.add_parser("repair-plan", help="Preview exact repair paths for a local repository.")
@@ -117,6 +118,7 @@ def main(argv: list[str] | None = None) -> int:
             result = discover_name_catalog(
                 args.query,
                 discover_github_repositories,
+                exclude_owners=tuple(args.exclude_owner),
                 max_pages=args.max_pages,
                 per_page=args.per_page,
             )
