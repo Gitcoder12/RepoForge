@@ -366,12 +366,6 @@ Preview the detected commands:
 repoforge test .
 ```
 
-Explicitly execute the detected commands for a repository you trust:
-
-```bash
-repoforge test . --execute --timeout 120
-```
-
 Target test execution is currently **disabled**. A request to use `--execute` returns `blocked_unisolated` and launches no repository-controlled command. Re-enable execution only after an OS-isolation backend, resource limits, network policy, and adversarial escape tests are independently verified.
 
 ## RepoRank & UpgradeForge — development branch
