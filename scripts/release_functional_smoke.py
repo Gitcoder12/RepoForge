@@ -4,12 +4,31 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
 
 from repoforge.blacksmith import Blacksmith
 from repoforge.megazord import MegazordEngine
+
+
+def _git_snapshot(path: Path) -> tuple[str, str, str, str]:
+    def run(*args: str) -> str:
+        completed = subprocess.run(
+            ["git", "-C", str(path), *args],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        return completed.stdout
+
+    return (
+        run("rev-parse", "HEAD").strip(),
+        run("diff", "--binary"),
+        run("diff", "--cached", "--binary"),
+        run("status", "--porcelain", "--untracked-files=all"),
+    )
 
 
 def _snapshot(path: Path) -> dict[str, Any]:
@@ -40,14 +59,45 @@ def main() -> int:
         raise SystemExit("Both ARK and RepoForge paths must exist and be directories.")
 
     # Read-only inspections of the actual repositories.
+    ark_before = _git_snapshot(ark_path)
+    repoforge_before = _git_snapshot(repoforge_path)
     ark_snapshot = _snapshot(ark_path)
     repoforge_snapshot = _snapshot(repoforge_path)
+    if _git_snapshot(ark_path) != ark_before:
+        raise AssertionError("Blacksmith unexpectedly changed the ARK checkout.")
+    if _git_snapshot(repoforge_path) != repoforge_before:
+        raise AssertionError("Blacksmith unexpectedly changed the RepoForge checkout.")
 
     # Exercise the one supported write only inside a disposable temporary repo.
     with tempfile.TemporaryDirectory(prefix="repoforge-blacksmith-smoke-") as temp_dir:
         fixture = Path(temp_dir) / "sample-project"
         fixture.mkdir()
         (fixture / "README.md").write_text("# Disposable smoke project\n", encoding="utf-8")
+        subprocess.run(
+            ["git", "init", "-b", "repoforge/repair/blacksmith-smoke"],
+            cwd=fixture,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        subprocess.run(
+            ["git", "config", "user.name", "RepoForge Smoke"],
+            cwd=fixture,
+            check=True,
+        )
+        subprocess.run(
+            ["git", "config", "user.email", "repoforge-smoke@example.invalid"],
+            cwd=fixture,
+            check=True,
+        )
+        subprocess.run(["git", "add", "README.md"], cwd=fixture, check=True)
+        subprocess.run(
+            ["git", "commit", "-m", "Create disposable smoke baseline"],
+            cwd=fixture,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
         before = Blacksmith(fixture).inspect()
         applied = Blacksmith(fixture).run(apply_fixes=True)
         if applied["applied"] != [{"path": ".gitignore", "status": "created"}]:
