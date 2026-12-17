@@ -38,6 +38,6 @@ def discover_name_catalog(query: str, discover: Callable[...,dict[str,Any]], **l
     records=result.get("repositories",[])
     catalog=build_name_catalog(records if isinstance(records,list) else [])
     catalog.update({"query":query,"partial":bool(result.get("partial",True)),
-      "source":"GitHub repository search","source_total":result.get("total_count),
+      "source":"GitHub repository search","source_total":result.get("total_count"),
       "pages_fetched":result.get("pages_fetched")})
     return catalog
