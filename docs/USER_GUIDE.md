@@ -93,7 +93,7 @@ repoforge test /path/to/trusted-repository
 repoforge validate /path/to/trusted-repository
 ```
 
-Test discovery is metadata-only. Validation is static by default. Do not add `--run-tests` or `--execute` unless you own and trust the target repository.
+Test discovery is metadata-only. Validation is static by default. `--run-tests` and `--execute` currently fail closed with `blocked_unisolated`; no target repository code is launched.
 
 ## 7. Test RepoForge itself
 
@@ -110,4 +110,4 @@ The release workflow also scans the actual ARK and RepoForge checkouts, runs Bla
 
 ## 8. Critical execution boundary
 
-TestForge and Forge can execute target-repository test code only when explicitly requested. That execution is **not OS-sandboxed**. Do not run tests or arbitrary build commands from untrusted repositories. Blacksmith and Megazords are metadata-analysis workflows; they are not substitutes for security review or integration testing.
+TestForge and Forge currently block target-repository test execution because no verified OS-isolation backend is available. Requests return `blocked_unisolated` without launching a process. Blacksmith and Megazords are metadata-analysis workflows; they are not substitutes for security review or integration testing.
