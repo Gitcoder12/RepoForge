@@ -237,3 +237,49 @@ def test_planner_rejects_invalid_registry_type() -> None:
 def test_registry_rejects_non_method_registration() -> None:
     with pytest.raises(TypeError, match="RepairMethod"):
         RepairRegistry().register("not a method")  # type: ignore[arg-type]
+
+@pytest.mark.parametrize(
+    ("category", "method_id"),
+    [
+        ("small_fix", "precision"),
+        ("package_conflict", "dependency"),
+        ("flaky_test", "test_guided"),
+        ("secret_exposure", "security"),
+        ("circular_dependency", "structural"),
+        ("broken_subsystem", "reconstruction"),
+    ],
+)
+def test_default_catalogue_covers_documented_categories(category: str, method_id: str) -> None:
+    plan = RepairPlanner().plan(
+        [Defect("D1", category, "Representative defect")],
+        allow_high_risk=True,
+    )
+    assert [candidate.method_id for candidate in plan.candidates] == [method_id]
+
+
+def test_multiple_defects_share_one_strategy_candidate() -> None:
+    plan = RepairPlanner().plan(
+        [
+            Defect("D1", "bug", "First bug", ("src/first.py",)),
+            Defect("D2", "small_fix", "Second bug", ("src/second.py",)),
+        ]
+    )
+    assert len(plan.candidates) == 1
+    assert plan.candidates[0].method_id == "precision"
+    assert plan.candidates[0].defect_ids == ("D1", "D2")
+    assert plan.candidates[0].affected_paths == ("src/first.py", "src/second.py")
+
+
+def test_mixed_risk_batch_keeps_high_risk_approval_explicit() -> None:
+    plan = RepairPlanner().plan(
+        [
+            Defect("D1", "bug", "Small logic issue", ("src/math.py",)),
+            Defect("D2", "security", "Possible injection", ("src/api.py",)),
+        ],
+        allow_high_risk=True,
+    )
+    by_method = {candidate.method_id: candidate for candidate in plan.candidates}
+    assert plan.mode is RepairMode.HYBRID
+    assert by_method["precision"].requires_approval is True
+    assert by_method["security"].requires_approval is True
+    assert by_method["security"].risk == "high"
