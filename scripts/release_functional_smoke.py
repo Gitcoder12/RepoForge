@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -12,7 +13,7 @@ from repoforge.blacksmith import Blacksmith
 from repoforge.megazord import MegazordEngine
 
 
-def _git_snapshot(path: Path) -> tuple[str, str, str]:
+def _git_snapshot(path: Path) -> tuple[str, str, str, str]:
     def run(*args: str) -> str:
         completed = subprocess.run(
             ["git", "-C", str(path), *args],
@@ -26,6 +27,7 @@ def _git_snapshot(path: Path) -> tuple[str, str, str]:
         run("rev-parse", "HEAD").strip(),
         run("diff", "--binary"),
         run("diff", "--cached", "--binary"),
+        run("status", "--porcelain", "--untracked-files=all"),
     )
 
 
