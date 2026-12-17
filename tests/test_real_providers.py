@@ -68,6 +68,16 @@ def test_factory_builds_deepseek_with_explicit_endpoint_and_zero_retries(monkeyp
     sdk.OpenAI = FakeOpenAI
     monkeypatch.setitem(sys.modules, "openai", sdk)
 
+    httpx = ModuleType("httpx")
+
+    class FakeHTTPClient:
+        def __new__(cls, **kwargs):
+            options["http_client_options"] = kwargs
+            return SimpleNamespace(**kwargs)
+
+    httpx.Client = FakeHTTPClient
+    monkeypatch.setitem(sys.modules, "httpx", httpx)
+
     provider = ProviderFactory().get("deepseek")
     result = provider.generate(
         "Inspect this function",
