@@ -99,7 +99,10 @@ def validate(
         if test_status == "passed":
             typer.echo("Target test suite passed.")
         elif test_status == "skipped":
-            typer.echo("Target test execution is disabled until a verified OS-isolation backend is available.")
+            typer.echo(
+                "Target test execution is disabled until a verified "
+                "OS-isolation backend is available."
+            )
         return
 
     test_run = result.get("test_run", {})
@@ -401,7 +404,7 @@ def test_command(
     execute: bool = typer.Option(
         False,
         "--execute",
-        help="Request test execution; currently returns blocked_unisolated and launches no process.",
+        help="Request execution; currently blocked until OS isolation is verified.",
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
 ) -> None:
