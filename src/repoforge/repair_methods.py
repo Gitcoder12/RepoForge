@@ -189,7 +189,8 @@ DEFAULT_METHODS = (
         priority=95,
     ),
     RepairMethod(
-        "security", "Security Repair",
+        "security",
+        "Security Repair",
         frozenset(
             {"security", "injection", "secret_exposure", "unsafe_execution", "vulnerability"}
         ),
