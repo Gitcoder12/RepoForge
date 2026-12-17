@@ -24,4 +24,4 @@ def test_validate_command_reports_blocked_execution_and_exits_nonzero(tmp_path):
 
     assert result.exit_code == 1
     assert "Validation failed: test_execution_blocked" in result.stdout
-    assert "Target test execution blocked:" in result.stderr or "Target test execution blocked:" in result.stdout
+    assert "Target test execution blocked:" in result.output
