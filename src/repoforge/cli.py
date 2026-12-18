@@ -22,6 +22,31 @@ def version() -> None:
     typer.echo(f"RepoForge {__version__}")
 
 
+@app.command("issues")
+def issues_command(
+    repository: str = typer.Argument(..., help="GitHub repository as owner/name or HTTPS URL."),
+    state: str = typer.Option("all", "--state", help="Issue state: all, open, or closed."),
+    limit: int | None = typer.Option(None, "--limit", min=1, help="Optional cap; omitted retrieves every accessible issue."),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Optional JSON report destination."),
+    timeout: float = typer.Option(20.0, "--timeout", min=1.0, max=180.0),
+) -> None:
+    """Retrieve every accessible issue from any public GitHub repository."""
+    from repoforge.issue_intake import intake_repository_issues
+    try:
+        report = intake_repository_issues(repository, state=state, limit=limit, timeout=timeout)
+        rendered = json.dumps(report, indent=2, ensure_ascii=False)
+        if output is not None:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(rendered + "\\n", encoding="utf-8")
+            typer.echo(f"Retrieved {report['issue_count']} issues from {report['repository']}.")
+            typer.echo(f"Report written to {output}")
+        else:
+            typer.echo(rendered)
+    except (ValueError, OSError, RuntimeError) as exc:
+        typer.echo(f"Issue intake failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+
 @app.command("index")
 def index_command(
     repo_path: Path = typer.Argument(
