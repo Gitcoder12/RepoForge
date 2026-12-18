@@ -20,7 +20,7 @@ RepoForge must be described accurately: repository inspection and selected bound
 | Blacksmith | Actual ARK and RepoForge checkouts scanned read-only; disposable fixture received create-only `.gitignore` repair | This proves the bounded repair path, not semantic repair |
 | Megazords | Compared actual ARK and RepoForge checkouts and emitted a pairing report | The low fit score and empty complementarity list indicate no strong synergy was detected |
 | TestForge | Discovery is read-only; `--execute` fails closed with `blocked_unisolated` | Keep target execution disabled until OS isolation is verified |
-| ActionRunner | Actions are applied sequentially after preflight; later write failures can follow earlier writes | Do not claim multi-file transactionality |
+| ActionRunner | `run()` defaults to dry-run; real writes require explicit opt-in, exact approved paths, a clean Git worktree, and separate delete approval. The runner snapshots targets and attempts rollback after caught write failures. | This is application-level rollback, not a crash-proof transaction, OS isolation boundary, or protection against every filesystem race. |
 
 ## Required acceptance gates
 
