@@ -24,6 +24,22 @@
 | RAG / MCP and Resource Governor | Retrieval/context and resource-control extensions | PR/branch status varies; verify live GitHub state | Merge status, CI, permissions and resource-limit tests |
 | Reports / Git checkpoints | Capture findings, changes and validation state | Documented workflow | Report schema, checkpoint integrity, rollback test |
 
+## Functional module groups
+
+Use these groups for navigation and observability. One module may have a primary category plus secondary tags; do not duplicate the module just to place it in multiple views.
+
+| Functional group | Modules / responsibilities | Required evidence streams |
+|---|---|---|
+| Repository intelligence | Scanner, RepoDictionary, repository catalog, structure analysis | scan manifests, file/symbol counts, parser coverage, skipped paths |
+| Security & trust | IronBox policy, RepoBox, Sentinel/Warden controls, secret and permission checks | policy decisions, denied actions, boundary tests, threat findings |
+| Quality & testing | TestForge, lint/type checks, test discovery and execution | commands discovered, environment, exit codes, pass/fail/skip counts, artifacts |
+| Repair & change management | Blacksmith, Forge planner, Action Runner, patch validation, checkpoints | proposed diff, approvals, changed paths, validation, rollback evidence |
+| Dependencies & supply chain | Dependency analysis, package health, license and vulnerability checks | package manifests, advisories, versions, provenance, exceptions |
+| Model & provider intelligence | Model Lab, provider catalog, routing and adapters | provider/model revision, latency, cost, errors, data-handling mode |
+| Collaboration & issue operations | Universal issue intake, triage, campaign planning, PR workflows | issue snapshots, dedup decisions, assignee/claim state, repair outcomes |
+| Persistence & observability | Logger, repository store, reports, failure register, event export | append-only events, run IDs, evidence links, retention/export status |
+| Release & operations | Build, packaging, CI, deployment and release gates | workflow IDs, commit SHAs, artifacts, release checklist |
+
 ## Module documentation requirements
 
 For each substantial module, add `docs/modules/<module>.md` containing:
