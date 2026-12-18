@@ -1,5 +1,6 @@
 """Persistent multi-repository module registry and append-only event store."""
 from __future__ import annotations
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
 import os
@@ -54,11 +55,19 @@ class RepositoryStore:
             Path(self.database).parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
+    @contextmanager
     def _connect(self):
         db = sqlite3.connect(self.database, timeout=15)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
-        return db
+        try:
+            yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
 
     def _initialize(self):
         with self._connect() as db:
