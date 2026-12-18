@@ -1,0 +1,200 @@
+"""Persistent multi-repository module registry and append-only event store."""
+from __future__ import annotations
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+from typing import Any
+from urllib.parse import urlsplit
+from uuid import uuid4
+from .taxonomy import ModuleDescriptor, normalize_category
+
+def _now():
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+def _json(value):
+    try:
+        return json.dumps(value if value is not None else {}, sort_keys=True, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("payload must contain finite JSON-compatible values") from exc
+
+def normalize_repository_id(value: str) -> str:
+    """Normalize owner/repo, provider URL, or an explicit local project identifier."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("repository identifier is required")
+    raw = value.strip()
+    if "://" in raw:
+        parsed = urlsplit(raw)
+        if parsed.scheme not in {"http", "https", "ssh"} or not parsed.netloc:
+            raise ValueError("unsupported repository URL")
+        path = parsed.path.strip("/")
+        if path.endswith(".git"):
+            path = path[:-4]
+        if not path:
+            raise ValueError("repository URL must include a project path")
+        return f"{parsed.netloc.casefold()}/{path.casefold()}"
+    slug = raw.strip("/")
+    if slug.endswith(".git"):
+        slug = slug[:-4]
+    slug = re.sub(r"/+", "/", slug).casefold()
+    if not slug or any(part in {".", ".."} for part in slug.split("/")):
+        raise ValueError("invalid repository identifier")
+    return slug
+
+class RepositoryStore:
+    """SQLite store shared by every repository tracked by this RepoForge installation."""
+    def __init__(self, database: str | Path | None = None):
+        self.database = str(database or (Path.home() / ".repoforge" / "observability.sqlite3"))
+        if self.database != ":memory:":
+            Path(self.database).expanduser().parent.mkdir(parents=True, exist_ok=True)
+        self._initialize()
+
+    def _connect(self):
+        db = sqlite3.connect(self.database, timeout=15)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        return db
+
+    def _initialize(self):
+        with self._connect() as db:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.executescript("""
+            CREATE TABLE IF NOT EXISTS repositories(
+              repo_id TEXT PRIMARY KEY, display_name TEXT NOT NULL, source_url TEXT,
+              default_branch TEXT, metadata_json TEXT NOT NULL, created_at TEXT NOT NULL,
+              updated_at TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS modules(
+              repo_id TEXT NOT NULL REFERENCES repositories(repo_id) ON DELETE CASCADE,
+              module_id TEXT NOT NULL, name TEXT NOT NULL, category TEXT NOT NULL,
+              description TEXT NOT NULL, status TEXT NOT NULL, tags_json TEXT NOT NULL,
+              entrypoints_json TEXT NOT NULL, evidence_json TEXT NOT NULL, updated_at TEXT NOT NULL,
+              PRIMARY KEY(repo_id,module_id));
+            CREATE INDEX IF NOT EXISTS idx_modules_category ON modules(category);
+            CREATE TABLE IF NOT EXISTS events(
+              event_id TEXT PRIMARY KEY, repo_id TEXT NOT NULL REFERENCES repositories(repo_id) ON DELETE CASCADE,
+              occurred_at TEXT NOT NULL, category TEXT NOT NULL, event_type TEXT NOT NULL,
+              severity TEXT NOT NULL, module_id TEXT, title TEXT NOT NULL, status TEXT NOT NULL,
+              commit_sha TEXT, target_commit_sha TEXT, details_json TEXT NOT NULL, evidence_json TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS idx_events_repo_time ON events(repo_id,occurred_at);
+            CREATE INDEX IF NOT EXISTS idx_events_category ON events(category,occurred_at);
+            """)
+
+    def register_repository(self, identifier: str, *, display_name=None, source_url=None,
+                            default_branch=None, metadata=None):
+        repo_id = normalize_repository_id(identifier)
+        name = (display_name or repo_id.rsplit("/", 1)[-1]).strip()
+        if not name:
+            raise ValueError("display_name cannot be empty")
+        now = _now()
+        with self._connect() as db:
+            db.execute("""INSERT INTO repositories VALUES(?,?,?,?,?,?,?)
+              ON CONFLICT(repo_id) DO UPDATE SET display_name=excluded.display_name,
+              source_url=COALESCE(excluded.source_url,repositories.source_url),
+              default_branch=COALESCE(excluded.default_branch,repositories.default_branch),
+              metadata_json=excluded.metadata_json,updated_at=excluded.updated_at""",
+              (repo_id,name,source_url,default_branch,_json(metadata),now,now))
+        return self.get_repository(repo_id)
+
+    def get_repository(self, identifier):
+        repo_id = normalize_repository_id(identifier)
+        with self._connect() as db:
+            row = db.execute("SELECT * FROM repositories WHERE repo_id=?", (repo_id,)).fetchone()
+        if row is None:
+            raise KeyError(repo_id)
+        result = dict(row)
+        result["metadata"] = json.loads(result.pop("metadata_json"))
+        return result
+
+    def list_repositories(self, *, limit=1000):
+        if limit < 1:
+            raise ValueError("limit must be positive")
+        with self._connect() as db:
+            rows = db.execute("SELECT * FROM repositories ORDER BY repo_id LIMIT ?",(limit,)).fetchall()
+        result=[]
+        for row in rows:
+            item=dict(row); item["metadata"]=json.loads(item.pop("metadata_json")); result.append(item)
+        return result
+
+    def register_module(self, identifier, module: ModuleDescriptor):
+        repo_id=normalize_repository_id(identifier)
+        if not isinstance(module,ModuleDescriptor):
+            raise TypeError("module must be a ModuleDescriptor")
+        now=_now()
+        with self._connect() as db:
+            if db.execute("SELECT 1 FROM repositories WHERE repo_id=?",(repo_id,)).fetchone() is None:
+                raise KeyError(f"repository is not registered: {repo_id}")
+            db.execute("""INSERT INTO modules VALUES(?,?,?,?,?,?,?,?,?,?)
+              ON CONFLICT(repo_id,module_id) DO UPDATE SET name=excluded.name,category=excluded.category,
+              description=excluded.description,status=excluded.status,tags_json=excluded.tags_json,
+              entrypoints_json=excluded.entrypoints_json,evidence_json=excluded.evidence_json,
+              updated_at=excluded.updated_at""",
+              (repo_id,module.module_id,module.name,module.category,module.description,module.status,
+               _json(module.tags),_json(module.entrypoints),_json(module.evidence_refs),now))
+        return {"repository_id":repo_id,"module_id":module.module_id,"category":module.category}
+
+    def list_modules(self, identifier, *, category=None):
+        repo_id=normalize_repository_id(identifier)
+        sql="SELECT * FROM modules WHERE repo_id=?"; args=[repo_id]
+        if category is not None:
+            sql+=" AND category=?"; args.append(normalize_category(category))
+        sql+=" ORDER BY category,name"
+        with self._connect() as db: rows=db.execute(sql,args).fetchall()
+        result=[]
+        for row in rows:
+            item=dict(row)
+            for source,target in (("tags_json","tags"),("entrypoints_json","entrypoints"),("evidence_json","evidence_refs")):
+                item[target]=json.loads(item.pop(source))
+            result.append(item)
+        return result
+
+    def append_event(self, identifier, *, category, event_type, title, severity="info",
+                     module_id=None, status="recorded", commit_sha=None, target_commit_sha=None,
+                     details=None, evidence=None, occurred_at=None):
+        repo_id=normalize_repository_id(identifier); category=normalize_category(category)
+        if not isinstance(event_type,str) or not event_type.strip() or not isinstance(title,str) or not title.strip():
+            raise ValueError("event_type and title are required")
+        if severity not in {"debug","info","warning","error","critical"}:
+            raise ValueError("unsupported severity")
+        event={"event_id":str(uuid4()),"repository_id":repo_id,"occurred_at":occurred_at or _now(),
+               "category":category,"event_type":event_type.strip(),"severity":severity,
+               "module_id":module_id,"title":title.strip(),"status":status,"commit_sha":commit_sha,
+               "target_commit_sha":target_commit_sha,"details":details or {},"evidence":evidence or []}
+        with self._connect() as db:
+            if db.execute("SELECT 1 FROM repositories WHERE repo_id=?",(repo_id,)).fetchone() is None:
+                raise KeyError(f"repository is not registered: {repo_id}")
+            db.execute("INSERT INTO events VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+              (event["event_id"],repo_id,event["occurred_at"],category,event["event_type"],severity,
+               module_id,event["title"],status,commit_sha,target_commit_sha,_json(event["details"]),_json(event["evidence"])))
+        return event
+
+    def list_events(self, identifier=None, *, category=None, event_type=None, severity=None, limit=100):
+        if limit < 1: raise ValueError("limit must be positive")
+        clauses=[]; args=[]
+        if identifier is not None: clauses.append("repo_id=?"); args.append(normalize_repository_id(identifier))
+        if category is not None: clauses.append("category=?"); args.append(normalize_category(category))
+        if event_type is not None: clauses.append("event_type=?"); args.append(event_type)
+        if severity is not None: clauses.append("severity=?"); args.append(severity)
+        sql="SELECT * FROM events"+(" WHERE "+" AND ".join(clauses) if clauses else "")
+        sql+=" ORDER BY occurred_at DESC,event_id DESC LIMIT ?"; args.append(limit)
+        with self._connect() as db: rows=db.execute(sql,args).fetchall()
+        result=[]
+        for row in rows:
+            item=dict(row); item["details"]=json.loads(item.pop("details_json"))
+            item["evidence"]=json.loads(item.pop("evidence_json")); item["repository_id"]=item.pop("repo_id")
+            result.append(item)
+        return result
+
+    def export_jsonl(self, path, *, identifier=None):
+        destination=Path(path); destination.parent.mkdir(parents=True,exist_ok=True)
+        events=self.list_events(identifier,limit=2_147_483_647)
+        with destination.open("w",encoding="utf-8") as stream:
+            for event in reversed(events): stream.write(_json(event)+os.linesep)
+        return len(events)
+
+    def summary(self):
+        with self._connect() as db:
+            return {"repositories":db.execute("SELECT COUNT(*) FROM repositories").fetchone()[0],
+                    "modules":db.execute("SELECT COUNT(*) FROM modules").fetchone()[0],
+                    "events":db.execute("SELECT COUNT(*) FROM events").fetchone()[0]}
