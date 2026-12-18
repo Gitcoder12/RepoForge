@@ -196,6 +196,48 @@ class RepositoryStore:
             for event in reversed(events): stream.write(_json(event)+os.linesep)
         return len(events)
 
+    def ingest_jsonl(self, path, *, register_missing=False):
+        """Idempotently import events from JSONL exports across repositories."""
+        imported = duplicates = 0
+        with Path(path).open("r", encoding="utf-8") as stream, self._connect() as db:
+            for line_number, line in enumerate(stream, start=1):
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line)
+                    repo_id = normalize_repository_id(row.get("repository_id") or row.get("repo_id"))
+                    event_id = str(row.get("event_id") or uuid4())
+                    category = normalize_category(row["category"])
+                    event_type = row["event_type"].strip()
+                    title = row["title"].strip()
+                    severity = row.get("severity", "info")
+                    if not event_type or not title:
+                        raise ValueError("event_type and title are required")
+                    if severity not in {"debug", "info", "warning", "error", "critical"}:
+                        raise ValueError("unsupported severity")
+                    details = row.get("details") or {}
+                    evidence = row.get("evidence") or []
+                    if not isinstance(details, dict) or not isinstance(evidence, list):
+                        raise ValueError("details must be an object and evidence must be a list")
+                    now = _now()
+                    if db.execute("SELECT 1 FROM repositories WHERE repo_id=?", (repo_id,)).fetchone() is None:
+                        if not register_missing:
+                            raise KeyError(f"repository is not registered: {repo_id}")
+                        db.execute("INSERT OR IGNORE INTO repositories VALUES(?,?,?,?,?,?,?)",
+                                   (repo_id, repo_id.rsplit("/", 1)[-1], None, None, "{}", now, now))
+                    before = db.total_changes
+                    db.execute("INSERT OR IGNORE INTO events VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (event_id, repo_id, row.get("occurred_at") or now, category, event_type, severity,
+                         row.get("module_id"), title, row.get("status", "recorded"), row.get("commit_sha"),
+                         row.get("target_commit_sha"), _json(details), _json(evidence)))
+                    if db.total_changes > before:
+                        imported += 1
+                    else:
+                        duplicates += 1
+                except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+                    raise ValueError(f"invalid event at JSONL line {line_number}: {exc}") from exc
+        return {"imported": imported, "duplicates": duplicates}
+
     def summary(self):
         with self._connect() as db:
             return {"repositories":db.execute("SELECT COUNT(*) FROM repositories").fetchone()[0],
