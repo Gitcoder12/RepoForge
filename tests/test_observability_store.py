@@ -7,7 +7,7 @@ def make_store(tmp_path):
     return RepositoryStore(tmp_path / "observability.sqlite3")
 
 def test_normalizes_github_and_other_provider_urls():
-    assert normalize_repository_id("Owner/Repo.git") == "owner/repo"
+    assert normalize_repository_id("Owner/Repo.git") == "github.com/owner/repo"
     assert normalize_repository_id("https://github.com/Owner/Repo.git") == "github.com/owner/repo"
     assert normalize_repository_id("https://gitlab.com/group/project") == "gitlab.com/group/project"
 
