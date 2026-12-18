@@ -127,3 +127,20 @@ The 2026-11-22 maintainer snapshot recorded lint/test failures on several then-o
 - **Regression test and result:** The focused CI and full test matrix on the sprint PR verify blocked_unisolated; path and symlink protections remain covered separately.
 - **Remaining limitation:** No OS-isolated test runner is shipped. Re-enable only after isolation, resource limits, network policy, and adversarial escape tests are independently verified.
 - **What we learned:** Explicit approval is not equivalent to containment. Untrusted code execution requires a real isolation boundary.
+
+### RF-F-007 — Model Radar cannot open catalog-refresh pull request
+
+- **Date (UTC):** 2026-12-17
+- **Status:** Open — repository Actions setting requires maintainer verification.
+- **Area:** `.github/workflows/model-radar.yml`
+- **Severity and impact:** Low/Medium — automated catalog refresh cannot create its review PR; core RepoForge inspection and repair workflows are unaffected.
+- **RepoForge commit SHA:** Mainline workflow commit `e626082e3cb9f817edd0b5c34cd13aedde1ae427`; current unified workflow includes explicit `contents: write` and `pull-requests: write` permissions.
+- **Environment and command:** GitHub Actions Model Radar run [#49986545160](https://github.com/Gitcoder12/RepoForge/actions/runs/49986545160).
+- **Expected behaviour:** Model Radar discovers public catalog candidates and opens a review-only PR; it must not enable or select discovered models automatically.
+- **Observed behaviour:** The discovery step completed and the PR proposal step failed with `GitHub Actions is not permitted to create or approve pull requests.`
+- **Root cause:** Suspected repository-level Actions setting: the workflow already declares `pull-requests: write`, but the repository may disallow GitHub Actions from creating pull requests. This has not been confirmed from repository settings.
+- **Fix or mitigation:** Verify the repository setting that allows GitHub Actions to create pull requests. Keep the workflow permission scope minimal. If the setting must remain disabled, add a review-artifact fallback so discovery output remains available without PR creation.
+- **Regression test and result:** Current workflow configuration statically declares `contents: write` and `pull-requests: write`; a successful end-to-end PR creation has not yet been verified.
+- **Rollback verified?:** Not applicable; this workflow only proposes a catalog update.
+- **What we learned:** YAML permissions alone do not override repository-level Actions policy. A failed automation proposal must remain a reviewable artifact rather than silently disappearing.
+- **Related issue, PR or experiment:** [Failure-log PR #128](https://github.com/Gitcoder12/RepoForge/pull/128).
