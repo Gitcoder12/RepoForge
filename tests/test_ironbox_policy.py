@@ -22,6 +22,8 @@ def test_default_policy_is_networkless_and_read_only():
     {"writable_paths": ("../outside",)},
     {"writable_paths": ("/etc",)},
     {"writable_paths": (".",)},
+    {"writable_paths": (r"..\\outside",)},
+    {"writable_paths": (r"C:\\Windows",)},
 ])
 def test_rejects_unsafe_policy(kwargs):
     with pytest.raises(ValueError):
