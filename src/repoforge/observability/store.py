@@ -41,14 +41,17 @@ def normalize_repository_id(value: str) -> str:
     slug = re.sub(r"/+", "/", slug).casefold()
     if not slug or any(part in {".", ".."} for part in slug.split("/")):
         raise ValueError("invalid repository identifier")
+    if slug.count("/") == 1:
+        return f"github.com/{slug}"
     return slug
 
 class RepositoryStore:
     """SQLite store shared by every repository tracked by this RepoForge installation."""
     def __init__(self, database: str | Path | None = None):
-        self.database = str(database or (Path.home() / ".repoforge" / "observability.sqlite3"))
+        raw_database = database or (Path.home() / ".repoforge" / "observability.sqlite3")
+        self.database = ":memory:" if str(raw_database) == ":memory:" else str(Path(raw_database).expanduser())
         if self.database != ":memory:":
-            Path(self.database).expanduser().parent.mkdir(parents=True, exist_ok=True)
+            Path(self.database).parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
     def _connect(self):
