@@ -41,7 +41,7 @@ def issues_command(
         rendered = json.dumps(report, indent=2, ensure_ascii=False)
         if output is not None:
             output.parent.mkdir(parents=True, exist_ok=True)
-            output.write_text(rendered + "\\n", encoding="utf-8")
+            output.write_text(rendered + "\n", encoding="utf-8")
             typer.echo(f"Retrieved {report['issue_count']} issues from {report['repository']}.")
             typer.echo(f"Report written to {output}")
         else:
