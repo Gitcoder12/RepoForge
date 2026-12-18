@@ -1,6 +1,6 @@
 # RepoForge Omega
 
-**Project identity:** RepoForge Omega — Autonomous AI Repository Engineering Platform.
+**Project identity:** RepoForge Omega — AI-assisted repository inspection and safety-gated engineering automation.
 
 **Versioning rule:** 0.x numbers are software/package development versions. V1–V6 are product roadmap generations, not published package releases. They must never be used interchangeably.
 
