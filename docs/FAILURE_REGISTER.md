@@ -144,3 +144,20 @@ The 2026-11-22 maintainer snapshot recorded lint/test failures on several then-o
 - **Rollback verified?:** Not applicable; this workflow only proposes a catalog update.
 - **What we learned:** YAML permissions alone do not override repository-level Actions policy. A failed automation proposal must remain a reviewable artifact rather than silently disappearing.
 - **Related issue, PR or experiment:** [Failure-log PR #128](https://github.com/Gitcoder12/RepoForge/pull/128).
+
+
+
+### RF-F-005 — ActionRunner dry-run default lacked a direct-call regression guard
+
+- **Date (UTC):** 2026-12-18
+- **Status:** Investigating — regression test and status correction committed; CI is pending.
+- **Module:** `src/repoforge/action_runner.py`, `tests/test_action_runner_rollback.py`, `PROJECT_STATUS.md`
+- **Severity and impact:** High if the default ever regresses — direct Python callers could otherwise mutate a target repository without explicitly opting into writes. Current source already defaults to `dry_run=True`; the stale status report incorrectly claimed `False`.
+- **RepoForge commit SHA:** Regression test `4babd0b0a98f9dbd059a0009c61b51b286cd1c75`; status correction `c15bf19f710f02d1c9d2abac421f7616c98869d3`.
+- **Expected behaviour:** A direct `ActionRunner.run(actions)` call previews actions and does not modify the filesystem.
+- **Observed behaviour:** The source default was safe, but the maintainer status document described an obsolete unsafe default and no test explicitly guarded the direct-call default.
+- **Root cause:** Confirmed — stale documentation and missing regression coverage.
+- **Fix or mitigation:** Add a direct-call dry-run regression and correct `PROJECT_STATUS.md`.
+- **Regression test and result:** `test_run_defaults_to_dry_run_without_mutating_files`; awaiting exact-head CI.
+- **Rollback verified?:** Existing batch rollback tests cover restoration after simulated write failures; this new test is non-mutating.
+- **What we learned:** Safety defaults need explicit API-level regression tests and synchronized maintainer documentation.
