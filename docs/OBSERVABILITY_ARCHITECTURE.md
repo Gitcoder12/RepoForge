@@ -10,7 +10,7 @@
 - Repository isolation: every module and event belongs to one repository; fleet-wide queries are possible without mixing ownership.
 - Evidence-first status: fixed_unverified and fixed_verified remain distinct; failed attempts are retained.
 - Local-first storage: default SQLite database at ~/.repoforge/observability.sqlite3, outside all checkouts.
-- JSONL export: portable event history for audits, sharing and migration.
+- JSONL export/import: portable event history for audits, sharing and migration; imports are idempotent by event ID and can optionally register unseen repositories.
 
 ## Functional module categories
 
@@ -65,7 +65,8 @@ A status is a claim, not proof. Verification events should include exact command
     store.append_event("github.com/owner/repository", category="testing", event_type="test_run",
         title="Unit suite completed", details={"passed": 120, "failed": 0, "exit_code": 0})
     store.export_jsonl("artifacts/repository-events.jsonl")
+    store.ingest_jsonl("artifacts/other-repository-events.jsonl", register_missing=True)
 
 ## Current boundary
 
-The reusable SQLite registry, category catalogue, module records, append-only events and JSONL export are implemented. Existing repository-specific loggers and Markdown registers are not automatically migrated or connected yet. CLI commands, adapters for ARK and Pipe-Web, retention/rotation, dashboards and fleet ingestion remain later milestones. Registering a repository does not scan or modify it.
+The reusable SQLite registry, category catalogue, module records, append-only events, JSONL export and idempotent JSONL ingestion are implemented. Existing repository-specific loggers and Markdown registers are not automatically migrated or connected yet. CLI commands, adapters for ARK and Pipe-Web, retention/rotation and dashboards remain later milestones. Registering a repository does not scan or modify it.
