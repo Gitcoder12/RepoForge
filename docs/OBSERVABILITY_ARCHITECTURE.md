@@ -59,10 +59,10 @@ A status is a claim, not proof. Verification events should include exact command
 
     store = RepositoryStore()  # ~/.repoforge/observability.sqlite3
     store.register_repository("https://github.com/owner/repository", default_branch="main")
-    store.register_module("owner/repository", ModuleDescriptor(
+    store.register_module("github.com/owner/repository", ModuleDescriptor(
         module_id="testforge", name="TestForge", category="testing",
         description="Discovers and runs project test suites."))
-    store.append_event("owner/repository", category="testing", event_type="test_run",
+    store.append_event("github.com/owner/repository", category="testing", event_type="test_run",
         title="Unit suite completed", details={"passed": 120, "failed": 0, "exit_code": 0})
     store.export_jsonl("artifacts/repository-events.jsonl")
 
