@@ -4,6 +4,8 @@
 
 **Versioning rule:** 0.x numbers are software/package development versions. V1–V6 are product roadmap generations, not published package releases. They must never be used interchangeably.
 
+See [CHANGELOG.md](CHANGELOG.md) for the current stabilization record and release identity.
+
 
 ## Current verified status — 2026-12-16
 
