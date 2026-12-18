@@ -20,6 +20,15 @@ def _git_repo(path: Path) -> None:
     subprocess.run(["git", "commit", "-m", "baseline"], cwd=path, check=True, capture_output=True)
 
 
+@pytest.mark.parametrize("filepath", [".", "./"])
+def test_target_resolver_rejects_repository_root(tmp_path: Path, filepath: str) -> None:
+    _git_repo(tmp_path)
+    runner = ActionRunner(tmp_path)
+
+    with pytest.raises(ValueError, match="repository root is not a file target"):
+        runner._resolve_target(filepath)
+
+
 def test_create_action_writes_inside_repository(tmp_path: Path) -> None:
     _git_repo(tmp_path)
     runner = ActionRunner(str(tmp_path))
