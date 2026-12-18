@@ -66,3 +66,28 @@ def test_custom_categories_are_extensible(tmp_path):
 def test_rejects_invalid_ids():
     with pytest.raises(ValueError): normalize_repository_id("")
     with pytest.raises(ValueError): normalize_repository_id("owner/../repo")
+
+def test_jsonl_ingestion_is_idempotent_and_can_register_new_repositories(tmp_path):
+    source=make_store(tmp_path/"source")
+    source.register_repository("owner/source")
+    source.register_repository("https://gitlab.com/group/project")
+    source.append_event("owner/source",category="testing",event_type="test_run",title="Tests passed",details={"passed":7})
+    source.append_event("https://gitlab.com/group/project",category="security",event_type="scan",title="Scan completed")
+    export=tmp_path/"fleet.jsonl"
+    source.export_jsonl(export)
+    target=make_store(tmp_path/"target")
+    first=target.ingest_jsonl(export,register_missing=True)
+    second=target.ingest_jsonl(export,register_missing=True)
+    assert first == {"imported":2,"duplicates":0}
+    assert second == {"imported":0,"duplicates":2}
+    assert target.summary() == {"repositories":2,"modules":0,"events":2}
+
+def test_jsonl_ingestion_requires_opt_in_for_unknown_repositories(tmp_path):
+    source=make_store(tmp_path/"source")
+    source.register_repository("owner/source")
+    source.append_event("owner/source",category="testing",event_type="run",title="Done")
+    export=tmp_path/"events.jsonl"
+    source.export_jsonl(export)
+    target=make_store(tmp_path/"target")
+    with pytest.raises(ValueError,match="not registered"):
+        target.ingest_jsonl(export)
