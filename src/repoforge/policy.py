@@ -158,7 +158,9 @@ class PolicyEngine:
         if PurePosixPath(value).is_absolute():
             return None
         path = PurePosixPath(value.replace("\\", "/"))
-        if any(part in ("", ".", "..") for part in path.parts):
+        # PurePosixPath normalizes "." and "./" to an empty parts tuple.
+        # A repository root is not a valid file mutation target.
+        if not path.parts or any(part in ("", ".", "..") for part in path.parts):
             return None
         for part in path.parts:
             if ":" in part or part.endswith((".", " ")) or PureWindowsPath(part).is_reserved():
