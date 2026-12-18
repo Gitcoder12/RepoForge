@@ -1,13 +1,13 @@
 """Fail-closed policy primitives for isolated repository execution.
 
-This module describes and validates a sandbox request. It deliberately does
-not launch containers: a policy object is not a security boundary until a
-trusted runtime enforces every field.
+This module describes and validates a sandbox request. It does not launch
+containers: a policy object is not a security boundary until a trusted runtime
+enforces every field.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import PurePosixPath
+from pathlib import PurePosixPath, PureWindowsPath
 from typing import FrozenSet
 
 
@@ -45,11 +45,14 @@ class IronBoxPolicy:
         if not 1 <= self.timeout_seconds <= 3600:
             raise ValueError("timeout_seconds must be between 1 and 3600")
         for raw in self.writable_paths:
-            path = PurePosixPath(raw)
-            if path.is_absolute() or ".." in path.parts or not raw.strip():
+            if not raw.strip():
+                raise ValueError("writable path cannot be empty")
+            posix = PurePosixPath(raw.replace("\\", "/"))
+            windows = PureWindowsPath(raw)
+            if (posix.is_absolute() or windows.is_absolute()
+                    or windows.drive or ".." in posix.parts
+                    or ".." in windows.parts or raw == "."):
                 raise ValueError(f"writable path must be relative and traversal-free: {raw!r}")
-            if raw == ".":
-                raise ValueError("the entire workspace cannot be writable by default")
 
     def to_runtime_spec(self) -> dict[str, object]:
         """Return an explicit runtime-neutral spec for a trusted adapter."""
