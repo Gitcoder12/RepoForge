@@ -34,7 +34,8 @@ RepoForge must be described accurately: repository inspection and selected bound
 - [x] TestForge and Validator fail closed on target test execution; regression tests verify no process is launched.
 - [x] Review path traversal, absolute paths, symlink escapes, existing-file create, missing-file modify, and deletion-policy regression coverage.
 - [x] Verify partial batch failure and rollback behavior with disposable Git fixtures; rollback remains application-level, not crash-proof.
-- [ ] README, package metadata, changelog, and release notes agree on the release identity.
+- [x] README, package metadata, and changelog agree on RepoForge Omega identity; package metadata remains 0.6.0 development metadata.
+- [ ] Final 1.0.0 release notes are prepared against the exact release candidate after all technical acceptance gates pass.
 - [ ] Final release is tagged only after all gates are evidenced on the exact release commit.
 
 ## Scope boundaries
