@@ -6,6 +6,8 @@ production readiness from roadmap text or example output.
 
 ## First five minutes
 
+For a visual overview, open the [beginner launch page](docs/index.html).
+
 1. Read `README.md` for scope and limitations.
 2. Install with `python -m pip install -e ".[dev]"`.
 3. Run `repoforge --help` and `pytest -q`.

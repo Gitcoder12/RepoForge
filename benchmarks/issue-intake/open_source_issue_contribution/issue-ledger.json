@@ -1,0 +1,2456 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-18",
+  "target_repository": "codepiyusss/open_source_issue_contribution",
+  "default_branch": "main",
+  "collection": {
+    "state": "all",
+    "per_page": 100,
+    "pages_fetched": 5,
+    "issue_count": 145,
+    "pull_requests_excluded": 159,
+    "open_count": 27,
+    "closed_count": 118,
+    "complete": true,
+    "upstream_mutations": 0,
+    "target_files_changed": 0,
+    "fixes_applied": 0,
+    "target_tests_executed": 0
+  },
+  "issues": [
+    {
+      "number": 1,
+      "title": "Bug: count_words counts extra spaces as words",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/1",
+      "labels": [
+        "bug",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:25:00Z",
+      "updated_at": "2026-10-13T03:03:24Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 2,
+      "title": "Bug: count_words returns 1 for an empty string",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/2",
+      "labels": [
+        "bug",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:25:05Z",
+      "updated_at": "2026-10-29T10:48:28Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 3,
+      "title": "Bug: count_lines counts a phantom line after a trailing newline",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/3",
+      "labels": [
+        "bug",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:25:12Z",
+      "updated_at": "2026-10-29T10:48:31Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 4,
+      "title": "Bug: miles_to_km divides instead of multiplies",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/4",
+      "labels": [
+        "bug",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:25:15Z",
+      "updated_at": "2026-10-29T10:48:34Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 5,
+      "title": "Bug: generated password is one character too short",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/5",
+      "labels": [
+        "bug",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:25:19Z",
+      "updated_at": "2026-10-16T12:23:47Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 6,
+      "title": "Bug: password generator does not validate length",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/6",
+      "labels": [
+        "bug",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:25:23Z",
+      "updated_at": "2026-10-29T10:48:36Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 7,
+      "title": "Bug: invalid JSON shows a raw traceback",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/7",
+      "labels": [
+        "bug",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:25:27Z",
+      "updated_at": "2026-10-29T10:48:39Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 8,
+      "title": "Bug: JSON formatter escapes non-ASCII characters",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/8",
+      "labels": [
+        "bug",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:25:31Z",
+      "updated_at": "2026-10-26T09:05:55Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 9,
+      "title": "Bug: is_palindrome is case-sensitive",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/9",
+      "labels": [
+        "bug",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:25:35Z",
+      "updated_at": "2026-10-29T10:48:41Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 10,
+      "title": "Bug: is_palindrome does not ignore spaces and punctuation",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/10",
+      "labels": [
+        "bug",
+        "good first issue",
+        "medium"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:25:39Z",
+      "updated_at": "2026-10-21T17:22:00Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 11,
+      "title": "Bug: reverse_words creates empty words for extra spaces",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/11",
+      "labels": [
+        "bug",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:25:43Z",
+      "updated_at": "2026-10-29T10:48:44Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 12,
+      "title": "Security: password generator should use the secrets module",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/12",
+      "labels": [
+        "bug",
+        "good first issue",
+        "medium"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:25:47Z",
+      "updated_at": "2026-10-29T10:48:46Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 13,
+      "title": "Feature: add kg_to_lbs and lbs_to_kg",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/13",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:25:51Z",
+      "updated_at": "2026-10-29T10:48:48Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 14,
+      "title": "Feature: add meters to feet and feet to meters",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/14",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:25:57Z",
+      "updated_at": "2026-10-14T03:08:52Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 15,
+      "title": "Feature: add liters to gallons conversion",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/15",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:26:01Z",
+      "updated_at": "2026-10-29T10:48:50Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 16,
+      "title": "Feature: add --sort-keys flag to the json command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/16",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:26:05Z",
+      "updated_at": "2026-10-26T09:09:45Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 17,
+      "title": "Feature: add --indent option to the json command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/17",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:26:09Z",
+      "updated_at": "2026-10-29T10:48:53Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 18,
+      "title": "Feature: read JSON from a file or stdin",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/18",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:26:13Z",
+      "updated_at": "2026-10-29T15:08:49Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 19,
+      "title": "Feature: add --file option to the wc command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/19",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:26:17Z",
+      "updated_at": "2026-10-21T04:08:35Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 20,
+      "title": "Feature: expose --no-digits in the password command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/20",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:26:21Z",
+      "updated_at": "2026-10-30T02:09:08Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 21,
+      "title": "Feature: add --count to the password command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/21",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:26:26Z",
+      "updated_at": "2026-10-29T15:08:50Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 22,
+      "title": "Feature: add a timer command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/22",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:26:30Z",
+      "updated_at": "2026-10-29T15:08:51Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 23,
+      "title": "Feature: add a slugify command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/23",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:26:33Z",
+      "updated_at": "2026-10-21T17:19:52Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 24,
+      "title": "Feature: add a base64 encode/decode command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/24",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:26:38Z",
+      "updated_at": "2026-10-23T05:51:52Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 25,
+      "title": "Feature: add a UUID generator command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/25",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:26:43Z",
+      "updated_at": "2026-10-19T15:11:58Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 26,
+      "title": "Feature: add a caesar cipher command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/26",
+      "labels": [
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:26:46Z",
+      "updated_at": "2026-10-29T15:08:52Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 27,
+      "title": "Feature: add a top-words command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/27",
+      "labels": [
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:26:51Z",
+      "updated_at": "2026-10-23T05:50:12Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 28,
+      "title": "Tests: add CLI tests for wc, convert, password and json",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/28",
+      "labels": [
+        "good first issue",
+        "easy",
+        "tests"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:26:55Z",
+      "updated_at": "2026-10-29T15:08:52Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 29,
+      "title": "Tests: add edge cases for temperature conversion",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/29",
+      "labels": [
+        "good first issue",
+        "easy",
+        "tests"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:26:59Z",
+      "updated_at": "2026-10-29T15:08:53Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 30,
+      "title": "Tests: add unicode tests for count_chars and count_words",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/30",
+      "labels": [
+        "good first issue",
+        "easy",
+        "tests"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:27:03Z",
+      "updated_at": "2026-10-29T03:05:27Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 31,
+      "title": "Tests: test the password symbols option",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/31",
+      "labels": [
+        "good first issue",
+        "easy",
+        "tests"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:27:07Z",
+      "updated_at": "2026-10-29T10:48:06Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 32,
+      "title": "Tests: parametrize existing tests with pytest.mark.parametrize",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/32",
+      "labels": [
+        "medium",
+        "tests",
+        "refactor"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:27:11Z",
+      "updated_at": "2026-10-29T15:08:53Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 33,
+      "title": "Docs: add a Windows troubleshooting section to the README",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/33",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:27:15Z",
+      "updated_at": "2026-11-19T13:04:34Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 34,
+      "title": "Docs: create docs/USAGE.md with examples for every command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/34",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:27:19Z",
+      "updated_at": "2026-10-29T15:08:54Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 35,
+      "title": "Docs: translate the README to Hindi",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/35",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:27:23Z",
+      "updated_at": "2026-10-29T15:08:55Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 36,
+      "title": "Docs: add a docstring with examples to every public function",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/36",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:27:27Z",
+      "updated_at": "2026-10-21T03:44:32Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 37,
+      "title": "Refactor: replace if/elif chain in cli.main with a dispatch table",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/37",
+      "labels": [
+        "medium",
+        "refactor"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:27:31Z",
+      "updated_at": "2026-10-21T06:43:15Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 38,
+      "title": "Improve: friendly error messages for invalid CLI input",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/38",
+      "labels": [
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:27:35Z",
+      "updated_at": "2026-10-20T02:59:51Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 39,
+      "title": "Tooling: add type hints and run mypy in CI",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/39",
+      "labels": [
+        "medium",
+        "tooling"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:27:39Z",
+      "updated_at": "2026-10-24T12:41:43Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 40,
+      "title": "Tooling: add ruff linting to CI",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/40",
+      "labels": [
+        "medium",
+        "tooling"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:27:43Z",
+      "updated_at": "2026-10-24T03:52:15Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 41,
+      "title": "Tooling: add a pre-commit configuration",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/41",
+      "labels": [
+        "medium",
+        "tooling"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:27:47Z",
+      "updated_at": "2026-10-21T03:41:59Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 42,
+      "title": "Tooling: report test coverage in CI",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/42",
+      "labels": [
+        "hard",
+        "tooling"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:27:51Z",
+      "updated_at": "2026-10-25T11:32:47Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 43,
+      "title": "Tooling: prepare the package for PyPI publishing",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/43",
+      "labels": [
+        "hard",
+        "tooling"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-08T04:27:55Z",
+      "updated_at": "2026-10-27T15:16:12Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 77,
+      "title": "Improve: add --decimals option to the convert command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/77",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:43:20Z",
+      "updated_at": "2026-11-21T05:08:08Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 78,
+      "title": "Bug: convert accepts nan and inf as values",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/78",
+      "labels": [
+        "bug",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:43:23Z",
+      "updated_at": "2026-11-03T16:00:02Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 79,
+      "title": "Improve: reject temperatures below absolute zero",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/79",
+      "labels": [
+        "bug",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:43:27Z",
+      "updated_at": "2026-11-05T13:10:19Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 80,
+      "title": "Feature: add Kelvin conversions c2k and k2c",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/80",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:43:32Z",
+      "updated_at": "2026-11-03T15:56:56Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 81,
+      "title": "Improve: password should contain every selected character type",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/81",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:43:35Z",
+      "updated_at": "2026-10-31T12:39:27Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 82,
+      "title": "Feature: add --exclude-ambiguous to the password command",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/82",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:43:39Z",
+      "updated_at": "2026-11-18T12:57:16Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 83,
+      "title": "Feature: add --minify flag to the json command",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/83",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:43:43Z",
+      "updated_at": "2026-10-31T12:27:16Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 84,
+      "title": "Feature: add --words, --lines and --chars flags to the wc command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/84",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:43:47Z",
+      "updated_at": "2026-11-29T02:10:10Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 85,
+      "title": "Feature: add --json output to the wc command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/85",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:43:51Z",
+      "updated_at": "2026-11-05T13:11:07Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 86,
+      "title": "Feature: add a lorem ipsum command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/86",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:43:55Z",
+      "updated_at": "2026-11-04T02:35:24Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 87,
+      "title": "Feature: add a dice roller command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/87",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:43:59Z",
+      "updated_at": "2026-11-24T08:38:24Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 88,
+      "title": "Feature: add a coin flip command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/88",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:44:03Z",
+      "updated_at": "2026-11-05T13:10:38Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 89,
+      "title": "Feature: add an age calculator command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/89",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:44:07Z",
+      "updated_at": "2026-11-24T16:26:42Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 90,
+      "title": "Feature: add a days-until command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/90",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:44:11Z",
+      "updated_at": "2026-11-24T02:30:50Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 91,
+      "title": "Feature: add a roman numeral command",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/91",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:44:15Z",
+      "updated_at": "2026-10-29T14:28:27Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 92,
+      "title": "Feature: add a number base conversion command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/92",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:44:19Z",
+      "updated_at": "2026-11-21T05:08:31Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 93,
+      "title": "Feature: add a fizzbuzz command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/93",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:44:23Z",
+      "updated_at": "2026-11-20T02:55:12Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 94,
+      "title": "Feature: add a hash command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/94",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:44:27Z",
+      "updated_at": "2026-11-21T07:50:53Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 95,
+      "title": "Feature: add a morse code command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/95",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:44:31Z",
+      "updated_at": "2026-11-29T02:11:00Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 96,
+      "title": "Feature: add an anagram checker command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/96",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:44:35Z",
+      "updated_at": "2026-12-05T08:29:38Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 97,
+      "title": "Feature: add a BMI calculator command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/97",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:44:39Z",
+      "updated_at": "2026-11-15T02:38:37Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 98,
+      "title": "Feature: add a loan EMI calculator command",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/98",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:44:43Z",
+      "updated_at": "2026-12-08T12:21:40Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 99,
+      "title": "Feature: add a leap year command",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/99",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:44:47Z",
+      "updated_at": "2026-12-01T14:53:05Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 100,
+      "title": "Feature: add a prime number checker command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/100",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:44:50Z",
+      "updated_at": "2026-12-04T12:08:21Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 101,
+      "title": "Feature: add a text case converter command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/101",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:44:54Z",
+      "updated_at": "2026-11-07T01:56:42Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 102,
+      "title": "Tests: cover is_palindrome edge cases",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/102",
+      "labels": [
+        "good first issue",
+        "easy",
+        "tests"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:44:58Z",
+      "updated_at": "2026-12-08T12:18:37Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 103,
+      "title": "Tests: cover format_json indentation and nested data",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/103",
+      "labels": [
+        "good first issue",
+        "easy",
+        "tests"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:45:02Z",
+      "updated_at": "2026-11-11T02:55:13Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 104,
+      "title": "Tests: check that running fixit with no command shows an error",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/104",
+      "labels": [
+        "good first issue",
+        "easy",
+        "tests"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:45:06Z",
+      "updated_at": "2026-12-18T04:14:02Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 105,
+      "title": "Tests: test the python -m fixit entry point",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/105",
+      "labels": [
+        "good first issue",
+        "medium",
+        "tests"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:45:11Z",
+      "updated_at": "2026-11-08T12:25:35Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 106,
+      "title": "Tests: add round-trip property tests with hypothesis",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/106",
+      "labels": [
+        "medium",
+        "tests"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:45:15Z",
+      "updated_at": "2026-11-23T14:07:48Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 107,
+      "title": "Docs: add a CI status badge to the README",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/107",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:45:18Z",
+      "updated_at": "2026-11-19T02:50:35Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 108,
+      "title": "Docs: add a frequently asked questions section to CONTRIBUTING.md",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/108",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:45:23Z",
+      "updated_at": "2026-12-06T10:31:37Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 109,
+      "title": "Docs: create a Git cheat sheet",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/109",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:45:29Z",
+      "updated_at": "2026-11-27T10:56:34Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 110,
+      "title": "Docs: add a SECURITY.md file",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/110",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:45:33Z",
+      "updated_at": "2026-11-29T02:10:25Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 111,
+      "title": "Docs: write a guide on how to review a pull request",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/111",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:45:37Z",
+      "updated_at": "2026-12-02T03:57:19Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 112,
+      "title": "Docs: add a CHANGELOG.md",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/112",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:45:41Z",
+      "updated_at": "2026-11-20T03:00:07Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 113,
+      "title": "Docs: translate the README to another language",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/113",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:45:45Z",
+      "updated_at": "2026-11-18T12:58:45Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 114,
+      "title": "Docs: add a contributors section to the README",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/114",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:45:52Z",
+      "updated_at": "2026-11-04T13:10:07Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 115,
+      "title": "Tooling: add Python 3.13 to the CI test matrix",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/115",
+      "labels": [
+        "good first issue",
+        "easy",
+        "tooling"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:45:57Z",
+      "updated_at": "2026-11-20T02:57:31Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 116,
+      "title": "Tooling: add an .editorconfig file",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/116",
+      "labels": [
+        "good first issue",
+        "easy",
+        "tooling"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:46:00Z",
+      "updated_at": "2026-11-11T02:52:16Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 117,
+      "title": "Tooling: add a question issue template",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/117",
+      "labels": [
+        "good first issue",
+        "easy",
+        "tooling"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:46:04Z",
+      "updated_at": "2026-12-12T05:21:58Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 118,
+      "title": "Tooling: add a CODEOWNERS file",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/118",
+      "labels": [
+        "good first issue",
+        "easy",
+        "tooling"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:46:08Z",
+      "updated_at": "2026-11-05T12:00:22Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 119,
+      "title": "Tooling: add a Dependabot configuration",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/119",
+      "labels": [
+        "easy",
+        "tooling"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:46:12Z",
+      "updated_at": "2026-11-20T02:56:36Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 120,
+      "title": "Tooling: add a welcome workflow for first-time contributors",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/120",
+      "labels": [
+        "medium",
+        "tooling"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:46:17Z",
+      "updated_at": "2026-11-12T14:18:36Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 121,
+      "title": "Improve: add usage examples to the fixit --help output",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/121",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:46:22Z",
+      "updated_at": "2026-11-22T13:23:52Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 122,
+      "title": "Tooling: add a Dockerfile",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/122",
+      "labels": [
+        "medium",
+        "tooling"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:46:26Z",
+      "updated_at": "2026-11-11T19:39:00Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 123,
+      "title": "Feature: add a --verbose flag with logging",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/123",
+      "labels": [
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:46:30Z",
+      "updated_at": "2026-11-11T03:00:55Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 124,
+      "title": "Feature: support a config file for default values",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/124",
+      "labels": [
+        "hard",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:46:35Z",
+      "updated_at": "2026-11-11T02:57:11Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 125,
+      "title": "Feature: add an interactive shell mode",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/125",
+      "labels": [
+        "hard",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-10-29T10:46:39Z",
+      "updated_at": "2026-11-01T01:06:57Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 173,
+      "title": "Bug: Running fixit -v / --verbose without a subcommand crashes with KeyError: None",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/173",
+      "labels": [
+        "bug"
+      ],
+      "assignees": [],
+      "created_at": "2026-11-29T03:08:18Z",
+      "updated_at": "2026-11-30T03:21:57Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 177,
+      "title": "Feature: Native Text-Based Colour Converter",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/177",
+      "labels": [
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-11-29T17:38:36Z",
+      "updated_at": "2026-11-29T17:41:36Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 203,
+      "title": "Feature: add a vowel counter command",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/203",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:07:32Z",
+      "updated_at": "2026-12-16T22:27:16Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 204,
+      "title": "Feature: add a percentage calculator command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/204",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:07:36Z",
+      "updated_at": "2026-12-17T13:04:58Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 205,
+      "title": "Feature: add a discount calculator command",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/205",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:07:40Z",
+      "updated_at": "2026-12-18T02:42:07Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 206,
+      "title": "Feature: add a GST calculator command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/206",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:07:46Z",
+      "updated_at": "2026-12-17T14:52:31Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 207,
+      "title": "Feature: add a simple and compound interest command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/207",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:07:51Z",
+      "updated_at": "2026-12-18T02:40:08Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 208,
+      "title": "Feature: add a data size converter command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/208",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:07:55Z",
+      "updated_at": "2026-12-17T14:57:34Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 209,
+      "title": "Feature: add a duration formatter command",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/209",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:08:00Z",
+      "updated_at": "2026-12-17T09:11:48Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 210,
+      "title": "Feature: add a unix timestamp converter command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/210",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:08:03Z",
+      "updated_at": "2026-12-17T15:02:54Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 211,
+      "title": "Feature: add a gcd and lcm command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/211",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:08:10Z",
+      "updated_at": "2026-12-13T14:45:40Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 212,
+      "title": "Feature: add a factorial command",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/212",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:08:14Z",
+      "updated_at": "2026-12-11T08:14:37Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 213,
+      "title": "Feature: add a fibonacci command",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/213",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:08:18Z",
+      "updated_at": "2026-12-17T14:14:58Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 214,
+      "title": "Feature: add a sort-words command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/214",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:08:22Z",
+      "updated_at": "2026-12-15T16:54:14Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 215,
+      "title": "Feature: add a remove-duplicate-words command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/215",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:08:27Z",
+      "updated_at": "2026-12-14T03:24:50Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 216,
+      "title": "Feature: add a rot13 command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/216",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:08:31Z",
+      "updated_at": "2026-12-14T16:19:47Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 217,
+      "title": "Feature: add a password strength checker command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/217",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:08:35Z",
+      "updated_at": "2026-12-17T14:00:52Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 218,
+      "title": "Feature: add a color converter command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/218",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:08:39Z",
+      "updated_at": "2026-12-15T16:55:35Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 219,
+      "title": "Feature: add a statistics command",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/219",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:08:43Z",
+      "updated_at": "2026-12-17T14:38:31Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 220,
+      "title": "Feature: add a tip and bill splitter command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/220",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:08:48Z",
+      "updated_at": "2026-12-13T14:44:32Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 221,
+      "title": "Feature: add a calendar command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/221",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:08:52Z",
+      "updated_at": "2026-12-16T14:53:28Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 222,
+      "title": "Feature: add an armstrong number checker command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/222",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:08:56Z",
+      "updated_at": "2026-12-15T16:59:29Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 223,
+      "title": "Feature: add an acronym generator command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/223",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:09:00Z",
+      "updated_at": "2026-12-17T14:55:17Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 224,
+      "title": "Feature: add a character frequency command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/224",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:09:04Z",
+      "updated_at": "2026-12-16T14:52:49Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 225,
+      "title": "Feature: add speed conversions kmh2ms, ms2kmh and kmh2mph",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/225",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:09:08Z",
+      "updated_at": "2026-12-14T13:31:08Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 226,
+      "title": "Feature: add a collatz sequence command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/226",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:09:12Z",
+      "updated_at": "2026-12-14T03:25:47Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 227,
+      "title": "Feature: add an about command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/227",
+      "labels": [
+        "good first issue",
+        "easy",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:09:18Z",
+      "updated_at": "2026-12-15T16:56:02Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 228,
+      "title": "Feature: add a doctor command that checks the installation",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/228",
+      "labels": [
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:09:22Z",
+      "updated_at": "2026-12-17T14:59:47Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 229,
+      "title": "Feature: add a list command that shows all commands",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/229",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:09:26Z",
+      "updated_at": "2026-12-11T08:23:42Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 230,
+      "title": "Feature: show True and False results in color",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/230",
+      "labels": [
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:09:30Z",
+      "updated_at": "2026-12-17T14:59:09Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 231,
+      "title": "Feature: read text from stdin for the reverse and palindrome commands",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/231",
+      "labels": [
+        "good first issue",
+        "medium",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:09:34Z",
+      "updated_at": "2026-12-11T08:22:42Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 232,
+      "title": "Feature: add a shell completion script command",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/232",
+      "labels": [
+        "hard",
+        "feature"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:09:38Z",
+      "updated_at": "2026-12-13T14:46:19Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 233,
+      "title": "Tests: cover reverse_words with punctuation and non-English text",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/233",
+      "labels": [
+        "good first issue",
+        "easy",
+        "tests"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:09:42Z",
+      "updated_at": "2026-12-11T08:33:05Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 234,
+      "title": "Tests: check count_lines with Windows line endings",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/234",
+      "labels": [
+        "good first issue",
+        "easy",
+        "tests"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:09:47Z",
+      "updated_at": "2026-12-15T01:07:38Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 235,
+      "title": "Tests: check that an unknown convert type is rejected",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/235",
+      "labels": [
+        "good first issue",
+        "easy",
+        "tests"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:09:51Z",
+      "updated_at": "2026-12-16T15:01:39Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 236,
+      "title": "Tests: check that password characters come only from the allowed pool",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/236",
+      "labels": [
+        "good first issue",
+        "easy",
+        "tests"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:09:55Z",
+      "updated_at": "2026-12-16T14:59:32Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 237,
+      "title": "Tests: check that format_json keeps the key order",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/237",
+      "labels": [
+        "good first issue",
+        "easy",
+        "tests"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:09:59Z",
+      "updated_at": "2026-12-16T15:01:06Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 238,
+      "title": "Tests: check that --help and --version work",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/238",
+      "labels": [
+        "good first issue",
+        "easy",
+        "tests"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:10:03Z",
+      "updated_at": "2026-12-13T05:52:11Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 239,
+      "title": "Docs: add a project structure section to the README",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/239",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:10:07Z",
+      "updated_at": "2026-12-16T14:57:04Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 240,
+      "title": "Docs: write docs/HOW_IT_WORKS.md",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/240",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "medium"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:10:11Z",
+      "updated_at": "2026-12-16T14:55:20Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 241,
+      "title": "Docs: write docs/CHOOSING_AN_ISSUE.md",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/241",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:10:15Z",
+      "updated_at": "2026-12-16T14:55:51Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 242,
+      "title": "Docs: create docs/GLOSSARY.md of GitHub terms",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/242",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:10:19Z",
+      "updated_at": "2026-12-17T03:51:35Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 243,
+      "title": "Docs: write docs/WHEN_CI_FAILS.md",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/243",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "medium"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:10:23Z",
+      "updated_at": "2026-12-16T14:55:01Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 244,
+      "title": "Docs: write docs/TESTING.md for people new to pytest",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/244",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "medium"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:10:27Z",
+      "updated_at": "2026-12-16T14:54:23Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 245,
+      "title": "Docs: write a first pull request walkthrough with screenshots",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/245",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "medium"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:10:31Z",
+      "updated_at": "2026-12-11T08:10:40Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 246,
+      "title": "Docs: translate CONTRIBUTING.md to Hindi",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/246",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:10:34Z",
+      "updated_at": "2026-12-17T14:58:14Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 247,
+      "title": "Docs: create docs/LABELS.md explaining every label",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/247",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:10:39Z",
+      "updated_at": "2026-12-14T03:26:22Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 248,
+      "title": "Docs: find and fix real typos in README.md and CONTRIBUTING.md",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/248",
+      "labels": [
+        "documentation",
+        "good first issue",
+        "easy"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:10:43Z",
+      "updated_at": "2026-12-11T14:18:59Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 249,
+      "title": "Docs: add a terminal demo GIF to the README",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/249",
+      "labels": [
+        "documentation",
+        "medium"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:10:47Z",
+      "updated_at": "2026-12-18T04:55:32Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 250,
+      "title": "Tooling: add setup scripts for Windows and Mac/Linux",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/250",
+      "labels": [
+        "medium",
+        "tooling"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:10:50Z",
+      "updated_at": "2026-12-17T14:57:26Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 251,
+      "title": "Tooling: read the version number from one place only",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/251",
+      "labels": [
+        "medium",
+        "tooling"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:10:54Z",
+      "updated_at": "2026-12-17T14:56:12Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 252,
+      "title": "Tooling: build a documentation website with MkDocs",
+      "state": "closed",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/252",
+      "labels": [
+        "hard",
+        "tooling"
+      ],
+      "assignees": [],
+      "created_at": "2026-12-11T08:10:58Z",
+      "updated_at": "2026-12-17T14:54:35Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    },
+    {
+      "number": 303,
+      "title": "Tooling: enable Greptile AI code review on pull requests",
+      "state": "open",
+      "url": "https://github.com/codepiyusss/open_source_issue_contribution/issues/303",
+      "labels": [],
+      "assignees": [],
+      "created_at": "2026-12-18T03:21:32Z",
+      "updated_at": "2026-12-18T03:21:55Z",
+      "milestone": null,
+      "repoforge_status": "not_started",
+      "notes": "Collected in initial backlog snapshot; no files changed and no issue claimed."
+    }
+  ]
+}

@@ -1,8 +1,8 @@
-"""Fast, explicit test discovery and bounded-output execution for local repositories.
+"""Fast, read-only test discovery for local repositories.
 
-TestForge plans commands without executing repository code by default. Running a
-repository's tests is arbitrary code execution, not a sandbox; use --execute only
-for repositories you trust.
+TestForge plans commands without executing repository code. Execution is blocked
+until a verified OS-isolation backend exists; --execute fails closed and starts no
+repository-controlled command.
 """
 
 from __future__ import annotations
@@ -10,11 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
-import signal
-import subprocess
 import sys
-import threading
-import time
 from pathlib import Path
 from typing import Any
 
@@ -33,11 +29,10 @@ SKIP_DIRS = {
     ".next",
 }
 DEFAULT_MAX_FILES = 20_000
-MAX_OUTPUT_BYTES = 8_000
 
 
 class TestForge:
-    """Detect conventional test runners and execute them only after opt-in."""
+    """Detect conventional test runners; target execution is currently blocked."""
 
     # Prevent pytest from treating this imported helper as a test class.
     __test__ = False
@@ -330,118 +325,6 @@ class TestForge:
         )
         return environment
 
-    @staticmethod
-    def _kill_process(process: subprocess.Popen[bytes]) -> None:
-        """Stop the command and its child process tree after a timeout."""
-        if os.name == "nt":
-            try:
-                result = subprocess.run(
-                    ["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                    capture_output=True,
-                    check=False,
-                    timeout=10,
-                )
-                if result.returncode == 0:
-                    return
-                if process.poll() is not None:
-                    return
-                try:
-                    process.kill()
-                except (ProcessLookupError, OSError):
-                    pass
-                return
-            except (OSError, subprocess.TimeoutExpired):
-                try:
-                    process.kill()
-                except (ProcessLookupError, OSError):
-                    pass
-                return
-
-        try:
-            os.killpg(process.pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError, OSError):
-            try:
-                process.kill()
-            except (ProcessLookupError, OSError):
-                pass
-
-    @staticmethod
-    def _capture_tail(stream: Any, destination: bytearray, truncated_flag: list[bool]) -> None:
-        """Drain output continuously while retaining only the final bounded bytes."""
-        total_bytes = 0
-        try:
-            while True:
-                chunk = stream.read(4096)
-                if not chunk:
-                    break
-                total_bytes += len(chunk)
-                destination.extend(chunk)
-                overflow = len(destination) - MAX_OUTPUT_BYTES
-                if overflow > 0:
-                    del destination[:overflow]
-            truncated_flag[0] = total_bytes > MAX_OUTPUT_BYTES
-        except (OSError, ValueError):
-            pass
-
-    def _execute_one(
-        self, item: dict[str, Any], *, environment: dict[str, str], timeout: int
-    ) -> dict[str, Any]:
-        started = time.monotonic()
-        launch_options: dict[str, Any] = {}
-        if os.name != "nt":
-            launch_options["start_new_session"] = True
-        else:
-            launch_options["creationflags"] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-
-        try:
-            process = subprocess.Popen(
-                item["command"],
-                cwd=self.repo_path,
-                env=environment,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                shell=False,
-                bufsize=0,
-                **launch_options,
-            )
-        except OSError as exc:
-            return {
-                **item,
-                "status": "unavailable",
-                "duration_seconds": round(time.monotonic() - started, 3),
-                "output": str(exc)[-MAX_OUTPUT_BYTES:],
-            }
-
-        output_tail = bytearray()
-        output_truncated = [False]
-        reader = threading.Thread(
-            target=self._capture_tail,
-            args=(process.stdout, output_tail, output_truncated),
-            daemon=True,
-        )
-        reader.start()
-
-        timed_out = False
-        try:
-            return_code = process.wait(timeout=timeout)
-        except subprocess.TimeoutExpired:
-            timed_out = True
-            self._kill_process(process)
-            return_code = process.wait()
-
-        reader.join(timeout=2)
-        output = output_tail.decode("utf-8", errors="replace")
-        status = "timed_out" if timed_out else ("passed" if return_code == 0 else "failed")
-        result = {
-            **item,
-            "status": status,
-            "return_code": return_code,
-            "duration_seconds": round(time.monotonic() - started, 3),
-            "output": output,
-            "output_truncated": output_truncated[0],
-        }
-        return result
-
     def run(self, *, execute: bool = False, timeout: int = 120) -> dict[str, Any]:
         """Plan tests; fail closed when execution is requested without OS isolation."""
         if not isinstance(execute, bool):
@@ -468,19 +351,4 @@ class TestForge:
                 "a sandboxed runner is implemented and independently tested."
             )
             return report
-        if not report["commands"]:
-            return report
-
-        report["mode"] = "execute"
-        report["results"] = []
-        report["status"] = "passed"
-        environment = self._safe_environment()
-
-        for item in report["commands"]:
-            result = self._execute_one(item, environment=environment, timeout=timeout)
-            report["results"].append(result)
-            if result["status"] != "passed":
-                report["status"] = "failed"
-                break
-
         return report

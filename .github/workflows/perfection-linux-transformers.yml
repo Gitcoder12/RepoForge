@@ -1,0 +1,130 @@
+name: Perfection Campaign - Linux and Transformers
+
+on:
+  push:
+    branches:
+      - testing/perfection-linux-transformers
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Read-only scan - ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux
+            repository: torvalds/linux
+            directory: linux
+            max_files: 100000
+            run_index: false
+          - target: transformers
+            repository: huggingface/transformers
+            directory: transformers
+            max_files: 100000
+            run_index: true
+    steps:
+      - name: Checkout RepoForge
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install RepoForge
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install .
+      - name: Clone target repository
+        run: |
+          mkdir -p targets
+          git clone --depth=1 --filter=blob:none https://github.com/${{ matrix.repository }}.git targets/${{ matrix.directory }}
+          git -C targets/${{ matrix.directory }} rev-parse HEAD > campaign-artifacts-target-sha.txt
+          git -C targets/${{ matrix.directory }} ls-files | wc -l > campaign-artifacts-tracked-files.txt
+      - name: Prepare artifact directory
+        run: mkdir -p campaign-artifacts/${{ matrix.target }}
+      - name: Run Blacksmith (read-only)
+        shell: bash
+        run: |
+          set +e
+          repoforge blacksmith targets/${{ matrix.directory }} --max-files ${{ matrix.max_files }} > campaign-artifacts/${{ matrix.target }}/blacksmith.json 2> campaign-artifacts/${{ matrix.target }}/blacksmith.stderr
+          echo $? > campaign-artifacts/${{ matrix.target }}/blacksmith.exit-code
+          cp campaign-artifacts-target-sha.txt campaign-artifacts/${{ matrix.target }}/target-sha.txt
+          cp campaign-artifacts-tracked-files.txt campaign-artifacts/${{ matrix.target }}/tracked-files.txt
+      - name: Run TestForge discovery only (no target execution)
+        shell: bash
+        run: |
+          set +e
+          repoforge test targets/${{ matrix.directory }} --max-files ${{ matrix.max_files }} > campaign-artifacts/${{ matrix.target }}/testforge.json 2> campaign-artifacts/${{ matrix.target }}/testforge.stderr
+          echo $? > campaign-artifacts/${{ matrix.target }}/testforge.exit-code
+      - name: Run RepoForge index (Transformers)
+        if: matrix.run_index
+        shell: bash
+        run: |
+          set +e
+          repoforge index targets/${{ matrix.directory }} --max-files ${{ matrix.max_files }} --output campaign-artifacts/${{ matrix.target }}/repo-dictionary.json > campaign-artifacts/${{ matrix.target }}/index.stdout 2> campaign-artifacts/${{ matrix.target }}/index.stderr
+          echo $? > campaign-artifacts/${{ matrix.target }}/index.exit-code
+      - name: Summarize scan evidence
+        if: always()
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          root = Path("campaign-artifacts") / os.environ["TARGET"]
+
+          def load(name):
+              path = root / name
+              if not path.exists():
+                  return None
+              try:
+                  return json.loads(path.read_text(encoding="utf-8"))
+              except (OSError, json.JSONDecodeError):
+                  return {"parse_error": True}
+
+          blacksmith = load("blacksmith.json")
+          testforge = load("testforge.json")
+          dictionary = load("repo-dictionary.json")
+          before = blacksmith.get("before", {}) if isinstance(blacksmith, dict) else {}
+          test_scan = testforge.get("scan", {}) if isinstance(testforge, dict) else {}
+          summary = {
+              "target": os.environ["TARGET"],
+              "target_sha": (root / "target-sha.txt").read_text().strip() if (root / "target-sha.txt").exists() else None,
+              "tracked_files": int((root / "tracked-files.txt").read_text().strip()) if (root / "tracked-files.txt").exists() else None,
+              "blacksmith": {
+                  "exit_code": int((root / "blacksmith.exit-code").read_text().strip()) if (root / "blacksmith.exit-code").exists() else None,
+                  "files_scanned": before.get("files_scanned"),
+                  "scan_truncated": before.get("scan_truncated"),
+                  "scan_incomplete": before.get("scan_incomplete"),
+                  "languages": before.get("languages"),
+                  "rank": before.get("rank"),
+              },
+              "testforge": {
+                  "exit_code": int((root / "testforge.exit-code").read_text().strip()) if (root / "testforge.exit-code").exists() else None,
+                  "files_scanned": test_scan.get("files_scanned"),
+                  "complete": test_scan.get("complete"),
+                  "status": testforge.get("status") if isinstance(testforge, dict) else None,
+                  "commands": testforge.get("commands", []) if isinstance(testforge, dict) else [],
+              },
+              "index": {
+                  "exit_code": int((root / "index.exit-code").read_text().strip()) if (root / "index.exit-code").exists() else None,
+                  "summary": dictionary.get("summary") if isinstance(dictionary, dict) else None,
+              } if os.environ["TARGET"] == "transformers" else None,
+          }
+          (root / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+          print(json.dumps(summary, indent=2))
+          PY
+      - name: Upload campaign evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perfection-${{ matrix.target }}
+          path: campaign-artifacts/${{ matrix.target }}
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,87 @@
+name: External repository smoke test
+
+on:
+  push:
+    branches:
+      - test/external-repo-smoke
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout RepoForge test branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install RepoForge
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Clone external test repository
+        env:
+          TARGET_DIR: ${{ runner.temp }}/starter-repo
+        run: |
+          git clone --depth 1 https://github.com/neubig/starter-repo.git "$TARGET_DIR"
+          echo "TARGET_DIR=$TARGET_DIR" >> "$GITHUB_ENV"
+
+      - name: Install target development dependencies
+        run: python -m pip install -e "${TARGET_DIR}[dev]"
+
+      - name: Blacksmith inspection (read-only)
+        run: |
+          repoforge blacksmith "$TARGET_DIR" > "$RUNNER_TEMP/blacksmith.json"
+          python - "$RUNNER_TEMP/blacksmith.json" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          def emit(value, prefix="blacksmith"):
+              if isinstance(value, dict):
+                  for key, item in value.items():
+                      emit(item, f"{prefix}.{key}")
+              elif isinstance(value, list):
+                  print(f"{prefix}.count={len(value)}")
+                  for index, item in enumerate(value):
+                      emit(item, f"{prefix}[{index}]")
+              else:
+                  print(f"{prefix}={value}")
+          emit(data)
+          PY
+
+      - name: Static validation (no target code execution)
+        run: repoforge validate "$TARGET_DIR"
+
+      - name: Build repository dictionary outside target
+        run: repoforge index "$TARGET_DIR" --output "$RUNNER_TEMP/repo_dictionary.json"
+
+      - name: Execute detected target tests (ephemeral runner, no secrets, read-only token)
+        run: |
+          if repoforge test "$TARGET_DIR" --execute --timeout 120 > "$RUNNER_TEMP/testforge.json"; then
+            TEST_EXIT=0
+          else
+            TEST_EXIT=$?
+          fi
+          python - "$RUNNER_TEMP/testforge.json" <<'PY'
+          import json, sys
+          data = json.load(open(sys.argv[1], encoding="utf-8"))
+          print(f"testforge.status={data.get('status', 'unknown')}")
+          print(f"testforge.mode={data.get('mode', 'plan-only')}")
+          print(f"testforge.detected_commands={len(data.get('commands', []))}")
+          for result in data.get('results', []):
+              print(f"testforge.ecosystem={result.get('ecosystem', 'unknown')}")
+              print(f"testforge.command={' '.join(result.get('command', []))}")
+              print(f"testforge.result={result.get('status', 'unknown')}")
+              print(f"testforge.exit_code={result.get('return_code', 'n/a')}")
+              print(f"testforge.duration_seconds={result.get('duration_seconds', 'n/a')}")
+          PY
+          exit "$TEST_EXIT"

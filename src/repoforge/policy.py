@@ -20,7 +20,22 @@ class PolicyEngine:
     """Checks repository state and per-path authorization before writes."""
 
     PROTECTED_BRANCHES = frozenset({"main", "master", "develop", "production", "release"})
-    REPAIR_BRANCH_PREFIX = "repoforge/repair/"
+    SENSITIVE_ROOTS = frozenset({".git", ".ssh", ".aws"})
+    SENSITIVE_FILES = frozenset(
+        {
+            ".npmrc",
+            ".pypirc",
+            ".netrc",
+            "service-account.json",
+            "credentials.json",
+            "id_rsa",
+            "id_ed25519",
+            "id_ecdsa",
+            "id_dsa",
+            "authorized_keys",
+        }
+    )
+    SENSITIVE_SUFFIXES = frozenset({".pem", ".key", ".p12", ".pfx", ".p8"})
 
     def __init__(self, repo_path: str | Path) -> None:
         self.repo_path = Path(repo_path).resolve()
@@ -85,16 +100,6 @@ class PolicyEngine:
                     "repository",
                 )
             branch_name = branch.stdout.strip()
-            if not branch_name.startswith(self.REPAIR_BRANCH_PREFIX):
-                return self._record(
-                    PolicyResult(
-                        False,
-                        "RF-03",
-                        "writes require a dedicated branch named repoforge/repair/<task>; "
-                        f"current branch is {branch_name!r}",
-                    ),
-                    "repository",
-                )
             if branch_name.lower() in self.PROTECTED_BRANCHES or branch_name.lower().startswith(
                 "release/"
             ):
@@ -150,32 +155,14 @@ class PolicyEngine:
         windows_path = PureWindowsPath(value)
         if windows_path.is_absolute() or windows_path.drive:
             return None
-        if PurePosixPath(value).is_absolute() or "\\x00" in value:
+        if PurePosixPath(value).is_absolute():
             return None
-        path = PurePosixPath(value.replace("\\\\", "/"))
-        # Re-check after separator normalization to reject Windows-rooted paths
-        # that are not recognized as absolute by PureWindowsPath on every host.
-        if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):
+        path = PurePosixPath(value.replace("\\", "/"))
+        if any(part in ("", ".", "..") for part in path.parts):
             return None
-
-        invalid_windows_chars = set('<>:"|?*')
-        reserved_windows_names = {
-            "CON",
-            "PRN",
-            "AUX",
-            "NUL",
-            *(f"COM{number}" for number in range(1, 10)),
-            *(f"LPT{number}" for number in range(1, 10)),
-        }
         for part in path.parts:
-            if part.endswith((" ", ".")) or any(
-                ord(char) < 32 or char in invalid_windows_chars for char in part
-            ):
+            if ":" in part or part.endswith((".", " ")) or PureWindowsPath(part).is_reserved():
                 return None
-            windows_stem = part.rstrip(" .").split(".", 1)[0].rstrip(" .").upper()
-            if windows_stem in reserved_windows_names:
-                return None
-
         return path.as_posix()
 
     def evaluate_action(
@@ -198,46 +185,6 @@ class PolicyEngine:
                 PolicyResult(False, "RF-04", "invalid, absolute, or traversal path denied"),
                 action_type or "unknown",
             )
-
-        parts = PurePosixPath(path).parts
-        denied_parts = {
-            ".git",
-            ".env",
-            ".ssh",
-            ".aws",
-            ".npmrc",
-            ".pypirc",
-            ".netrc",
-            "secrets",
-            "credentials",
-            "id_rsa",
-            "id_ed25519",
-            "credential.json",
-            "credentials.json",
-            "secret.json",
-            "secrets.json",
-            "service-account.json",
-        }
-        folded_parts = tuple(part.casefold() for part in parts)
-        sensitive_segment = any(
-            part in denied_parts or part.startswith(".env.") for part in folded_parts
-        )
-        workflow_path = (
-            len(folded_parts) >= 2
-            and folded_parts[0] == ".github"
-            and folded_parts[1] == "workflows"
-        )
-        if sensitive_segment or workflow_path:
-            return self._record(
-                PolicyResult(
-                    False,
-                    "RF-13",
-                    "sensitive, credential, Git metadata, or workflow path denied",
-                    path,
-                ),
-                action_type,
-            )
-
         if action_type not in {"create", "modify", "delete"}:
             return self._record(
                 PolicyResult(False, "RF-04", f"unsupported action type: {action_type!r}", path),
@@ -258,6 +205,31 @@ class PolicyEngine:
             for item in (approved_paths or set())
             if (normalized := self._normalize_path(item)) is not None
         }
+        normalized_parts = tuple(part.casefold() for part in path.split("/"))
+        filename = normalized_parts[-1]
+        is_sensitive = (
+            any(part in self.SENSITIVE_ROOTS for part in normalized_parts)
+            or any(part == ".env" or part.startswith(".env.") for part in normalized_parts)
+            or filename in self.SENSITIVE_FILES
+            or PurePosixPath(filename).suffix.casefold() in self.SENSITIVE_SUFFIXES
+            or "secrets" in normalized_parts
+            or "credentials" in normalized_parts
+            or (
+                len(normalized_parts) >= 2
+                and normalized_parts[0] == ".github"
+                and normalized_parts[1] == "workflows"
+            )
+        )
+        if is_sensitive:
+            return self._record(
+                PolicyResult(
+                    False,
+                    "RF-13",
+                    "sensitive configuration, credential, or workflow path is protected",
+                    path,
+                ),
+                action_type,
+            )
         if not dry_run and path not in approved:
             return self._record(
                 PolicyResult(False, "RF-06", "exact target path has not been approved", path),

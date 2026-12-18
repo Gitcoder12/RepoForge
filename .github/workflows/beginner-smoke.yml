@@ -1,0 +1,59 @@
+name: Beginner first-run smoke test
+
+on:
+  push:
+    branches: [beginner-access]
+  pull_request:
+    branches: [hyper-stress-lab, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  first-run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install RepoForge
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Check beginner CLI entry points
+        run: |
+          repoforge --help
+          repoforge version
+      - name: Run the documented first inspections
+        run: |
+          repoforge blacksmith .
+          repoforge index . --output repo-map.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("repo-map.json")
+          assert path.is_file(), "index command did not create repo-map.json"
+          report = json.loads(path.read_text(encoding="utf-8"))
+          assert isinstance(report, dict)
+          assert "summary" in report
+          print("repo-map.json OK", report["summary"])
+          PY
+      - name: Validate beginner launch page
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          page = Path("docs/index.html").read_text(encoding="utf-8")
+          start = Path("START_HERE.md").read_text(encoding="utf-8")
+          guide = Path("docs/BEGINNER_GUIDE.md").read_text(encoding="utf-8")
+          for label in ("Start", "Try", "Understand", "Explore"):
+              assert label in page, f"missing beginner step: {label}"
+          assert "BEGINNER_GUIDE.md" in page
+          assert "docs/index.html" in start
+          assert "repoforge --help" in guide
+          print("RepoForge beginner launch page and guide: OK")
+          PY
+      - name: Run RepoForge test suite
+        run: pytest -q

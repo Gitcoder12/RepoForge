@@ -8,7 +8,6 @@ from pathlib import Path
 
 import pytest
 
-import repoforge.testing as testing_module
 from repoforge.testing import TestForge
 
 
@@ -194,35 +193,6 @@ def test_testforge_detects_dotnet_slnx_and_uses_explicit_target(tmp_path: Path) 
     assert any(item["command"] == ["dotnet", "test", "App.slnx", "--nologo"] for item in commands)
 
 
-def test_testforge_uses_windows_process_tree_termination(monkeypatch) -> None:
-    class Process:
-        pid = 321
-        killed = False
-
-        def poll(self):
-            return None
-
-        def kill(self):
-            self.killed = True
-
-    process = Process()
-    captured = {}
-
-    def fake_taskkill(command, **kwargs):
-        captured["command"] = command
-        captured.update(kwargs)
-        return subprocess.CompletedProcess(command, 1, stdout="", stderr="denied")
-
-    monkeypatch.setattr(testing_module.os, "name", "nt")
-    monkeypatch.setattr(subprocess, "run", fake_taskkill)
-
-    TestForge._kill_process(process)
-
-    assert captured["command"] == ["taskkill", "/PID", "321", "/T", "/F"]
-    assert captured["timeout"] == 10
-    assert process.killed is True
-
-
 def test_testforge_detects_linux_kselftest_target_without_running_make(tmp_path, monkeypatch):
     (tmp_path / "Makefile").write_text(
         "kselftest: headers\n\t@echo run kernel selftests\n",
@@ -259,3 +229,15 @@ def test_testforge_ignores_makefile_comments_phony_and_assignments(tmp_path):
     report = TestForge(tmp_path).plan()
     assert not any(item["ecosystem"] == "make" for item in report["commands"])
     assert report["status"] == "no_tests_detected"
+
+
+def test_testforge_execution_request_never_launches_a_subprocess(tmp_path, monkeypatch):
+    def forbidden_popen(*args, **kwargs):
+        raise AssertionError("target repository commands must not be launched")
+
+    monkeypatch.setattr(subprocess, "Popen", forbidden_popen)
+    result = TestForge(tmp_path).run(execute=True)
+
+    assert result["status"] == "blocked_unisolated"
+    assert result["execution_blocked"] is True
+    assert "No repository-controlled command was started" in result["warning"]

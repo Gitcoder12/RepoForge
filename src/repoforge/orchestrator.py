@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
+from repoforge.model_routing import ModelSelection, RoutedGeneration
 from repoforge.providers.base import BaseProvider
 
 
@@ -68,6 +70,69 @@ class AIOrchestrator:
         from repoforge.model_routing import ModelSelector
 
         return ModelSelector().pick(task, models, benchmarks)
+
+    def generate_for_task(
+        self,
+        prompt: str,
+        task: Any,
+        models: dict[str, Any],
+        benchmarks: dict[tuple[str, str, str], Any],
+        **kwargs: Any,
+    ) -> RoutedGeneration:
+        """Select and execute exactly one enabled, benchmark-qualified model.
+
+        This method never auto-enables providers and never falls back to a
+        different model if the selected provider is missing or fails.
+        """
+        if "model" in kwargs:
+            raise ValueError("model cannot be overridden after benchmark-based selection")
+        if not isinstance(prompt, str) or not prompt.strip():
+            raise ValueError("prompt must be a non-empty string")
+
+        selection: ModelSelection = self.select_model_for_task(task, models, benchmarks)
+        selected_name = selection.profile.provider
+        registered_name = next(
+            (
+                name
+                for name in self.providers
+                if name.casefold() == selected_name.casefold()
+            ),
+            None,
+        )
+        enabled_name = next(
+            (
+                name
+                for name in self.pm.enabled
+                if name.casefold() == selected_name.casefold()
+            ),
+            None,
+        )
+        if registered_name is None or enabled_name is None:
+            raise RuntimeError(
+                f"Selected provider {selected_name!r} is not registered and enabled"
+            )
+
+        started = time.perf_counter()
+        response = self.providers[registered_name].generate(
+            prompt,
+            model=selection.profile.model,
+            **kwargs,
+        )
+        latency_ms = (time.perf_counter() - started) * 1000.0
+        if not isinstance(response, str) or not response.strip():
+            raise RuntimeError(
+                f"Selected provider {selected_name!r} returned an empty response"
+            )
+
+        return RoutedGeneration(
+            text=response,
+            provider=selected_name,
+            model=selection.profile.model,
+            latency_ms=latency_ms,
+            benchmark_sample_count=selection.benchmark.sample_count,
+            benchmark_suite_version=selection.benchmark.suite_version,
+            selection_reason=selection.reason,
+        )
 
     def generate(self, prompt: str, provider: str | None = None, **kwargs: Any) -> str:
         selected = provider

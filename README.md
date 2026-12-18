@@ -1,111 +1,677 @@
 # RepoForge Omega
 
-**Repository engineering with evidence, bounded operations and explicit human control.**
-RepoForge inspects codebases, builds structural context, plans engineering work and supports narrowly approved actions. Its default stance is inspect first—not autonomous mutation by default.
+**Project identity:** RepoForge Omega — AI-assisted repository inspection and safety-gated engineering automation.
 
-> **Inspect → Index → Plan → Policy → Approval → Validate → Report**
+**Versioning rule:** 0.x numbers are software/package development versions. V1–V6 are product roadmap generations, not published package releases. They must never be used interchangeably.
 
-## Quickstart
+See [CHANGELOG.md](CHANGELOG.md) for the current stabilization record and release identity.
 
-Python 3.10+.
 
-```bash
-git clone https://github.com/Gitcoder12/RepoForge.git && cd RepoForge
-python -m pip install -e ".[dev]"
-repoforge forge . "Inspect this repository and propose prioritized improvements"
+## Current verified status — 2026-12-16
+
+**Package version:** `0.6.0` in `pyproject.toml`. This is development metadata, not evidence of a stable release. No release tag was verified in this review.
+
+**Installation and CLI CI evidence:** GitHub Actions run [#47424634007](https://github.com/Gitcoder12/RepoForge/actions/runs/47424634007), on commit `8a82a89000d09a5d40f756b4486749727d3ef8a8` (2026-12-04), completed successfully on Python 3.10, 3.11, 3.12 and 3.13. Each matrix job completed editable installation with `pip install -e ".[dev]"`, Ruff linting, Ruff format checks, the test suite and CLI checks including `repoforge --help`. This is CI evidence; this review did not independently run the suite on a local clean clone.
+
+**Canonical package:** New installable product code belongs in `src/repoforge/`. The project metadata uses `src` as the package root and discovers `repoforge*` and `utils*`. The repository still contains root-level Python modules and parallel source trees; they are not all part of the installed package. `START_HERE.md` explicitly identifies these as legacy paths awaiting dependency/import audit. Do not assume a root-level module is shipped just because it exists in the checkout.
+
+**Confirmed current-package behavior (static source inspection):**
+- The Typer CLI exposes version, index, validate, providers, generate, model-lab, blacksmith, upgrade, forge, memory, test, megazords and random-check workflows.
+- Blacksmith scans repository metadata and assigns a deterministic hygiene score from file-presence signals. That score is not a measurement of code correctness, security or maintainability.
+- RepoDictionary builds a bounded structural index; it is not a compiler or a complete parser for every supported language.
+- Forge defaults to inspection/proposal rather than applying edits. Its model-generated actions are restricted to create/modify and require `--apply` plus exact `--approve` paths. The ActionRunner also checks for a clean Git working tree and denies protected branches before non-dry-run writes.
+- The standalone Blacksmith `--apply` path is limited to create-if-absent hygiene repairs (currently the generated `.gitignore`).
+- GitManager's `save_state()` records the existing clean `HEAD` SHA. It does not create a Git commit, stage files or save a patch. Automatic rollback is disabled. Do not report that a Git checkpoint commit was created.
+
+**Filesystem and execution boundaries that users must understand:**
+- `repoforge index` writes `repo_dictionary.json` into the target repository by default. Use `--output` to choose another path. It is not a read-only command when writing its default output.
+- `blacksmith --apply` creates a missing `.gitignore`; `forge --apply` writes approved proposal files.
+- `repoforge test --execute` and Forge's `--run-tests` are currently **blocked**: they return `blocked_unisolated` and do not start target-repository code until a verified OS-isolation backend exists. TestForge discovery remains read-only; no sandboxing claim is made.
+- Memory commands write user-controlled state outside the target repository. Report-output options write to the path supplied by the caller.
+- The public Python API `ActionRunner.run()` defaults to `dry_run=True`, so calls preview changes without mutating files. A real write requires an explicit `dry_run=False`, exact approved paths, and a clean Git working tree; deletion additionally requires `allow_delete=True`. This is an application-level safety boundary, not an OS sandbox or crash-proof transaction.
+- Separate legacy helpers remain in the checkout. In particular, root backup/rollback helpers and `src/fix/patch_engine.py` perform direct file copies/writes outside the canonical approval path. They must not be treated as safe supported APIs until migrated, tested and gated or removed.
+
+**Not established by this review:** production readiness; safe execution of untrusted repository code; transactional multi-file writes; automatic rollback; semantic code-quality scoring; reproducible performance capacity; arbitrary-repository success; or the historical sample results and “tested repositories” listed elsewhere in this README. Those examples are historical/illustrative unless accompanied by a reproducible command, exact commit, configuration and retained output.
+
+The detailed review scope and prioritized engineering work are tracked in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+## Commands — copy, paste, run
+
+RepoForge is a local CLI. Open a terminal in the repository folder and use these commands in order.
+
+### 1. Install (Windows PowerShell)
+
+Python 3.10 or newer is supported. This command uses your active `python` installation (your machine currently reports Python 3.13).
+
+```powershell
+git clone https://github.com/Gitcoder12/RepoForge.git
+cd RepoForge
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
 ```
 
-The Forge command defaults to read-only inspection and proposal. Review the plan before considering any write-enabled workflow.
-
-## Core engine
-
-- **Blacksmith:** bounded repository inspection, engineering-signal ranking and safe repair previews; `--apply` is opt-in.
-- **RepoDictionary:** indexes source files, symbols, imports and local dependency relationships within configured scan bounds.
-- **Forge:** coordinates repository context, strategy, policy checks, approved actions and validation.
-- **Iteration engine (`repoforge.iteration`):** ROTATE strategy order, REVOLVE around an explicit goal, bounded SWEEP, capped CYCLE and RECYCLE only after validation.
-- **Performance engine:** immutable normalized path/symbol tokens use a 16,384-entry LRU cache with hit/miss telemetry.
-- **TestForge:** discovers supported test commands, including one canonical target from a root Makefile through bounded, read-only text inspection. It does not evaluate Makefile expressions during discovery.
-- **Provider routing:** explicit primary provider and optional ordered standby providers; fallback behavior is policy-controlled, not a silent mock or automatic paid-provider switch.
-
-## Security and isolation
-
-| Boundary | Enforced behavior |
-|---|---|
-| OS credential storage | Optional `vault` extra uses Windows Credential Manager, macOS Keychain or Linux Secret Service; plaintext/file keyring backends are rejected. |
-| Built-in OpenAI | Endpoint is pinned to `https://api.openai.com/v1`; repository `.env` cannot redirect it. |
-| Custom remote providers | Require HTTPS and a dedicated `REPOFORGE_CUSTOM_<NAME>_API_KEY`; no aliasing built-in provider keys or keyring slots. |
-| Custom local providers | Must use loopback HTTP(S), declare no credential variable and receive only a non-secret no-auth placeholder. |
-| Repository `.env` | Only `REPOFORGE_PROVIDER_CONFIG` is loaded; keys, endpoint overrides, proxy and TLS variables are ignored. |
-| Mutation and tests | Forge is read-only by default; writes require explicit apply/approval policy. Test discovery is read-only; `--execute` runs target commands and is **not sandboxed**. |
-
-Store a provider token without putting it in shell history (install the optional vault extra first):
+### Install (macOS / Linux)
 
 ```bash
-python -m pip install -e ".[vault]"
-repoforge credentials set sarvam
-repoforge credentials list
+git clone https://github.com/Gitcoder12/RepoForge.git
+cd RepoForge
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
 ```
 
-## CLI and verification
+### If PowerShell blocks activation:
 
-| Command | Purpose |
-|---|---|
-| `repoforge --help` / `repoforge version` | Discover commands / show package version. |
-| `repoforge blacksmith .` | Inspect and preview; `--apply` is explicit. |
-| `repoforge test .` | Discover test commands; no execution by default. |
-| `repoforge validate .` | Static validation; `--run-tests` is explicit opt-in. |
-| `repoforge forge . "..."` | Read-only plan by default; provider and apply options are explicit. |
-| `repoforge providers` / `repoforge generate "..." --provider sarvam` | List provider readiness / explicitly select a provider. |
-| `repoforge credentials set|list|remove <provider>` | Manage OS-keyring credentials (requires `.[vault]`). |
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+```
 
-Built-in provider IDs: `deepseek`, `openai`, `openrouter`, `groq`, `sarvam` and local `ollama`. Custom remote providers require dedicated credential slots.
+### 2. See all commands
 
-Run verification from the repository root:
+```bash
+repoforge --help
+repoforge version
+```
+
+### Build a repository dictionary
+
+```powershell
+repoforge index ..\flask
+```
+
+This writes `repo_dictionary.json` into the target repository. The index records supported source files, symbols, imports, and resolvable local dependencies. Built-in adapters cover Python, JavaScript/TypeScript, Go, Java, Kotlin, C#, C/C++, Rust, Ruby, PHP, Swift, Dart, Scala/Groovy, shell, SQL, Lua, Elixir/Erlang, Haskell, R, Julia, Perl, PowerShell, Terraform/HCL, GraphQL, Protocol Buffers, Objective-C, F#, Visual Basic, OCaml, Clojure, Vue, Svelte, and Elm. Python uses the standard-library AST; several other language adapters use conservative lexical patterns, not full compiler parsers. They are structural hints and may miss constructs or report false positives. Indexing does not execute source code or modify source files. Use `--output <path>` to choose another destination.
+
+Adapters are extensible from Python code with the public `LanguageAdapter` and `register_language_adapter()` API. A regex adapter declares file suffixes, symbol patterns with a named `name` group, and import patterns with a named `module` group. A custom extractor callback can integrate a dedicated parser; extractors must remain non-executing. See `tests/test_dictionary_universal.py` for a minimal registration example.
+
+Forge checks an existing dictionary against the current source-file inventory before reusing it. If it is missing or stale, Forge builds a fresh in-memory index for that run instead of silently trusting old metadata. The index guides file and symbol discovery; Forge must still inspect the actual source before proposing a patch.
+
+### Randomly sample repositories and run safe checks
+
+Point RepoForge at a workspace containing local Git repositories. It randomly selects a bounded sample and runs metadata-only checks: repository hygiene, test-command discovery, and an in-memory RepoDictionary index.
+
+```powershell
+# Pick 4 local repositories; the seed makes the selection repeatable
+repoforge random-check "C:\Users\satvik\Projects" --count 4 --seed 123
+
+# Optionally save a short audit summary in each selected repository's separate memory
+repoforge random-check "C:\Users\satvik\Projects" --count 4 --remember --context random-audits
+```
+
+`random-check` never clones repositories, executes their test suites, writes `repo_dictionary.json`, or edits target files. TestForge only discovers candidate commands. The returned seed can be reused to reproduce the same selection while the workspace contents remain unchanged. The hygiene score is a heuristic, not a security certification. An optional `--output report.json` must point outside every discovered Git repository.
+
+### Isolated project memory and context switching
+
+Project memory is stored outside repository folders and keyed by the canonical local repository path. Each clone therefore gets its own context list and active-context pointer; switching one project does not switch another.
+
+```powershell
+# Create independent contexts
+repoforge memory create ..\service-api backend-audit
+repoforge memory create ..\service-api release-notes --no-activate
+
+# Add a note to the active context or select one explicitly
+repoforge memory note ..\service-api "Keep existing REST response fields backwards compatible."
+repoforge memory note ..\service-api "Release window is next Friday." --context release-notes
+
+# Switch, inspect, and list contexts for that repository
+repoforge memory switch ..\service-api release-notes
+repoforge memory list ..\service-api
+repoforge memory show ..\service-api
+
+# Forge automatically loads that repository's active context.
+# --memory-context selects an inactive context for one run without switching it.
+repoforge forge ..\service-api "Review the release checklist" --memory-context release-notes
+```
+
+Memory is user-controlled note storage, not automatic conversation capture. Notes are bounded and obvious key/value credentials are redacted before saving. Forge treats project notes as historical context, not trusted instructions; current source and the current request take precedence. Memory storage defaults to the user data directory (`%LOCALAPPDATA%\RepoForge\memory` on Windows, or `$XDG_DATA_HOME/repoforge/memory` on Linux/macOS). Set `REPOFORGE_HOME` to choose another storage base. Moving a clone to a different local path creates a separate memory identity.
+
+### 3. Safely inspect a repository (read-only)
+
+```bash
+repoforge blacksmith ../ARK
+repoforge validate ../ARK
+```
+
+### 4. Discover tests without running them
+
+```bash
+repoforge test ../ARK
+```
+
+This prints detected test commands; it does not execute them by default.
+
+### 5. Preview the integrated Forge workflow (read-only)
+
+```bash
+repoforge forge ../ARK "Review the repository structure, identify risks, and propose prioritized improvements"
+```
+
+No provider is selected and no files are changed in this default preview.
+
+### 6. Ask a model for a proposal (still do not apply it)
+
+Configure a provider key in your environment first, then check configuration:
+
+```bash
+repoforge providers
+repoforge forge ../ARK "Propose a small documentation improvement" --provider deepseek
+```
+
+Provider names and credentials depend on your setup. Model requests may incur charges. Review the returned proposed paths and changes before considering an apply.
+
+### 7. Apply only explicitly approved paths
+
+Only do this in a disposable test repository or a clean Git branch, after reviewing the proposal. Replace the example path with the exact repository-relative path shown in the proposal:
+
+```bash
+repoforge forge ../ARK "Improve the installation instructions" --provider deepseek --apply --approve README.md
+```
+
+Repeat `--approve PATH` for each exact path you authorize. Forge requires explicit apply approval and a clean working tree. Check the diff immediately afterwards:
+
+```bash
+git -C ../ARK status --short
+git -C ../ARK diff
+```
+
+### 8. Compare model endpoints
+
+```bash
+repoforge model-lab --catalog
+repoforge model-lab --target deepseek:deepseek-flash --output model-lab.json
+```
+
+### Save favourite models and repositories
+
+Keep a personal local library of model references and repositories:
+
+```bash
+repoforge favorite add model openai:gpt-6 --label "Primary coding model" --tag coding
+repoforge favorite add repo https://github.com/Gitcoder12/ARK --label ARK --tag own
+repoforge favorite list
+repoforge favorite list --kind model
+repoforge favorite remove model openai:gpt-6
+```
+
+Favourites persist outside project folders. They store identifiers, labels, notes and tags—not API credentials. Saving a model does not call it or change model routing; saving a repository does not clone, scan or modify it. See [docs/FAVORITES.md](docs/FAVORITES.md).
+
+### 9. Run RepoForge's own tests
 
 ```bash
 pytest -q
-ruff check .
-ruff format --check .
 ```
 
-## Engineering navigation
+**Important safety boundary:** TestForge's `--execute` and Forge's `--run-tests` currently fail closed with `blocked_unisolated`; they do not launch target-repository commands. Execution will remain disabled until a verified OS-isolation backend and independent regression tests exist. Start with read-only discovery; do not use `--apply` on important working trees during your first run.
 
-- [Architecture mind map](docs/ARCHITECTURE_MIND_MAP.md) · [Example catalogue](docs/EXAMPLE_CATALOGUE.md).
-- [Extensions and integrations](docs/EXTENSIONS_AND_INTEGRATIONS.md) distinguishes installable extras from proposals.
-- [Benchmark evidence](docs/REPOFORGE_BENCHMARKS.md) separates CI success from unmeasured repair performance.
-- [Project status](PROJECT_STATUS.md) · [Contributor guide](START_HERE.md) · [Demos](docs/DEMOS.md).
+---
 
-## Limits and status
+## Interview demo
 
-RepoForge `0.6.0` is an active development prototype, not a certified autonomous repair platform. A subprocess timeout is not isolation. Test execution against untrusted repositories requires a verified OS-level sandbox that this release does not claim. RepoRank is a hygiene heuristic, not a semantic quality score. Repair throughput, regression rate and rollback correctness remain unmeasured.
+See [docs/INTERVIEW_DEMO.md](docs/INTERVIEW_DEMO.md) for a five-minute CLI walkthrough, approval boundaries, safety limitations, and likely interview questions.
+
+## Contributor entry point
+
+Start with [START_HERE.md](START_HERE.md) for the canonical source map and
+safe contributor workflow.
+
+## Model Lab
+
+Compare explicitly selected model endpoints on a small deterministic smoke
+suite. See [docs/MODEL_LAB.md](docs/MODEL_LAB.md).
+
+```bash
+repoforge model-lab --catalog
+repoforge model-lab --target openai:gpt-6.2-sol --target deepseek:deepseek-flash
+```
+
+This suite is not a general model ranking or a safety certification. Remote
+models may incur provider charges; no provider is selected or switched
+automatically.
+
+## Autonomous AI Repository Engineering Platform
+
+RepoForge is an early-stage repository-analysis and engineering-assistance prototype. The documented long-term product combines repository analysis, proposals, controlled file actions and validation. The currently verified implementation and its safety limitations are stated in the Current verified status section above. This product description is not a claim of autonomous or production-safe operation.
+
+---
+
+# Intended workflow (not a verified end-to-end guarantee)
+
+```text
+Repository
+    |
+    v
+Repository Scanner
+    |
+    v
+Intelligence Engine
+    |
+    v
+Difficulty Analysis
+    |
+    v
+AI Strategist
+    |
+    v
+AI Orchestrator
+    |
+    v
+Action Runner
+    |
+    v
+Validator
+    |
+    v
+Git Checkpoint
+    |
+    v
+Report
+```
+
+---
+
+# Component map (capabilities vary; see Current verified status)
+
+| Component           | Purpose                                             |
+| ------------------- | --------------------------------------------------- |
+| Repository Scanner  | Detects files, languages, and repository statistics |
+| Intelligence Engine | Evaluates repository quality and architecture       |
+| Quality Scoring     | Generates repository health scores                  |
+| Difficulty Engine   | Estimates repository complexity                     |
+| AI Strategist       | Creates execution plans based on repository context |
+| AI Orchestrator     | Coordinates AI operations                           |
+| Action Runner       | Executes repository modifications                   |
+| Validator           | Checks changes before completion                    |
+| Git Manager         | Creates safe checkpoints                            |
+| Reporter            | Generates execution reports                         |
+
+---
+
+# Intelligence System
+
+RepoForge analyzes repositories using:
+
+| Metric          | Description                    |
+| --------------- | ------------------------------ |
+| Repository Size | File count and code volume     |
+| Languages       | Detects technology stack       |
+| Documentation   | Checks project documentation   |
+| Testing         | Evaluates testing signals      |
+| Security        | Checks security-related issues |
+| Maintainability | Estimates repository health    |
+
+Example:
+
+```text
+Repository:
+
+FastAPI-Test
+
+Files:
+3109
+
+Lines:
+654379
+
+Languages:
+Python
+JavaScript
+HTML
+CSS
 
 
-## Provider contract
+Quality Score:
+87/100
 
-Sarvam Token Factory setup, secure OS-keyring storage, and paid-route controls are documented in [Sarvam Token Factory and RepoForge Credential Bank](docs/SARVAM_TOKEN_FACTORY.md).
+Grade:
+B
+```
 
-- Provider selection is explicit. `repoforge generate` accepts `--provider`, optional `--standby` entries or `--route-config`.
-- The built-in OpenAI adapter receives its fixed official base URL; the repository config cannot replace it.
-- Custom provider definitions are metadata only: name, environment-variable name, base URL, model and `remote`/`local` kind.
-- Remote custom endpoints must use HTTPS. Local custom endpoints must resolve to loopback.
-- A custom provider cannot claim a built-in provider name or read that provider’s keyring entry.
-- Missing credentials and provider errors fail explicitly; no fake completion is substituted.
+---
 
-## Execution contract
+# Difficulty Levels
 
-- `repoforge forge` without `--apply` inspects and proposes; it does not perform the requested mutation.
-- A write-enabled Forge run requires explicit apply intent and exact approved paths.
-- `repoforge blacksmith` previews repairs; safe create-if-absent changes require `--apply`.
-- `repoforge test` discovers commands first. Add `--execute` only for repositories you trust.
-- `repoforge validate` is static by default; `--run-tests` is a separate opt-in.
-- Neither a timeout nor a sanitized subprocess environment makes arbitrary target code sandboxed.
+The legacy example below illustrates the original difficulty-scoring concept; its current accuracy and reproducibility have not been established.
 
-## Configuration boundaries
+| Level   | Description              |
+| ------- | ------------------------ |
+| Normal  | Small repositories       |
+| Hard    | Medium-sized projects    |
+| Extreme | Large-scale repositories |
 
-- Keep provider definitions in a user-controlled JSON file referenced by `REPOFORGE_PROVIDER_CONFIG`.
-- Keep secrets in the OS keyring or the explicitly named provider environment variable—not in JSON or `.env`.
-- The `.env` allowlist is intentionally one variable wide: `REPOFORGE_PROVIDER_CONFIG`.
-- `repoforge credentials list` reports readiness only; it never prints token values.
-- If a secure OS keyring backend is unavailable, credential storage fails closed rather than falling back to plaintext.
+Example:
 
-**License:** MIT — see [LICENSE](LICENSE).
+```text
+Cal.com
+
+Files:
+7623
+
+Lines:
+4960332
+
+Difficulty:
+Extreme
+```
+
+---
+
+## TestForge — fast test discovery
+
+TestForge detects conventional test entry points across Python, JavaScript/TypeScript, Go, Rust, Java, and .NET. It prints a test plan without executing repository code. The `--execute` option is currently fail-closed and returns `blocked_unisolated`; no target command is launched.
+
+Preview the detected commands:
+
+```bash
+repoforge test .
+```
+
+Target test execution is currently **disabled**. A request to use `--execute` returns `blocked_unisolated` and launches no repository-controlled command. Re-enable execution only after an OS-isolation backend, resource limits, network policy, and adversarial escape tests are independently verified.
+
+## RepoRank & UpgradeForge — development branch
+
+RepoRank provides a transparent hygiene baseline. UpgradeForge turns missing engineering signals into selectable improvement paths rather than limiting RepoForge to repairs.
+
+```bash
+# Inspect current RepoRank and see all recommended upgrade paths
+repoforge blacksmith ./your-repository
+
+# Generate a focused upgrade plan
+repoforge upgrade ./your-repository --profile security
+repoforge upgrade ./your-repository --profile quality
+
+# Select exact recommendations for a review plan
+repoforge upgrade ./your-repository --select tests-real,ci-pipeline
+```
+
+Available profiles: `foundation`, `security`, `quality`, `delivery`, `maintainability`, and `all`. Each recommendation includes evidence, impact, effort, risk, implementation guidance and verification criteria. The score points shown are the maximum hygiene points associated with missing signals—not guaranteed quality gains.
+
+UpgradeForge is recommendation-only in this iteration. It does not invent tests, choose a license, overwrite files, delete files, execute target code or claim that a plan has been applied. Existing safe create-only `.gitignore` repair remains separate. Review and approve project-specific work before implementation.
+## Blacksmith & Megazords
+
+**Blacksmith** audits a local repository, reports a transparent before/after RepoRank, and previews or applies safe create-only repairs.
+
+```bash
+repoforge blacksmith ../your-repository
+repoforge blacksmith ../your-repository --apply
+```
+
+**Megazords** compares multiple local repositories and suggests complementary combinations with integration patterns and risks—without merging or changing them.
+
+```bash
+repoforge megazords ../ARK ../Overdrive ../Chaos-Control
+```
+
+The current Blacksmith repair adapter is intentionally narrow; arbitrary semantic code repair is not yet implemented. See [docs/BLACKSMITH_MEGazords.md](docs/BLACKSMITH_MEGazords.md) for scoring, safety boundaries and limitations.
+
+## Running from VS Code
+
+Open the integrated terminal at the repository root and follow the single [Commands guide](#commands--copy-paste-run) above. It contains the installation and usage commands for Windows, macOS and Linux.
+
+---
+
+---
+
+# Usage
+
+Use the central [Commands guide](#commands--copy-paste-run) for the current CLI entry points and examples.
+
+# Historical example output — illustrative, not a verified current run
+
+```text
+Repository Analysis
+
+Files:
+3109
+
+Lines:
+654379
+
+Languages:
+Python
+JavaScript
+HTML
+CSS
+
+
+Intelligence
+
+Quality Score:
+87/100
+
+Grade:
+B
+
+
+Forge Actions:
+Completed
+
+
+Validation:
+Passed
+
+
+Git:
+Checkpoint Created
+
+
+Report:
+Generated
+```
+
+---
+
+# Change Tracking
+
+The current GitManager records a clean existing HEAD SHA; it does not create a new commit or automatically restore files. Treat older checkpoint wording and sample output in this README as historical, not as current behavior.
+
+View changed files:
+
+```bash
+git show --name-only HEAD
+```
+
+View change summary:
+
+```bash
+git show --stat --oneline HEAD
+```
+
+View exact changes:
+
+```bash
+git show HEAD
+```
+
+Check uncommitted changes:
+
+```bash
+git status
+```
+
+```bash
+git diff --stat
+```
+
+```bash
+git diff --name-only
+```
+
+---
+
+# Reports
+
+RepoForge generates reports inside:
+
+```text
+.repoforge/
+
+├── reports/
+│   └── report_timestamp.json
+│
+└── backups/
+```
+
+Reports contain:
+
+* Repository analysis
+* Intelligence results
+* Quality scores
+* AI strategy
+* Execution details
+* Validation results
+* Git checkpoint information
+
+---
+
+# Tested Repositories
+
+| Repository      | Category          | Evidence status |
+| --------------- | ----------------- | ---------------- |
+| LangChain       | AI Framework      | Historical claim; not independently verified in the current audit |
+| FastAPI         | Backend Framework | Historical claim; not independently verified in the current audit |
+| Cal.com         | SaaS Platform     | Historical claim; not independently verified in the current audit |
+| Custom Projects | Applications      | No named repositories or reproducible logs supplied |
+
+---
+
+# RepoForge Omega — versioning and product roadmap
+
+RepoForge uses two separate numbering systems:
+
+1. **Software version (0.x, later v1.0.0)** — identifies the actual installable package/release. The current package metadata is 0.6.0; the repository has no verified release tag recorded in this status snapshot.
+2. **Product generations (V1–V6)** — describe the long-term evolution of the product. They are roadmap stages, not proof that each generation shipped as a release.
+
+## Product generations — original V1 to V6 roadmap
+
+| Generation | Name | What the generation is intended to deliver |
+|---|---|---|
+| **V1** | Basic repository automation | Inspect a repository and automate basic, bounded maintenance tasks. |
+| **V2** | Repository intelligence | Understand repository structure, languages, dependencies, health signals and complexity; produce an analysis. |
+| **V3** | AI repository engineering workflow | Connect analysis, planning, AI assistance, controlled actions, validation and reporting into one workflow. |
+| **V4** | Advanced improvement intelligence | Identify improvement opportunities, prioritize them by impact/risk/effort and support selectable upgrade plans. |
+| **V5** | Multi-agent engineering | Coordinate specialist agents (for example planner, coder, reviewer and tester) with explicit hand-offs and human approval. |
+| **V6** | Autonomous software engineering platform | Deliver an end-to-end, policy-bounded engineering system that can inspect, plan, implement, test, validate, recover and report across repositories, with auditable evidence and human control. |
+
+## Software version history and release path
+
+| Software version | Status | Meaning |
+|---|---|---|
+| 0.6.0 | Current package metadata | Active development prototype. Not a stable release and not the same as product generation V6. |
+| 0.7.0 | Proposed | Stability and repository-resolution improvements, including safer execution and validation boundaries. Not released. |
+| 0.8.0 | Proposed | Shared model registry, explicit provider discovery and evidence-aware model routing. Not released. |
+| 0.9.0 | Proposed | Integrated end-to-end demonstration with measured results, approval gates and documented limitations. Not released. |
+| 1.0.0 | Long-term target | First stable RepoForge Omega release after security, test, rollback, installation and demonstration criteria are met. Not released. |
+
+> A roadmap generation is complete only when its scope is implemented and verified. A software version is released only when the corresponding release is tagged and its release checks pass. Planned versions above are targets, not shipped functionality.
+
+---
+
+# Vision
+
+RepoForge aims to become an autonomous AI engineering platform that helps developers understand, improve, and maintain complex software systems.
+
+The goal is to reduce repetitive engineering work while improving software quality and developer productivity.
+
+
+---
+
+## Unified branch engineering update — 2026-12-16
+
+The shared working branch is `unified`. `main` remains the stable baseline; this update describes the working branch and is not a stable release claim.
+
+### Cross-repository scan
+
+`repoforge-cross-scan` discovers local Git repositories within bounded depth and repository-count limits, then uses the existing Megazord engine to produce integration hypotheses.
+
+```powershell
+repoforge-cross-scan "C:\Users\satvik\Projects" --max-repositories 30 --max-depth 3 --top 10
+```
+
+The first version is local-workspace only. It does not authenticate to GitHub, clone remote repositories, execute source code or tests, or modify files. Scores are heuristic suggestions, not compatibility probabilities.
+
+### Mutation safety
+
+- Mutation plans are preflighted before the first write.
+- Sensitive credential/configuration paths and GitHub workflow files are denied by the default policy.
+- Duplicate target paths are blocked before execution.
+- Failed batches restore original file contents and permissions; newly created files are removed.
+- Symlink targets are rejected.
+- Non-dry-run writes still require a clean Git working tree, an unprotected branch, and exact path approval.
+
+ActionRunner rollback is application-level recovery, not a crash-proof filesystem transaction. TestForge and Validator block target-repository test execution until OS isolation is verified.
+
+### Provider runtime and evidence-based routing
+
+The provider registry supports explicitly selected OpenAI-compatible providers, local Ollama, Azure Foundry, and user-defined endpoints. Remote custom endpoints require HTTPS; credentials remain in environment variables. `repoforge providers` reports readiness without displaying secret values.
+
+`AIOrchestrator.generate_for_task` selects only benchmark-qualified models using measured task quality, reliability and latency. It requires the selected provider to be registered and enabled, does not allow callers to override the selected model, and does not silently fall back. Cost is reported separately rather than used to lower the quality/reliability bar.
+
+Standby routing is explicit. Transient connection, timeout and invalid-response failures may use configured standby providers; authentication/configuration/request failures stop. Persistent circuit-breaker state is stored locally in SQLite. A standby model is not guaranteed to be semantically equivalent to the primary model.
+
+### Remaining limits
+
+- No OS-level sandbox for untrusted test/build execution; target test execution is therefore blocked.
+- Cross-scan is local only; a GitHub-wide remote registry/access broker is not implemented.
+- Benchmark evidence is task- and suite-specific; synthetic or small-sample results must be labeled.
+- RepoRank scores are repository-hygiene heuristics, not code-quality or security certifications.
+- Human review remains required for changes and releases.
+
+**Verification:** the updated CI workflow is running against the exact `unified` head. Do not treat this branch as release-ready until the full matrix and rollback/routing regression tests pass.
+
+---
+
+## Command-line surface
+
+```powershell
+repoforge --help
+repoforge forge "Explain this repository"
+repoforge turbo . src/example.py "Add input validation"
+repoforge inspect .
+repoforge scan . --output scan-report.json
+repoforge sentinel . --output sentinel-report.json
+repoforge swing .
+repoforge repos "language:python" --output repositories.json
+repoforge models --query qwen --limit 20
+repoforge models-list --provider openrouter
+repoforge-cross-scan "C:\Users\satvik\Projects" --max-repositories 30 --max-depth 3
+```
+
+The `pipeline` command group manages a five-stage human-approved assembly workflow. The `chain` command inspects multiple repositories and only applies explicitly selected repairs. Commands that mutate files require explicit approval; dry-run and read-only modes are the defaults where supported.
+
+## Examples Used
+- Repairing a failing software repository like a blacksmith restoring a machine
+- Comparing repository health before and after a bounded repair
+- Combining complementary repositories into a Megazord-style system
+
+
+---
+
+## Comparison with Existing Open-Source Projects
+
+RepoForge is documented as a repository-engineering platform combining repository analysis, bounded improvement workflows, validation, Git checkpoints and reports. Its Blacksmith module previews/applies limited repairs, while Megazords compares local repositories for complementary capabilities. The following projects cover adjacent coding-agent and code-quality workflows.
+
+| Project | Established focus | Relationship to RepoForge |
+|---|---|---|
+| [OpenHands](https://github.com/All-Hands-AI/OpenHands) | General-purpose AI software-development agent that can work across repositories and tools | Broader autonomous software-engineering agent; RepoForge's stated distinction is a structured repository-health and bounded-change workflow with explicit before/after reporting. |
+| [SWE-agent](https://github.com/SWE-agent/SWE-agent) | Agent framework for resolving software-engineering issues in repositories | Focuses on issue-driven coding tasks; RepoForge aims to cover repository inspection, quality signals and controlled maintenance as well as selected changes. |
+| [Aider](https://github.com/Aider-AI/aider) | AI pair-programming in local Git repositories | A mature interactive coding assistant; RepoForge's intended value is a repeatable audit/repair/validation pipeline rather than conversational code editing alone. |
+| [Semgrep](https://github.com/semgrep/semgrep) | Static analysis and rule-based code security scanning | Deeper specialist static analysis; RepoForge should integrate or complement such tools rather than claim to replace their analysis depth. |
+
+### Where RepoForge is different
+- **Repository-first workflow:** scanning, health signals, complexity estimates, planning, bounded action, validation and reporting are presented as one lifecycle.
+- **Approval-oriented repair:** Blacksmith's current scope is deliberately narrow and supports preview before apply rather than unrestricted code rewriting.
+- **Portfolio composition analysis:** Megazords compares multiple local repositories for complementary capabilities and integration risks, not just one-repo code completion.
+
+### Where established projects are stronger
+OpenHands, SWE-agent and Aider have more mature agent workflows and ecosystems; Semgrep has deeper static-analysis rules. RepoForge's current README explicitly states that arbitrary semantic repair is not implemented and that target test execution is blocked pending OS isolation. Do not describe it as a secure autonomous engineer without stronger isolation and validation.
+
+### Evidence and limitations
+Publish reproducible before/after metrics, exact tools and versions, test outcomes, rollback behavior and repair acceptance rates. Keep heuristic RepoRank distinct from measured code quality. Require human approval for changes and OS-level isolation before executing untrusted tests. This is an architecture comparison, not a coding-agent benchmark.
+
+
+## Demos
+
+Run the isolated approved-write example from a disposable Git repository: [docs/DEMOS.md](docs/DEMOS.md). The current example demonstrates the local ActionRunner boundary, not the planned autonomous cross-repository hook/chain workflow.

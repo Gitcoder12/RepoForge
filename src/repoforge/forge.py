@@ -12,9 +12,7 @@ from typing import Any
 from repoforge.action_runner import ActionRunner
 from repoforge.blacksmith import Blacksmith
 from repoforge.dictionary import CodebaseIndexer
-from repoforge.iteration import revolve_by_goal
 from repoforge.memory import MemoryContextStore
-from repoforge.performance import token_cache_info, tokenize
 from repoforge.testing import TestForge
 from repoforge.validator import Validator
 
@@ -24,7 +22,7 @@ class ForgeWorkflow:
 
     The default path is read-only. Applying model-proposed changes requires an
     explicit provider, --apply, exact approved paths, and a clean non-protected
-    Git working tree. Target-test execution is blocked until verified OS isolation exists.
+    Git working tree. Target test execution remains blocked until OS isolation is verified.
     """
 
     MAX_ACTIONS = 30
@@ -233,7 +231,7 @@ class ForgeWorkflow:
         request: str, repository_dictionary: dict[str, Any], *, limit: int = 16
     ) -> list[str]:
         """Prioritize indexed files whose paths or symbols resemble the requested task."""
-        terms = set(tokenize(request))
+        terms = set(re.findall(r"[a-zA-Z_][a-zA-Z0-9_]+", request.casefold()))
         if "route" in terms:
             terms.add("router")
         if "router" in terms:
@@ -241,22 +239,20 @@ class ForgeWorkflow:
         ranked: list[tuple[int, str]] = []
         for item in repository_dictionary.get("files", []):
             path = item.get("path", "")
-            path_terms = set(tokenize(path))
+            path_terms = set(re.findall(r"[a-zA-Z_][a-zA-Z0-9_]+", path.casefold()))
             symbol_terms = {
                 token
                 for symbol in item.get("symbols", [])
-                for token in tokenize(symbol.get("name", ""))
+                for token in re.findall(
+                    r"[a-zA-Z_][a-zA-Z0-9_]+", symbol.get("name", "").casefold()
+                )
             }
             score = len(terms.intersection(path_terms)) * 3
             score += len(terms.intersection(symbol_terms))
             if score:
                 ranked.append((score, path))
         ranked.sort(key=lambda item: (-item[0], item[1]))
-        ordered_paths: list[str] = []
-        for score in sorted({value for value, _ in ranked}, reverse=True):
-            tied_paths = [path for value, path in ranked if value == score]
-            ordered_paths.extend(revolve_by_goal(tied_paths, request, text_of=lambda path: path))
-        return ordered_paths[:limit]
+        return [path for _, path in ranked[:limit]]
 
     @staticmethod
     def _model_prompt(
@@ -365,13 +361,6 @@ class ForgeWorkflow:
             raise ValueError("request must be non-empty")
         if apply and not provider:
             raise ValueError("--apply requires an explicitly selected --provider")
-        if run_tests and not apply:
-            raise ValueError("--run-tests is only available after an approved apply run")
-        if run_tests:
-            raise ValueError(
-                "--run-tests is disabled until RepoForge has a verified OS isolation backend; "
-                "no files were changed and no target code was executed"
-            )
 
         indexer = CodebaseIndexer(root)
         repository_dictionary = indexer.load_cached()
@@ -397,7 +386,6 @@ class ForgeWorkflow:
             "preflight_validation": validation,
             "context_files": [item["path"] for item in repository_context],
             "dictionary_source": dictionary_source,
-            "performance": {"token_cache": token_cache_info()},
             "dictionary_summary": repository_dictionary.get("summary", {}),
             "memory_context": (
                 {
@@ -416,10 +404,23 @@ class ForgeWorkflow:
                 "delete_actions_enabled": False,
                 "apply_requires_exact_path_approval": True,
                 "target_tests_are_sandboxed": False,
+                "target_test_execution_enabled": False,
                 "batch_writes_are_transactional": False,
                 "automatic_rollback": False,
             },
         }
+
+        if run_tests:
+            report["status"] = "test_execution_blocked"
+            report["test_execution"] = {
+                "status": "blocked_unisolated",
+                "reason": (
+                    "Target test execution is disabled until a verified OS-isolation "
+                    "backend is available. No model proposal or repository mutation was started."
+                ),
+            }
+            report["mutation"] = {"status": "not_started"}
+            return report
 
         if provider is None:
             report["status"] = "plan_only"
@@ -476,21 +477,9 @@ class ForgeWorkflow:
             report["status"] = "applied_validation_failed"
             return report
 
-        if run_tests:
-            report["test_execution"] = TestForge(root).run(execute=True, timeout=timeout)
-            test_status = report["test_execution"].get("status")
-            if test_status in {"failed", "scan_incomplete"}:
-                report["status"] = "applied_tests_failed"
-                return report
-            if test_status == "passed":
-                report["status"] = "applied_and_tested"
-                return report
-            report["status"] = "applied_validated_no_tests_detected"
-            return report
-
         report["test_execution"] = {
             "status": "skipped",
-            "reason": "Pass --run-tests only for a repository whose code you trust.",
+            "reason": "Target test execution is disabled until a verified OS-isolation backend is available.",
         }
         report["status"] = "applied_and_validated"
         return report

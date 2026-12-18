@@ -1,0 +1,78 @@
+name: TestForge Makefile Target Discovery
+
+on:
+  push:
+    branches:
+      - testing/makefile-target-discovery
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux
+            repository: torvalds/linux
+            expected: kselftest
+            max_files: 100000
+          - target: stress-ng
+            repository: ColinIanKing/stress-ng
+            expected: lite-test
+            max_files: 20000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install RepoForge branch
+        run: python -m pip install .
+      - name: Clone target
+        run: |
+          mkdir -p targets
+          git clone --depth=1 --filter=blob:none https://github.com/${{ matrix.repository }}.git targets/${{ matrix.target }}
+          git -C targets/${{ matrix.target }} rev-parse HEAD > target-sha.txt
+          git -C targets/${{ matrix.target }} ls-files | wc -l > tracked-files.txt
+      - name: Discover tests only
+        run: |
+          repoforge test targets/${{ matrix.target }} --max-files ${{ matrix.max_files }} > testforge.json
+          cat testforge.json
+      - name: Assert expected Makefile target is detected (without executing it)
+        env:
+          EXPECTED: ${{ matrix.expected }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          report = json.loads(Path("testforge.json").read_text(encoding="utf-8"))
+          expected = os.environ["EXPECTED"]
+          found = any(
+              item.get("ecosystem") == "make"
+              and item.get("command") == ["make", expected]
+              for item in report.get("commands", [])
+          )
+          assert found, f"Expected static Makefile target make {expected}; got {report.get('commands')}"
+          assert report.get("status") == "planned", report.get("status")
+          print(f"PASS: static target make {expected} discovered; no target code was executed")
+          PY
+      - name: Save evidence
+        if: always()
+        run: |
+          mkdir -p evidence
+          cp testforge.json target-sha.txt tracked-files.txt evidence/ 2>/dev/null || true
+          echo "${{ matrix.repository }}" > evidence/repository.txt
+          echo "${{ matrix.expected }}" > evidence/expected-make-target.txt
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: makefile-discovery-${{ matrix.target }}
+          path: evidence
+          if-no-files-found: warn
+          retention-days: 14
