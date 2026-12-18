@@ -26,8 +26,12 @@ def version() -> None:
 def issues_command(
     repository: str = typer.Argument(..., help="GitHub repository as owner/name or HTTPS URL."),
     state: str = typer.Option("all", "--state", help="Issue state: all, open, or closed."),
-    limit: int | None = typer.Option(None, "--limit", min=1, help="Optional cap; omitted retrieves every accessible issue."),
-    output: Path | None = typer.Option(None, "--output", "-o", help="Optional JSON report destination."),
+    limit: int | None = typer.Option(
+        None, "--limit", min=1, help="Optional cap; omitted retrieves every accessible issue."
+    ),
+    output: Path | None = typer.Option(
+        None, "--output", "-o", help="Optional JSON report destination."
+    ),
     timeout: float = typer.Option(20.0, "--timeout", min=1.0, max=180.0),
 ) -> None:
     """Retrieve every accessible issue from any public GitHub repository."""
