@@ -1,0 +1,3 @@
+[console_scripts]
+repoforge = repoforge.cli:app
+repoforge-rag-mcp = repoforge.rag.server:main
