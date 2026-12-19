@@ -193,6 +193,41 @@ def providers() -> None:
         typer.echo(f"  {item['name']}: {state}")
 
 
+@app.command("model-install")
+def model_install(
+    model: str = typer.Argument(..., help="Exact Ollama model tag, for example llama3.2 or qwen2.5:7b."),
+) -> None:
+    """Download one explicitly named model through the local Ollama CLI."""
+    import re
+    import shutil
+    import subprocess
+
+    selected = model.strip() if isinstance(model, str) else ""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}", selected):
+        typer.echo("Invalid model tag. Use an exact Ollama model name or tag.", err=True)
+        raise typer.Exit(code=2)
+
+    executable = shutil.which("ollama")
+    if executable is None:
+        typer.echo(
+            "Ollama CLI was not found. Install Ollama first, then reopen your terminal.",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
+    typer.echo(f"Installing local model: {selected}")
+    try:
+        result = subprocess.run([executable, "pull", selected], check=False)
+    except OSError as exc:
+        typer.echo(f"Could not start Ollama: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    if result.returncode != 0:
+        typer.echo(f"Ollama could not install {selected!r} (exit {result.returncode}).", err=True)
+        raise typer.Exit(code=1)
+    typer.echo(f"Model installed: {selected}")
+
+
 @app.command()
 def generate(
     prompt: str = typer.Argument(..., help="Prompt to send to the selected model."),
