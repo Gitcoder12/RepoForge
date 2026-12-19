@@ -307,7 +307,31 @@ class ActionRunner:
                 stream.write(content)
             status = "created"
         else:
-            target.write_text(content, encoding="utf-8")
+            # Replace the file atomically so a crash or disk error cannot leave
+            # a truncated target. Keep the existing permission bits.
+            original_mode = stat.S_IMODE(target.stat().st_mode)
+            temporary_path: str | None = None
+            try:
+                with tempfile.NamedTemporaryFile(
+                    mode="w",
+                    encoding="utf-8",
+                    dir=target.parent,
+                    prefix=f".{target.name}.repoforge-",
+                    delete=False,
+                ) as stream:
+                    temporary_path = stream.name
+                    stream.write(content)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                # The handle is closed before replacement (required on Windows).
+                if self._resolve_target(filepath) != target or not target.is_file():
+                    raise SecurityError("mutation target changed during atomic write")
+                os.chmod(temporary_path, original_mode)
+                os.replace(temporary_path, target)
+                temporary_path = None
+            finally:
+                if temporary_path:
+                    Path(temporary_path).unlink(missing_ok=True)
             status = "modified"
         logger.info("%s: %s", status.title(), target)
         self.executed.append({"action": f"{mode.title()} {filepath}", "status": status})

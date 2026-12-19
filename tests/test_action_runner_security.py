@@ -154,6 +154,34 @@ def test_service_account_key_path_is_blocked(tmp_path: Path) -> None:
         runner._resolve_target("service-account.json")
 
 
+def test_modify_replaces_atomically_and_preserves_permissions(tmp_path: Path) -> None:
+    _git_repo(tmp_path)
+    target = tmp_path / "existing.txt"
+    target.write_text("before", encoding="utf-8")
+    target.chmod(0o640)
+    original_mode = target.stat().st_mode & 0o777
+    subprocess.run(["git", "add", "existing.txt"], cwd=tmp_path, check=True)
+    subprocess.run(
+        ["git", "commit", "-m", "track existing file"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+
+    result = ActionRunner(tmp_path).run(
+        [{"type": "modify", "file": "existing.txt", "content": "after"}],
+        approved_paths={"existing.txt"},
+        dry_run=False,
+    )
+
+    assert result["status"] == "completed"
+    assert target.read_text(encoding="utf-8") == "after"
+    # Windows exposes a reduced chmod model; compare preserved mode bits, not
+    # a POSIX-only permission value.
+    assert target.stat().st_mode & 0o777 == original_mode
+    assert not list(tmp_path.glob(".existing.txt.repoforge-*"))
+
+
 def test_write_rechecks_target_before_mutation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
