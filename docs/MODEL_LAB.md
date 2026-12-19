@@ -12,11 +12,19 @@ repoforge model-lab --target openai:gpt-6.2-sol --target deepseek:deepseek-flash
 repoforge model-lab --target openai:gpt-6.2-astra --target ollama:llama3.2 --output model-lab.json
 ```
 
-Configure each provider first. Remote targets may incur charges and rate limits.
-Ollama requires a local service and a model pulled on the machine. Model Lab
-never selects a provider automatically, switches providers, or falls back to a
-mock. Each target receives up to four sequential requests; execution stops for
-that target after its first provider error.
+Configure remote credentials first. For a local model, install Ollama and run:
+
+```bash
+repoforge model-install llama3.2
+repoforge providers
+repoforge model-lab --target ollama:llama3.2
+```
+
+The installer calls `ollama pull` for the exact model tag you provide. It does
+not install the Ollama application itself. Remote targets may incur charges and
+rate limits. Model Lab never selects a provider automatically, switches
+providers, or falls back to a mock. Each target receives up to four sequential
+requests; execution stops for that target after its first provider error.
 
 ## Suggested starting points
 
