@@ -195,7 +195,10 @@ def providers() -> None:
 
 @app.command("model-install")
 def model_install(
-    model: str = typer.Argument(..., help="Exact Ollama model tag, for example llama3.2 or qwen2.5:7b."),
+    model: str = typer.Argument(
+        ...,
+        help="Exact Ollama model tag, for example llama3.2 or qwen2.5:7b.",
+    ),
 ) -> None:
     """Download one explicitly named model through the local Ollama CLI."""
     import re
