@@ -159,6 +159,7 @@ def test_modify_replaces_atomically_and_preserves_permissions(tmp_path: Path) ->
     target = tmp_path / "existing.txt"
     target.write_text("before", encoding="utf-8")
     target.chmod(0o640)
+    original_mode = target.stat().st_mode & 0o777
     subprocess.run(["git", "add", "existing.txt"], cwd=tmp_path, check=True)
     subprocess.run(
         ["git", "commit", "-m", "track existing file"],
@@ -175,7 +176,9 @@ def test_modify_replaces_atomically_and_preserves_permissions(tmp_path: Path) ->
 
     assert result["status"] == "completed"
     assert target.read_text(encoding="utf-8") == "after"
-    assert target.stat().st_mode & 0o777 == 0o640
+    # Windows exposes a reduced chmod model; compare preserved mode bits, not
+    # a POSIX-only permission value.
+    assert target.stat().st_mode & 0o777 == original_mode
     assert not list(tmp_path.glob(".existing.txt.repoforge-*"))
 
 
