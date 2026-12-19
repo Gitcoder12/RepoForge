@@ -199,6 +199,7 @@ def model_install(
         ...,
         help="Exact Ollama model tag, for example llama3.2 or qwen2.5:7b.",
     ),
+    timeout: int = typer.Option(1800, "--timeout", min=1, max=7200),
 ) -> None:
     """Download one explicitly named model through the local Ollama CLI."""
     import re
@@ -220,7 +221,10 @@ def model_install(
 
     typer.echo(f"Installing local model: {selected}")
     try:
-        result = subprocess.run([executable, "pull", selected], check=False)
+        result = subprocess.run([executable, "pull", selected], check=False, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        typer.echo(f"Model download exceeded the {timeout}-second limit.", err=True)
+        raise typer.Exit(code=1) from exc
     except OSError as exc:
         typer.echo(f"Could not start Ollama: {exc}", err=True)
         raise typer.Exit(code=2) from exc
