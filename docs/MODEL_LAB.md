@@ -26,6 +26,35 @@ rate limits. Model Lab never selects a provider automatically, switches
 providers, or falls back to a mock. Each target receives up to four sequential
 requests; execution stops for that target after its first provider error.
 
+## Connect hosted models
+
+For OpenRouter, set the key in your current terminal session:
+
+```powershell
+$env:OPENROUTER_API_KEY = "<your key>"
+repoforge providers
+repoforge models-list --provider openrouter
+```
+
+On macOS/Linux:
+
+```bash
+export OPENROUTER_API_KEY="<your key>"
+repoforge providers
+repoforge models-list --provider openrouter
+```
+
+Choose an exact ID returned by the live catalogue, then evaluate it explicitly:
+
+```bash
+repoforge model-lab --target openrouter:provider/model-id
+```
+
+The live catalogue is discovery, not a guarantee that your account can use every
+listed model. Check account access and current pricing before running a paid
+evaluation. Keep API keys in environment variables, never in the provider JSON
+configuration or a committed file.
+
 ## Suggested starting points
 
 | Role | Target | Why test it |
