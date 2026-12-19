@@ -38,10 +38,10 @@ def test_model_install_reports_missing_ollama(monkeypatch):
 
 def test_model_install_rejects_option_like_or_invalid_model_tags(monkeypatch):
     monkeypatch.setattr("shutil.which", lambda _name: "/usr/bin/ollama")
-    result = runner.invoke(app, ["model-install", "--bad-tag"])
+    result = runner.invoke(app, ["model-install", "bad tag"])
 
-    assert result.exit_code != 0
-    assert "Invalid model tag" in result.output or "Missing argument" in result.output
+    assert result.exit_code == 2
+    assert "Invalid model tag" in result.output
 
 
 def test_model_install_reports_ollama_failure(monkeypatch):
