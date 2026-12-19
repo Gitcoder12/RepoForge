@@ -182,6 +182,8 @@ class ActionRunner:
         windows = PureWindowsPath(filepath)
         if relative.is_absolute() or windows.is_absolute() or windows.drive:
             raise ValueError("absolute paths are not allowed")
+        if not relative.parts:
+            raise ValueError("repository root is not a file target")
         if any(part in {"..", ""} for part in relative.parts):
             raise ValueError("path traversal is not allowed")
         for part in relative.parts:

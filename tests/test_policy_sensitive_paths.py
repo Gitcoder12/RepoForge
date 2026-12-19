@@ -60,6 +60,8 @@ def test_mutation_policy_allows_ordinary_project_paths(path: str) -> None:
 @pytest.mark.parametrize(
     "path",
     [
+        ".",
+        "./",
         "notes.txt:alternate",
         "CON",
         "nested/AUX.log",
