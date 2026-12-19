@@ -244,6 +244,20 @@ def test_generate_cli_loads_an_explicit_route_config(tmp_path, monkeypatch):
             "enabled must be a boolean",
         ),
         (
+            {
+                "primary": {"provider": "deepseek"},
+                "standby": [{"provider": " ", "enabled": False}],
+            },
+            "standby provider name must not be empty",
+        ),
+        (
+            {
+                "primary": {"provider": "deepseek"},
+                "standby": [{"provider": "ollama", "enabled": False, "model_override": 7}],
+            },
+            "standby model_override must be a non-empty string",
+        ),
+        (
             {"primary": {"provider": "deepseek", "unexpected": "ignored"}},
             "primary contains unsupported fields",
         ),
