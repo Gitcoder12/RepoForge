@@ -161,13 +161,15 @@ def test_cli_index_writes_json_to_requested_output(tmp_path) -> None:
     assert "1 symbols" in result.output
 
 
-def test_cli_index_defaults_to_repository_root(tmp_path) -> None:
+def test_cli_index_is_read_only_by_default(tmp_path) -> None:
     _write(tmp_path / "main.go", "package main\nfunc main() {}\n")
 
     result = CliRunner().invoke(app, ["index", str(tmp_path)])
 
     assert result.exit_code == 0, result.output
-    assert (tmp_path / "repo_dictionary.json").is_file()
+    payload = json.loads(result.output)
+    assert payload["files"][0]["path"] == "main.go"
+    assert not (tmp_path / "repo_dictionary.json").exists()
 
 
 def test_cli_index_refuses_to_replace_a_symlink(tmp_path) -> None:
@@ -181,7 +183,10 @@ def test_cli_index_refuses_to_replace_a_symlink(tmp_path) -> None:
     except (OSError, NotImplementedError):
         return
 
-    result = CliRunner().invoke(app, ["index", str(repository)])
+    result = CliRunner().invoke(
+        app,
+        ["index", str(repository), "--output", str(output)],
+    )
 
     assert result.exit_code != 0
     assert external.read_text(encoding="utf-8") == "{}"

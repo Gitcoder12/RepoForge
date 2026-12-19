@@ -64,7 +64,7 @@ def index_command(
         None,
         "--output",
         "-o",
-        help="JSON destination; defaults to <repository>/repo_dictionary.json.",
+        help="Optional JSON destination. Without this option, JSON is written to stdout.",
     ),
     max_files: int = typer.Option(10_000, "--max-files", min=1, max=100_000),
     max_file_bytes: int = typer.Option(1_000_000, "--max-file-bytes", min=1),
@@ -79,13 +79,21 @@ def index_command(
             max_file_bytes=max_file_bytes,
         )
         index = indexer.build()
-        destination = output or (repo_path / "repo_dictionary.json")
-        written = indexer.write_json(index, destination)
+        if output is not None:
+            if output.is_symlink():
+                raise ValueError(f"refusing to write through a symlink: {output}")
+            written = indexer.write_json(index, output)
+        else:
+            written = None
     except (OSError, ValueError) as exc:
         typer.echo(f"Index failed: {exc}", err=True)
         raise typer.Exit(code=2) from exc
 
     summary = index["summary"]
+    if written is None:
+        typer.echo(json.dumps(index, indent=2, ensure_ascii=False))
+        return
+
     typer.echo(
         f"Indexed {summary['indexed_files']} files, {summary['symbols']} symbols, "
         f"{summary['dependency_edges']} local dependency edges."
