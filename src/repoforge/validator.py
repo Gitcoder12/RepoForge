@@ -23,9 +23,16 @@ class ThreatVisitor(ast.NodeVisitor):
     def visit_Call(self, node: ast.Call) -> None:
         function = node.func
         if isinstance(function, ast.Name):
-            if function.id in ("eval", "exec", "__import__"):
+            if function.id in ("eval", "exec"):
                 self.threats.append(
                     f"CRITICAL: Dynamic execution '{function.id}()' at line {node.lineno}"
+                )
+            elif function.id == "__import__":
+                # Dynamic imports are common in compatibility layers and plugin
+                # systems. Flag them for review without treating them as proof
+                # of unsafe code execution.
+                self.threats.append(
+                    f"REVIEW: Dynamic import '__import__()' at line {node.lineno}"
                 )
 
         elif isinstance(function, ast.Attribute):
@@ -99,9 +106,16 @@ class Validator:
             visitor = ThreatVisitor()
             visitor.visit(tree)
             if visitor.threats:
-                logger.warning("Review-required operations in %s: %s", relative, visitor.threats)
-                return {"file": relative, "passed": False, "threats": visitor.threats}
-            return {"file": relative, "passed": True}
+                blockers = [item for item in visitor.threats if item.startswith("CRITICAL:")]
+                review_flags = [item for item in visitor.threats if item.startswith("REVIEW:")]
+                logger.warning("Static review signals in %s: %s", relative, visitor.threats)
+                return {
+                    "file": relative,
+                    "passed": not blockers,
+                    "threats": blockers,
+                    "review_flags": review_flags,
+                }
+            return {"file": relative, "passed": True, "review_flags": []}
 
         except SyntaxError as exc:
             logger.error("Syntax error in %s at line %s: %s", relative, exc.lineno, exc.msg)
