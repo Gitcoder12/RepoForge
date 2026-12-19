@@ -223,9 +223,7 @@ def test_modify_uses_atomic_replace_and_preserves_original_on_replace_failure(
 def test_run_defaults_to_dry_run_without_mutating_files(tmp_path):
     runner = ActionRunner(tmp_path)
 
-    result = runner.run(
-        [{"type": "create", "file": "preview.txt", "content": "preview only"}]
-    )
+    result = runner.run([{"type": "create", "file": "preview.txt", "content": "preview only"}])
 
     assert result["status"] == "completed"
     assert result["executed"] == [{"action": "Create preview.txt", "status": "dry_run"}]
