@@ -319,10 +319,13 @@ class ActionRunner:
                     prefix=f".{target.name}.repoforge-",
                     delete=False,
                 ) as stream:
+                    temporary_path = stream.name
                     stream.write(content)
                     stream.flush()
                     os.fsync(stream.fileno())
-                    temporary_path = stream.name
+                # The handle is closed before replacement (required on Windows).
+                if self._resolve_target(filepath) != target or not target.is_file():
+                    raise SecurityError("mutation target changed during atomic write")
                 os.chmod(temporary_path, original_mode)
                 os.replace(temporary_path, target)
                 temporary_path = None
