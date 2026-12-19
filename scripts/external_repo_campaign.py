@@ -66,14 +66,21 @@ def static_validation(target: Path) -> dict[str, Any]:
     result = asyncio.run(Validator(str(target)).validate(run_tests=False))
     rows = result.get("results", [])
     failures = [x for x in rows if isinstance(x, dict) and x.get("passed") is False]
+    review_rows = [x for x in rows if isinstance(x, dict) and x.get("review_flags")]
     return {
         "passed": bool(result.get("passed")),
         "python_files_checked": len(rows),
         "failed_files": len(failures),
+        "review_flagged_files": len(review_rows),
+        "review_flag_count": sum(len(x.get("review_flags", [])) for x in review_rows),
         "invalid_paths": len(result.get("invalid_paths", [])),
         "examples": [
             {"file": x.get("file"), "threats": x.get("threats", []), "error": x.get("error")}
             for x in failures[:6]
+        ],
+        "review_examples": [
+            {"file": x.get("file"), "review_flags": x.get("review_flags", [])}
+            for x in review_rows[:6]
         ],
         "scope": "Static Python AST checks only; findings are review signals, not proof of vulnerability.",
     }
