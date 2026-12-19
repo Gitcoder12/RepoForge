@@ -57,3 +57,39 @@ def test_validator_blocks_target_test_execution(tmp_path: Path) -> None:
     assert result["passed"] is False
     assert result["reason"] == "test_execution_blocked"
     assert result["test_run"]["status"] == "blocked_unisolated"
+
+
+def test_validator_review_flags_do_not_fail_static_validation(tmp_path: Path) -> None:
+    import asyncio
+
+    source = tmp_path / "compat.py"
+    source.write_text(
+        "module = __import__('json')\n"
+        "subprocess.run(['tool'], check=False)\n"
+        "requests.get('https://example.invalid')\n",
+        encoding="utf-8",
+    )
+
+    result = asyncio.run(Validator(str(tmp_path)).validate())
+
+    assert result["passed"] is True
+    row = next(item for item in result["results"] if item["file"] == "compat.py")
+    assert row["passed"] is True
+    assert row["threats"] == []
+    assert len(row["review_flags"]) == 3
+    assert all(item.startswith("REVIEW:") for item in row["review_flags"])
+
+
+def test_validator_keeps_eval_and_exec_as_blocking_findings(tmp_path: Path) -> None:
+    import asyncio
+
+    source = tmp_path / "dynamic.py"
+    source.write_text("eval('1 + 1')\nexec('x = 1')\n", encoding="utf-8")
+
+    result = asyncio.run(Validator(str(tmp_path)).validate())
+
+    assert result["passed"] is False
+    row = next(item for item in result["results"] if item["file"] == "dynamic.py")
+    assert row["passed"] is False
+    assert len(row["threats"]) == 2
+    assert row["review_flags"] == []
