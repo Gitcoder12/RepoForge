@@ -47,3 +47,22 @@ def test_validator_scan_rejects_symlink_escape(tmp_path: Path) -> None:
     assert result["passed"] is False
     assert result["reason"] == "invalid_paths"
     assert result["invalid_paths"][0]["file"] == "escape.py"
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "subprocess.Popen(['echo', 'unsafe'])",
+        "subprocess.check_output(['echo', 'unsafe'])",
+        "os.execv('/bin/echo', ['echo', 'unsafe'])",
+        "shutil.rmtree('/tmp/unsafe')",
+    ],
+)
+def test_threat_visitor_flags_common_process_and_delete_calls(source: str) -> None:
+    import ast
+
+    visitor = ThreatVisitor()
+    visitor.visit(ast.parse(source))
+
+    assert visitor.threats
+    assert any("Potentially destructive operation" in item for item in visitor.threats)
