@@ -270,18 +270,20 @@ def generate(
                         "standby entry contains unsupported fields: "
                         + ", ".join(sorted(unknown_entry))
                     )
+                name = entry["provider"].strip().lower()
+                if not name:
+                    raise ValueError("standby provider name must not be empty")
+                override = entry.get("model_override")
+                if override is not None and (
+                    not isinstance(override, str) or not override.strip()
+                ):
+                    raise ValueError("standby model_override must be a non-empty string")
                 enabled = entry.get("enabled", True)
                 if not isinstance(enabled, bool):
                     raise ValueError("standby enabled must be a boolean")
                 if enabled:
-                    name = entry["provider"].strip().lower()
-                    if not name:
-                        raise ValueError("standby provider name must not be empty")
                     standby_names.append(name)
-                    override = entry.get("model_override")
                     if override is not None:
-                        if not isinstance(override, str) or not override.strip():
-                            raise ValueError("standby model_override must be a non-empty string")
                         model_overrides[name] = override
             primary_name = primary["provider"].strip().lower()
             primary_model = primary.get("model_override")
