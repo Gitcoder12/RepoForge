@@ -11,9 +11,9 @@ import os
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from repoforge.base import BaseProvider
-from urllib.parse import urlsplit
 
 from .anthropic import AnthropicProvider
 from .compatible import OpenAICompatibleProvider
@@ -281,7 +281,11 @@ class ProviderFactory:
             api_key = "repoforge-local-no-auth"
 
         if name == "anthropic":
-            return AnthropicProvider(api_key=api_key, model=model or definition["model"], timeout=timeout)
+            return AnthropicProvider(
+                api_key=api_key,
+                model=model or definition["model"],
+                timeout=timeout,
+            )
 
         return OpenAICompatibleProvider(
             provider_name=name,
