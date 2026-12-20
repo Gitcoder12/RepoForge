@@ -83,7 +83,7 @@ class ActionRunner:
 
         try:
             snapshots = self._snapshot_actions(actions) if not dry_run else {}
-        except (OSError, TypeError, ValueError) as exc:
+        except (OSError, RuntimeError, TypeError, ValueError) as exc:
             self.errors.append({"error": f"could not snapshot mutation targets: {exc}"})
             return self._result("blocked")
 
