@@ -101,3 +101,21 @@ def test_failed_batch_restores_deleted_file_and_permissions(tmp_path, monkeypatc
     assert stat.S_IMODE(target.stat().st_mode) == original_mode
     assert not (tmp_path / "new.txt").exists()
     assert result["completed"] == 0
+
+def test_snapshot_runtime_error_blocks_batch_before_any_write(tmp_path, monkeypatch):
+    _git_repo(tmp_path)
+    runner = ActionRunner(tmp_path)
+
+    def fail_snapshot_resolution(_filepath):
+        raise RuntimeError("simulated symlink resolution loop")
+
+    monkeypatch.setattr(runner, "_resolve_target", fail_snapshot_resolution)
+    result = runner.run(
+        [{"type": "create", "file": "new.txt", "content": "must not write"}],
+        approved_paths={"new.txt"},
+        dry_run=False,
+    )
+
+    assert result["status"] == "blocked"
+    assert result["completed"] == 0
+    assert not (tmp_path / "new.txt").exists()
