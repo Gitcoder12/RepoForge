@@ -226,3 +226,23 @@ def test_generate_cli_loads_an_explicit_route_config(tmp_path, monkeypatch):
     assert captured["standby_names"] == ("openai",)
     assert captured["model_overrides"]["deepseek"] == "deepseek-flash"
     assert captured["allow_rate_limit_fallback"] is False
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        [],
+        {"primary": {"provider": "deepseek"}, "standby": [{"provider": "openai", "enabled": "false"}]},
+        {"primary": {"provider": "deepseek"}, "policy": {"fallback_on_rate_limt": True}},
+        {"primary": {"provider": "   "}},
+    ],
+)
+def test_route_config_rejects_malformed_or_misspelled_fields(tmp_path, payload):
+    config = tmp_path / "invalid-route.json"
+    config.write_text(json.dumps(payload), encoding="utf-8")
+
+    result = CliRunner().invoke(app, ["generate", "test prompt", "--route-config", str(config)])
+
+    assert result.exit_code == 2
+    assert "Provider error:" in result.output
+    assert "Traceback" not in result.output
