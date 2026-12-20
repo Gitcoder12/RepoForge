@@ -13,11 +13,12 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from .anthropic import AnthropicProvider
 from .compatible import OpenAICompatibleProvider
 from .errors import ProviderConfigurationError
 
 
-PROVIDER_DEFINITIONS: dict[str, dict[str, Any]] = {
+PROVIDER_DEFINITIONS: dict[str, dict[str, Any]] = {\n    "anthropic": {\n        "env": "ANTHROPIC_API_KEY",\n        "model": "claude-sonnet-4-5",\n        "kind": "remote",\n        "api": "anthropic-messages",\n    },
     "deepseek": {
         "env": "DEEPSEEK_API_KEY",
         "base_url": "https://api.deepseek.com",
