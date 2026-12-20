@@ -290,24 +290,46 @@ def generate(
             from repoforge.providers.failover import StandbyProviderPool
 
             config = json.loads(route_config.read_text(encoding="utf-8"))
+            if not isinstance(config, dict):
+                raise ValueError("route config must be a JSON object")
+            unknown_config = set(config) - {"primary", "standby", "policy"}
+            if unknown_config:
+                raise ValueError(
+                    "route config contains unsupported fields: " + ", ".join(sorted(unknown_config))
+                )
             primary = config.get("primary")
-            if not isinstance(primary, dict) or not isinstance(primary.get("provider"), str):
-                raise ValueError("route config requires primary.provider")
+            if (
+                not isinstance(primary, dict)
+                or set(primary) - {"provider", "model_override"}
+                or not isinstance(primary.get("provider"), str)
+                or not primary["provider"].strip()
+            ):
+                raise ValueError("route config requires a valid primary.provider")
             standby_entries = config.get("standby", [])
             if not isinstance(standby_entries, list):
                 raise ValueError("route config standby must be a JSON array")
             standby_names = []
             model_overrides = {}
             for entry in standby_entries:
-                if not isinstance(entry, dict) or not isinstance(entry.get("provider"), str):
-                    raise ValueError("each standby entry requires a provider name")
-                if entry.get("enabled", True):
+                if (
+                    not isinstance(entry, dict)
+                    or set(entry) - {"provider", "model_override", "enabled"}
+                    or not isinstance(entry.get("provider"), str)
+                    or not entry["provider"].strip()
+                ):
+                    raise ValueError("each standby entry requires a valid provider name")
+                enabled = entry.get("enabled", True)
+                if not isinstance(enabled, bool):
+                    raise ValueError("standby enabled must be a boolean")
+                override = entry.get("model_override")
+                if override is not None and (
+                    not isinstance(override, str) or not override.strip()
+                ):
+                    raise ValueError("standby model_override must be a non-empty string")
+                if enabled:
                     name = entry["provider"].strip().lower()
                     standby_names.append(name)
-                    override = entry.get("model_override")
                     if override is not None:
-                        if not isinstance(override, str) or not override.strip():
-                            raise ValueError("standby model_override must be a non-empty string")
                         model_overrides[name] = override
             primary_name = primary["provider"].strip().lower()
             primary_model = primary.get("model_override")
@@ -316,8 +338,8 @@ def generate(
                     raise ValueError("primary model_override must be a non-empty string")
                 model_overrides[primary_name] = primary_model
             policy = config.get("policy", {})
-            if not isinstance(policy, dict):
-                raise ValueError("route config policy must be a JSON object")
+            if not isinstance(policy, dict) or set(policy) - {"fallback_on_rate_limit"}:
+                raise ValueError("route config policy contains unsupported fields")
             rate_limit_fallback = policy.get("fallback_on_rate_limit", False)
             if not isinstance(rate_limit_fallback, bool):
                 raise ValueError("fallback_on_rate_limit must be a boolean")
