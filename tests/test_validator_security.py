@@ -93,3 +93,25 @@ def test_validator_keeps_eval_and_exec_as_blocking_findings(tmp_path: Path) -> N
     assert row["passed"] is False
     assert len(row["threats"]) == 2
     assert row["review_flags"] == []
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "subprocess.Popen(['echo', 'unsafe'])",
+        "subprocess.check_output(['echo', 'unsafe'])",
+        "os.execv('/bin/echo', ['echo', 'unsafe'])",
+        "shutil.rmtree('/tmp/unsafe')",
+        "os.removedirs('/tmp/unsafe')",
+        "os.replace('old', 'new')",
+        "shutil.move('old', 'new')",
+    ],
+)
+def test_threat_visitor_flags_process_and_delete_variants_as_review(source: str) -> None:
+    import ast
+
+    visitor = ThreatVisitor()
+    visitor.visit(ast.parse(source))
+
+    assert len(visitor.threats) == 1
+    assert visitor.threats[0].startswith("REVIEW:")
+    assert "Potentially destructive operation" in visitor.threats[0]
