@@ -1,6 +1,6 @@
 """Provider interfaces and implementations for the installable RepoForge package."""
 
-from repoforge.providers.compatible import OpenAICompatibleProvider
+from repoforge.providers.anthropic import AnthropicProvider\nfrom repoforge.providers.compatible import OpenAICompatibleProvider
 from repoforge.providers.errors import (
     ProviderAuthenticationError,
     ProviderConfigurationError,
@@ -22,7 +22,7 @@ from repoforge.providers.mock import MockProvider
 
 __all__ = [
     "MockProvider",
-    "OpenAICompatibleProvider",
+    "OpenAICompatibleProvider",\n    "AnthropicProvider",
     "ProviderFactory",
     "PROVIDER_DEFINITIONS",
     "ProviderError",
