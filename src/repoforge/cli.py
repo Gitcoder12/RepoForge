@@ -6,6 +6,7 @@ from pathlib import Path
 import typer
 
 from repoforge import __version__
+from repoforge.cycle_cli import cycle_app
 from repoforge.validator import Validator
 
 app = typer.Typer(
@@ -14,6 +15,7 @@ app = typer.Typer(
     no_args_is_help=True,
     add_completion=False,
 )
+app.add_typer(cycle_app, name="cycle")
 
 
 @app.command()
