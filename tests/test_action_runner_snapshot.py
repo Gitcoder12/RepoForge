@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import subprocess
+
+import pytest
 from pathlib import Path
 
 from repoforge.action_runner import ActionRunner
@@ -20,12 +22,15 @@ def _git_repo(path: Path) -> None:
     subprocess.run(["git", "commit", "-m", "baseline"], cwd=path, check=True, capture_output=True)
 
 
-def test_snapshot_failure_blocks_batch_before_any_write(tmp_path: Path, monkeypatch) -> None:
+@pytest.mark.parametrize("error", [OSError("snapshot read failed"), RuntimeError("symlink loop")])
+def test_snapshot_failure_blocks_batch_before_any_write(
+    tmp_path: Path, monkeypatch, error: Exception
+) -> None:
     _git_repo(tmp_path)
     runner = ActionRunner(tmp_path)
 
     def fail_snapshot(actions):
-        raise OSError("snapshot read failed")
+        raise error
 
     monkeypatch.setattr(runner, "_snapshot_actions", fail_snapshot)
     result = runner.run(
