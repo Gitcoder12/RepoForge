@@ -50,14 +50,35 @@ class ThreatVisitor(ast.NodeVisitor):
                 self.threats.append(
                     f"REVIEW: Network operation '{root}.{attribute}' at line {node.lineno}"
                 )
-            if root in ("os", "subprocess", "shutil") and attribute in (
+            if root in ("os", "subprocess", "shutil") and attribute.casefold() in (
                 "system",
                 "popen",
                 "call",
                 "run",
+                "check_call",
+                "check_output",
+                "execv",
+                "execve",
+                "execl",
+                "execle",
+                "execlp",
+                "execvp",
+                "execvpe",
+                "spawnl",
+                "spawnle",
+                "spawnlp",
+                "spawnlpe",
+                "spawnv",
+                "spawnve",
+                "spawnvp",
+                "spawnvpe",
                 "remove",
                 "rmtree",
                 "unlink",
+                "removedirs",
+                "rmdir",
+                "replace",
+                "move",
             ):
                 self.threats.append(
                     f"REVIEW: Potentially destructive operation "
