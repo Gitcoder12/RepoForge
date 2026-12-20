@@ -72,3 +72,27 @@ def test_anthropic_provider_validates_output_budget(max_tokens):
 
     with pytest.raises(ValueError, match="max_tokens"):
         provider.generate("Say hello", max_tokens=max_tokens)
+
+
+def test_factory_registers_anthropic_without_openai_endpoint(monkeypatch):
+    import repoforge.providers.factory as factory_module
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "anthropic-test-secret")
+    captured = {}
+
+    class FakeAnthropicProvider:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    monkeypatch.setattr(factory_module, "AnthropicProvider", FakeAnthropicProvider)
+    factory = factory_module.ProviderFactory()
+    status = next(item for item in factory.list_status() if item["name"] == "anthropic")
+    provider = factory.get("anthropic", model="claude-test", timeout=30)
+
+    assert status["configured"] is True
+    assert provider is not None
+    assert captured == {
+        "api_key": "anthropic-test-secret",
+        "model": "claude-test",
+        "timeout": 30,
+    }
