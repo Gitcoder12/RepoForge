@@ -11,6 +11,8 @@ import os
 import re
 from pathlib import Path
 from typing import Any
+
+from repoforge.base import BaseProvider
 from urllib.parse import urlsplit
 
 from .anthropic import AnthropicProvider
@@ -18,7 +20,13 @@ from .compatible import OpenAICompatibleProvider
 from .errors import ProviderConfigurationError
 
 
-PROVIDER_DEFINITIONS: dict[str, dict[str, Any]] = {\n    "anthropic": {\n        "env": "ANTHROPIC_API_KEY",\n        "model": "claude-sonnet-4-5",\n        "kind": "remote",\n        "api": "anthropic-messages",\n    },
+PROVIDER_DEFINITIONS: dict[str, dict[str, Any]] = {
+    "anthropic": {
+        "env": "ANTHROPIC_API_KEY",
+        "model": "claude-sonnet-4-5",
+        "kind": "remote",
+        "api": "anthropic-messages",
+    },
     "deepseek": {
         "env": "DEEPSEEK_API_KEY",
         "base_url": "https://api.deepseek.com",
@@ -243,7 +251,7 @@ class ProviderFactory:
         *,
         model: str | None = None,
         timeout: float = 45.0,
-    ) -> OpenAICompatibleProvider:
+    ) -> BaseProvider:
         """Construct the named provider or fail with an actionable error."""
         name = provider_name.strip().lower() if isinstance(provider_name, str) else ""
         definition = self._definitions.get(name)
@@ -271,6 +279,9 @@ class ProviderFactory:
         else:
             # Local OpenAI-compatible servers may not use authentication.
             api_key = "repoforge-local-no-auth"
+
+        if name == "anthropic":
+            return AnthropicProvider(api_key=api_key, model=model or definition["model"], timeout=timeout)
 
         return OpenAICompatibleProvider(
             provider_name=name,
