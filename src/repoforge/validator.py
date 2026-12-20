@@ -106,8 +106,12 @@ class Validator:
             visitor = ThreatVisitor()
             visitor.visit(tree)
             if visitor.threats:
-                blockers = [item for item in visitor.threats if item.startswith("CRITICAL:")]
-                review_flags = [item for item in visitor.threats if item.startswith("REVIEW:")]
+                blockers = [
+                    item for item in visitor.threats if item.startswith("CRITICAL:")
+                ]
+                review_flags = [
+                    item for item in visitor.threats if item.startswith("REVIEW:")
+                ]
                 logger.warning("Static review signals in %s: %s", relative, visitor.threats)
                 return {
                     "file": relative,
