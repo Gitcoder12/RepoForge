@@ -97,7 +97,7 @@ class ActionRunner:
 
         try:
             self._preflight_batch(actions)
-        except (OSError, TypeError, ValueError) as exc:
+        except (OSError, RuntimeError, TypeError, ValueError) as exc:
             self.errors.append({"error": str(exc)})
             return self._result("blocked")
 
@@ -105,7 +105,7 @@ class ActionRunner:
             for action in actions:
                 try:
                     self._execute_dict_action(action, True)
-                except (OSError, TypeError, ValueError) as exc:
+                except (OSError, RuntimeError, TypeError, ValueError) as exc:
                     logger.error("Dry-run action failed: %s", exc)
                     self.errors.append({"action": str(action)[:200], "error": str(exc)})
             return self._result("completed" if not self.errors else "partial")
@@ -129,7 +129,7 @@ class ActionRunner:
         for action in actions:
             try:
                 self._execute_dict_action(action, False)
-            except (OSError, TypeError, ValueError) as exc:
+            except (OSError, RuntimeError, TypeError, ValueError) as exc:
                 logger.error("Action failed; rolling back batch: %s", exc)
                 self.errors.append({"action": str(action)[:200], "error": str(exc)})
                 rollback_errors = self._restore_snapshot(snapshots)
