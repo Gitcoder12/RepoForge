@@ -106,10 +106,17 @@ def test_snapshot_runtime_error_blocks_batch_before_any_write(tmp_path, monkeypa
     _git_repo(tmp_path)
     runner = ActionRunner(tmp_path)
 
-    def fail_snapshot_resolution(_filepath):
-        raise RuntimeError("simulated symlink resolution loop")
+    original_resolve = runner._resolve_target
+    calls = 0
 
-    monkeypatch.setattr(runner, "_resolve_target", fail_snapshot_resolution)
+    def fail_during_snapshot(filepath):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise RuntimeError("simulated symlink resolution loop")
+        return original_resolve(filepath)
+
+    monkeypatch.setattr(runner, "_resolve_target", fail_during_snapshot)
     result = runner.run(
         [{"type": "create", "file": "new.txt", "content": "must not write"}],
         approved_paths={"new.txt"},
