@@ -122,7 +122,7 @@ class ActionRunner:
                         if target.is_file()
                         else None
                     )
-        except (OSError, TypeError, ValueError, KeyError) as exc:
+        except (OSError, RuntimeError, TypeError, ValueError, KeyError) as exc:
             self.errors.append({"error": f"could not snapshot mutation targets: {exc}"})
             return self._result("blocked")
 
