@@ -42,3 +42,8 @@ See [MIGRATION.md](MIGRATION.md) for the staged migration plan. No path listed h
 ## README filename collision
 
 The older lowercase root `readme.md` conflicted with `README.md` on case-insensitive filesystems and contained outdated claims. Its full content is preserved at `README_LEGACY_2026-12-06.md` with an explicit historical/non-authoritative warning. `README.md` remains the sole canonical project README.
+
+
+## Consolidated root documentation
+
+The canonical copies of planning, project-history, architecture, and archived README documents live under `docs/`. Former root paths that were duplicates are retained as short compatibility links. Use `FILE_INDEX.md` to navigate to the canonical documents.

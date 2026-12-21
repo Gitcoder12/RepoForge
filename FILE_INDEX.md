@@ -11,6 +11,7 @@ A short navigation map of the canonical product surface. This is not an exhausti
 - `docs/LEGACY.md` — root and parallel-tree inventory
 - `docs/MIGRATION.md` — staged migration plan
 - `docs/project/` — dated status snapshots, progress estimates and append-only work history
+- `docs/architecture/MODEL_AUDIT_ROUTER.md` — independent review and evidence protocol
 - `README_LEGACY_2026-12-06.md` — archived, non-authoritative historical README
 - `CHANGELOG.md` — version and change history, where maintained
 
