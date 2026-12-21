@@ -8,6 +8,7 @@ A short navigation map of the canonical product surface. This is not an exhausti
 - `START_HERE.md` — first-run guide and package ownership
 - `docs/SUPPORTED_SURFACE.md` — current supported behaviour and non-claims
 - `docs/OPERATION_GATES.md` — approval, policy, and stop contract
+- `docs/architecture/PYTHON_LAYOUT.md` — functional Python layout and import audit
 - `docs/LEGACY.md` — root and parallel-tree inventory
 - `docs/MIGRATION.md` — staged migration plan
 - `docs/project/` — dated status snapshots, progress estimates and append-only work history

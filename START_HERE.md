@@ -14,6 +14,8 @@ For a visual overview, open the [beginner launch page](docs/index.html).
 4. Read `docs/MAINTAINER_STATUS_2026-11-22.md` for the PR risk snapshot.
 5. Read `docs/MODEL_LAB.md` before sending model API requests.
 
+For the current functional package map and root-level import audit, see [Python Layout and Entry-Point Audit](docs/architecture/PYTHON_LAYOUT.md).
+
 ## Where code belongs
 
 | Area | Purpose |
