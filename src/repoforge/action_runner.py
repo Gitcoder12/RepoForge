@@ -268,11 +268,11 @@ class ActionRunner:
                 stream.write(payload)
             status = "created"
         else:
-<<<<<<< HEAD
+            # Stage the complete payload beside the destination, then atomically replace it.
+            # Preserve the existing permission bits and leave the old file intact on failure.
+            original_mode = stat.S_IMODE(target.stat(follow_symlinks=False).st_mode)
             temporary_path: str | None = None
             try:
-                # Write beside the destination so os.replace stays on one filesystem.
-                # The destination remains intact until the complete payload is flushed.
                 with tempfile.NamedTemporaryFile(
                     mode="wb",
                     dir=target.parent,
@@ -284,43 +284,20 @@ class ActionRunner:
                     stream.flush()
                     os.fsync(stream.fileno())
 
-                # Re-resolve immediately before replacement to catch path redirection.
+                # Re-check the destination immediately before replacement.
                 if self._resolve_target(filepath) != target:
                     raise ValueError("action target changed during write")
-                if not target.is_file() or target.stat(follow_symlinks=False).st_nlink > 1:
+                target_info = target.stat(follow_symlinks=False)
+                if not stat.S_ISREG(target_info.st_mode) or target_info.st_nlink > 1:
                     raise ValueError("modify target changed or became unsafe during write")
+
+                os.chmod(temporary_path, original_mode)
                 os.replace(temporary_path, target)
                 temporary_path = None
             finally:
                 if temporary_path and os.path.exists(temporary_path):
                     os.unlink(temporary_path)
-=======
-            # Replace the file atomically so a crash or disk error cannot leave
-            # a truncated target. Keep the existing permission bits.
-            original_mode = stat.S_IMODE(target.stat().st_mode)
-            temporary_path: str | None = None
-            try:
-                with tempfile.NamedTemporaryFile(
-                    mode="w",
-                    encoding="utf-8",
-                    dir=target.parent,
-                    prefix=f".{target.name}.repoforge-",
-                    delete=False,
-                ) as stream:
-                    temporary_path = stream.name
-                    stream.write(content)
-                    stream.flush()
-                    os.fsync(stream.fileno())
-                # The handle is closed before replacement (required on Windows).
-                if self._resolve_target(filepath) != target or not target.is_file():
-                    raise SecurityError("mutation target changed during atomic write")
-                os.chmod(temporary_path, original_mode)
-                os.replace(temporary_path, target)
-                temporary_path = None
-            finally:
-                if temporary_path:
-                    Path(temporary_path).unlink(missing_ok=True)
->>>>>>> 78b3a42 (Make approved file modifications atomic)
+
             status = "modified"
         logger.info("%s: %s", status.title(), target)
         self.executed.append({"action": f"{mode.title()} {filepath}", "status": status})
