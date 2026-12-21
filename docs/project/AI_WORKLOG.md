@@ -1,3 +1,5 @@
+> **Historical engineering worklog.** This record describes an earlier repository state and must not be treated as current branch or release verification. See [Supported Surface](../SUPPORTED_SURFACE.md) for current implemented capabilities and limits.
+
 # AI Engineering Worklog
 
 ## 2026-11-13 — Canonical package recovery

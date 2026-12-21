@@ -10,6 +10,8 @@ A short navigation map of the canonical product surface. This is not an exhausti
 - `docs/OPERATION_GATES.md` — approval, policy, and stop contract
 - `docs/LEGACY.md` — root and parallel-tree inventory
 - `docs/MIGRATION.md` — staged migration plan
+- `docs/project/` — dated status snapshots, progress estimates and append-only work history
+- `README_LEGACY_2026-12-06.md` — archived, non-authoritative historical README
 - `CHANGELOG.md` — version and change history, where maintained
 
 ## Canonical package

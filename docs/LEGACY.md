@@ -37,3 +37,8 @@ The canonical installable package is `src/repoforge/`. Do not assume that simila
 ## Migration policy
 
 See [MIGRATION.md](MIGRATION.md) for the staged migration plan. No path listed here is approved for deletion by this document. Preserve compatibility where users or scripts may rely on an import path, and remove a path only after references, tests, packaging, and documentation have been checked.
+
+
+## README filename collision
+
+The older lowercase root `readme.md` conflicted with `README.md` on case-insensitive filesystems and contained outdated claims. Its full content is preserved at `README_LEGACY_2026-12-06.md` with an explicit historical/non-authoritative warning. `README.md` remains the sole canonical project README.

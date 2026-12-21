@@ -1,3 +1,7 @@
+> **ARCHIVED HISTORICAL README — NOT AUTHORITATIVE.** This older lowercase README contains superseded implementation and safety claims. The canonical current README is [README.md](README.md). Use [Supported Surface](docs/SUPPORTED_SURFACE.md) and [Operation Gates](docs/OPERATION_GATES.md) for current behaviour.
+
+---
+
 # RepoForge Omega
 
 **Project identity:** RepoForge Omega — Autonomous AI Repository Engineering Platform.
