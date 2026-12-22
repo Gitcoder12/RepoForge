@@ -26,7 +26,7 @@
 | `.github/scripts/rf_external_repo_campaign.py` | DEFER | Outside the RepoPattern first-wave dependency surface; preserved unchanged. |
 | `.github/workflows/ark-cross-platform.yml` | DEFER | Outside the RepoPattern first-wave dependency surface; preserved unchanged. |
 | `.github/workflows/beginner-smoke.yml` | DEFER | Outside the RepoPattern first-wave dependency surface; preserved unchanged. |
-| `.github/workflows/ci.yml` | TOUCHED | Add RepoPattern module and regression tests to lint and formatting checks. |
+| `.github/workflows/ci.yml` | TOUCHED | Add RepoPattern module and regression tests to the maintained Ruff lint check. |
 | `.github/workflows/enforce-agents.yml` | DEFER | Outside the RepoPattern first-wave dependency surface; preserved unchanged. |
 | `.github/workflows/extended-tests.yml` | DEFER | Outside the RepoPattern first-wave dependency surface; preserved unchanged. |
 | `.github/workflows/external-repo-smoke.yml` | DEFER | Outside the RepoPattern first-wave dependency surface; preserved unchanged. |
