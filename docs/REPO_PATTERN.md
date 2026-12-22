@@ -6,23 +6,23 @@ RepoPattern discovers public repositories that may contain useful engineering id
 
 Run against a local target repository:
 
-\`\`\`bash
+```bash
 repoforge pattern ./path/to/target "improve test coverage and CI reliability"
-\`\`\`
+```
 
 Ask RepoForge to incorporate the reference hints into a plan:
 
-\`\`\`bash
+```bash
 repoforge pattern ./path/to/target "improve test coverage" --forge-plan
-\`\`\`
+```
 
 Request a model-generated proposal (still no changes applied):
 
-\`\`\`bash
+```bash
 repoforge pattern ./path/to/target "improve test coverage" --forge-plan --provider ollama
-\`\`\`
+```
 
-Optional controls include \`--top\`, \`--max-pages\`, \`--per-page\`, \`--timeout\`, \`--target-repository\`, and \`--output\`. A GitHub token may be supplied through \`GITHUB_TOKEN\` or \`GH_TOKEN\`; credentials are not written to reports.
+Optional controls include `--top`, `--max-pages`, `--per-page`, `--timeout`, `--target-repository`, and `--output`. A GitHub token may be supplied through `GITHUB_TOKEN` or `GH_TOKEN`; credentials are not written to reports.
 
 ## Workflow
 
@@ -43,7 +43,7 @@ Optional controls include \`--top\`, \`--max-pages\`, \`--per-page\`, \`--timeou
 - README retrieval is capped at 120 KB per repository and uses HTTPS requests to the fixed GitHub API host without following redirects.
 - Unknown license information stays unknown. RepoPattern does not copy source code; any future code reuse requires separate license and attribution review.
 - Search may be incomplete because of GitHub API limits and bounded pagination. The report preserves the partial-coverage indicator.
-- No target files are modified. Forge is invoked with \`apply=False\`; existing approval gates remain in force.
+- No target files are modified. Forge is invoked with `apply=False`; existing approval gates remain in force.
 
 ## Version 1 limitations
 
