@@ -161,3 +161,13 @@ def test_build_forge_plan_passes_advisory_context_without_applying(tmp_path, mon
     report = engine.build_forge_plan(str(tmp_path), "improve testing")
     assert report["forge_plan"]["status"] == "plan_only"
     assert report["policy"]["target_modified"] is False
+
+
+def test_cli_exposes_pattern_command():
+    from typer.testing import CliRunner
+
+    from repoforge.cli import app
+
+    result = CliRunner().invoke(app, ["pattern", "--help"])
+    assert result.exit_code == 0
+    assert "reference repositories" in result.stdout
