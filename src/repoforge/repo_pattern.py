@@ -202,6 +202,8 @@ class RepoPatternEngine:
                 timeout: float = 15.0) -> dict[str, Any]:
         if not isinstance(problem, str) or not problem.strip():
             raise ValueError("problem must be non-empty")
+        if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= 20:
+            raise ValueError("top_k must be between 1 and 20")
         if isinstance(max_pages, bool) or not isinstance(max_pages, int) or not 1 <= max_pages <= 5:
             raise ValueError("max_pages must be between 1 and 5")
         if isinstance(per_page, bool) or not isinstance(per_page, int) or not 1 <= per_page <= 100:
