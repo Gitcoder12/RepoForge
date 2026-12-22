@@ -14,3 +14,11 @@ __pycache__/
 repoforge_reports/
 repoforge-report.json
 repoforge_report.json
+
+# Local credentials and provider secrets
+.env
+.env.*
+!.env.example
+api/.env
+api/.env.*
+!api/.env.example
