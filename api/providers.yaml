@@ -1,0 +1,5 @@
+# Safe, shareable provider configuration.
+# Never put API key values here. Store them in the repository-root .env file.
+# Provider entries remain disabled until explicitly configured and tested.
+schema_version: 1
+providers: []
