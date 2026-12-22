@@ -22,7 +22,7 @@ STOP = {"about", "after", "also", "and", "are", "build", "code", "for", "from",
 PATTERN_TERMS = {
     "architecture": ("architecture", "design", "module", "layer", "component", "structure"),
     "testing": ("test", "testing", "pytest", "jest", "coverage", "unit test"),
-    "security": ("security", "authentication", "authorization", "threat", "vulnerability"),
+    "security": ("security", "authentication", "authorization", "threat", "vulnerability", "credential"),
     "delivery": ("ci", "cd", "workflow", "pipeline", "release", "deployment"),
     "dependencies": ("dependency", "dependencies", "package", "lockfile", "upgrade"),
     "performance": ("performance", "benchmark", "latency", "throughput", "optimization"),
