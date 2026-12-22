@@ -102,10 +102,10 @@
               ]
             },
             "then": {
-              "properties": {
-                "api_key_env": {
-                  "type": "null"
-                }
+              "not": {
+                "required": [
+                  "api_key_env"
+                ]
               }
             }
           },
