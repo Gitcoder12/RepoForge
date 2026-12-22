@@ -170,4 +170,4 @@ def test_cli_exposes_pattern_command():
 
     result = CliRunner().invoke(app, ["pattern", "--help"])
     assert result.exit_code == 0
-    assert "reference repositories" in result.stdout
+    assert "public repositories" in result.stdout
