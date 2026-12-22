@@ -42,7 +42,7 @@ def _tokens(value: str) -> set[str]:
 def build_search_query(problem: str, language: str | None = None) -> str:
     if not isinstance(problem, str) or not problem.strip() or len(problem) > 4000:
         raise ValueError("problem must be non-empty text no longer than 4000 characters")
-    words = sorted(_tokens(problem), key=lambda word: (-len(word), word))[:8]
+    words = [word[:40] for word in sorted(_tokens(problem), key=lambda word: (-len(word), word))[:8]]
     if not words:
         raise ValueError("problem must contain searchable words")
     query = " ".join(words)
@@ -50,7 +50,8 @@ def build_search_query(problem: str, language: str | None = None) -> str:
         clean = re.sub(r"[^A-Za-z0-9+#.-]", "", language)[:40]
         if clean:
             query += f" language:{clean}"
-    return (query + " is:public archived:false")[:256]
+    suffix = " is:public archived:false"
+    return query[: 256 - len(suffix)] + suffix
 
 
 def rank_reference_repositories(
