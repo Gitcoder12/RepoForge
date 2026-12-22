@@ -989,10 +989,14 @@ def pattern_command(
     per_page: int = typer.Option(30, "--per-page", min=1, max=100),
     timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
     forge_plan: bool = typer.Option(
-        False, "--forge-plan", help="Pass discovered patterns into Forge's read-only proposal workflow."
+        False,
+        "--forge-plan",
+        help="Pass discovered patterns into Forge's read-only proposal workflow.",
     ),
     provider: str | None = typer.Option(
-        None, "--provider", help="Optional model provider for a proposal; changes are never applied."
+        None,
+        "--provider",
+        help="Optional model provider for a proposal; changes are never applied.",
     ),
     model: str | None = typer.Option(None, "--model", help="Optional model name."),
     output: Path | None = typer.Option(None, "--output", "-o", help="Optional JSON report path."),
