@@ -397,6 +397,7 @@ class RepoPatternEngine:
     ) -> dict[str, Any]:
         """Feed reference hints into Forge's existing read-only proposal workflow."""
         from repoforge.forge import ForgeWorkflow
+
         report = self.analyze(target_path, problem, **options)
         hints = []
         for ref in report["references"]:
