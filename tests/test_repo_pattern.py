@@ -29,16 +29,24 @@ def test_search_query_rejects_empty_or_unsearchable_problem(problem):
 def test_ranking_filters_unsafe_candidates_and_scores_relevance():
     rows = [
         {"full_name": "target/repo", "language": "Python", "topics": ["testing"]},
-        {"full_name": "owner/testing", "language": "Python", "topics": ["testing", "security"],
-         "description": "Python test security tools", "stars": 500},
+        {
+            "full_name": "owner/testing",
+            "language": "Python",
+            "topics": ["testing", "security"],
+            "description": "Python test security tools",
+            "stars": 500,
+        },
         {"full_name": "owner/fork", "fork": True},
         {"full_name": "owner/archived", "archived": True},
         {"full_name": "owner/private", "private": True},
         {"full_name": "owner/other", "language": "Rust", "topics": ["graphics"]},
     ]
     ranked = rank_reference_repositories(
-        rows, problem="Python testing security", target_language="Python",
-        target_repository="target/repo", limit=5,
+        rows,
+        problem="Python testing security",
+        target_language="Python",
+        target_repository="target/repo",
+        limit=5,
     )
     assert [row["full_name"] for row in ranked] == ["owner/testing", "owner/other"]
     assert ranked[0]["score_components"]["language_match"] == 25
@@ -49,8 +57,11 @@ def test_readme_patterns_keep_provenance_and_low_confidence():
     patterns = extract_readme_patterns(
         "# Architecture\nWe use a layered architecture.\n"
         "# Testing\nRun pytest for unit tests.\n# Security\nUse scoped credentials.",
-        source={"path": "README.md", "html_url": "https://github.com/a/b/blob/main/README.md",
-                "sha": "abc123"},
+        source={
+            "path": "README.md",
+            "html_url": "https://github.com/a/b/blob/main/README.md",
+            "sha": "abc123",
+        },
     )
     assert {row["category"] for row in patterns} >= {"architecture", "testing", "security"}
     assert all(row["confidence"] == "low" for row in patterns)
@@ -96,21 +107,27 @@ def test_analyze_is_read_only_and_returns_reference_evidence(tmp_path):
             "pages_fetched": 1,
             "total_count_reported": 1,
             "returned_count": 1,
-            "repositories": [{
-                "full_name": "reference/test-project",
-                "language": "Python",
-                "topics": ["testing"],
-                "description": "Python testing examples",
-                "stars": 50,
-                "default_branch": "main",
-                "source": "github-search-api",
-            }],
+            "repositories": [
+                {
+                    "full_name": "reference/test-project",
+                    "language": "Python",
+                    "topics": ["testing"],
+                    "description": "Python testing examples",
+                    "stars": 50,
+                    "default_branch": "main",
+                    "source": "github-search-api",
+                }
+            ],
         }
 
     def readme_fetcher(full_name, branch, **kwargs):
-        return {"status": "fetched", "content": "# Testing\nUse pytest for unit tests.",
-                "path": "README.md", "sha": "readme-sha",
-                "html_url": "https://github.com/reference/test-project/blob/main/README.md"}
+        return {
+            "status": "fetched",
+            "content": "# Testing\nUse pytest for unit tests.",
+            "path": "README.md",
+            "sha": "readme-sha",
+            "html_url": "https://github.com/reference/test-project/blob/main/README.md",
+        }
 
     report = RepoPatternEngine(discover=discover, readme_fetcher=readme_fetcher).analyze(
         str(tmp_path), "improve automated testing"
@@ -127,9 +144,11 @@ def test_analyze_is_read_only_and_returns_reference_evidence(tmp_path):
 def test_readme_failure_is_reported_without_failing_whole_discovery(tmp_path):
     (tmp_path / "app.py").write_text("print('hello')\n", encoding="utf-8")
     engine = RepoPatternEngine(
-        discover=lambda *_args, **_kwargs: {"repositories": [{
-            "full_name": "owner/example", "language": "Python", "topics": ["testing"]
-        }]},
+        discover=lambda *_args, **_kwargs: {
+            "repositories": [
+                {"full_name": "owner/example", "language": "Python", "topics": ["testing"]}
+            ]
+        },
         readme_fetcher=lambda *_args, **_kwargs: (_ for _ in ()).throw(RepoPatternError("offline")),
     )
     report = engine.analyze(str(tmp_path), "improve testing")
@@ -148,12 +167,16 @@ def test_build_forge_plan_passes_advisory_context_without_applying(tmp_path, mon
 
     monkeypatch.setattr(forge, "ForgeWorkflow", FakeForge)
     engine = RepoPatternEngine(
-        discover=lambda *_args, **_kwargs: {"repositories": [{
-            "full_name": "owner/example", "language": "Python", "topics": ["testing"]
-        }]},
+        discover=lambda *_args, **_kwargs: {
+            "repositories": [
+                {"full_name": "owner/example", "language": "Python", "topics": ["testing"]}
+            ]
+        },
         readme_fetcher=lambda *_args, **_kwargs: {
-            "status": "fetched", "content": "# Testing\nUse pytest.",
-            "path": "README.md", "sha": "sha",
+            "status": "fetched",
+            "content": "# Testing\nUse pytest.",
+            "path": "README.md",
+            "sha": "sha",
             "html_url": "https://github.com/owner/example/blob/main/README.md",
         },
     )
