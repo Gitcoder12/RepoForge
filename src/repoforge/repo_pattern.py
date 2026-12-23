@@ -1,4 +1,5 @@
 """RepoPattern: discover public reference repositories and extract advisory patterns."""
+
 from __future__ import annotations
 
 import base64
@@ -15,15 +16,49 @@ from repoforge.repository_intelligence import inspect_repository
 
 API_ROOT = "https://api.github.com"
 MAX_README_BYTES = 120_000
-STOP = {"about", "after", "also", "and", "are", "build", "code", "for", "from",
-        "have", "help", "how", "into", "make", "more", "need", "our", "project",
-        "repo", "repository", "should", "software", "that", "the", "their",
-        "this", "with", "work", "using", "use", "want"}
+STOP = {
+    "about",
+    "after",
+    "also",
+    "and",
+    "are",
+    "build",
+    "code",
+    "for",
+    "from",
+    "have",
+    "help",
+    "how",
+    "into",
+    "make",
+    "more",
+    "need",
+    "our",
+    "project",
+    "repo",
+    "repository",
+    "should",
+    "software",
+    "that",
+    "the",
+    "their",
+    "this",
+    "with",
+    "work",
+    "using",
+    "use",
+    "want",
+}
 PATTERN_TERMS = {
     "architecture": ("architecture", "design", "module", "layer", "component", "structure"),
     "testing": ("test", "testing", "pytest", "jest", "coverage", "unit test"),
     "security": (
-        "security", "authentication", "authorization", "threat", "vulnerability", "credential"
+        "security",
+        "authentication",
+        "authorization",
+        "threat",
+        "vulnerability",
+        "credential",
     ),
     "delivery": ("ci", "cd", "workflow", "pipeline", "release", "deployment"),
     "dependencies": ("dependency", "dependencies", "package", "lockfile", "upgrade"),
@@ -37,8 +72,11 @@ class RepoPatternError(RuntimeError):
 
 
 def _tokens(value: str) -> set[str]:
-    return {word for word in re.findall(r"[a-z0-9][a-z0-9+.#-]{1,}", value.casefold())
-            if word not in STOP}
+    return {
+        word
+        for word in re.findall(r"[a-z0-9][a-z0-9+.#-]{1,}", value.casefold())
+        if word not in STOP
+    }
 
 
 def build_search_query(problem: str, language: str | None = None) -> str:
@@ -58,8 +96,11 @@ def build_search_query(problem: str, language: str | None = None) -> str:
 
 
 def rank_reference_repositories(
-    repositories: list[dict[str, Any]], *, problem: str,
-    target_language: str | None = None, target_repository: str | None = None,
+    repositories: list[dict[str, Any]],
+    *,
+    problem: str,
+    target_language: str | None = None,
+    target_repository: str | None = None,
     limit: int = 5,
 ) -> list[dict[str, Any]]:
     """Rank by task relevance, not by engineering quality."""
@@ -87,39 +128,49 @@ def rank_reference_repositories(
         topic_hits = len(terms & _tokens(" ".join(x for x in topics if isinstance(x, str))))
         description_hits = len(terms & _tokens(description))
         stars = row.get("stars")
-        stars = (
-            stars if isinstance(stars, int) and not isinstance(stars, bool) and stars > 0 else 0
-        )
+        stars = stars if isinstance(stars, int) and not isinstance(stars, bool) and stars > 0 else 0
         parts = {
             "language_match": (
-                25 if target_language and language
-                and language.casefold() == target_language.casefold() else 0
+                25
+                if target_language
+                and language
+                and language.casefold() == target_language.casefold()
+                else 0
             ),
             "topic_overlap": min(35, topic_hits * 12),
             "description_overlap": min(25, description_hits * 5),
             "community_signal": min(10, stars.bit_length() / 3) if stars else 0,
         }
-        result.append({
-            "full_name": name, "html_url": row.get("html_url"),
-            "description": description[:500], "language": language,
-            "topics": [x for x in topics if isinstance(x, str)][:30],
-            "stars": stars, "default_branch": row.get("default_branch") or "main",
-            "license_status": "unknown; no code reuse is proposed",
-            "relevance_score": round(sum(parts.values()), 2),
-            "score_components": parts,
-            "relevance_basis": (
-                "Task terms, language match and a small popularity signal; not a quality score."
-            ),
-            "source": row.get("source", "github-search-api"),
-            "discovered_at": row.get("discovered_at"),
-        })
+        result.append(
+            {
+                "full_name": name,
+                "html_url": row.get("html_url"),
+                "description": description[:500],
+                "language": language,
+                "topics": [x for x in topics if isinstance(x, str)][:30],
+                "stars": stars,
+                "default_branch": row.get("default_branch") or "main",
+                "license_status": "unknown; no code reuse is proposed",
+                "relevance_score": round(sum(parts.values()), 2),
+                "score_components": parts,
+                "relevance_basis": (
+                    "Task terms, language match and a small popularity signal; not a quality score."
+                ),
+                "source": row.get("source", "github-search-api"),
+                "discovered_at": row.get("discovered_at"),
+            }
+        )
     result.sort(key=lambda item: (-item["relevance_score"], item["full_name"].casefold()))
     return result[:limit]
 
 
 def fetch_reference_readme(
-    full_name: str, branch: str, *, token: str | None = None,
-    timeout: float = 12.0, session: requests.Session | None = None,
+    full_name: str,
+    branch: str,
+    *,
+    token: str | None = None,
+    timeout: float = 12.0,
+    session: requests.Session | None = None,
 ) -> dict[str, Any]:
     """Fetch one bounded README from api.github.com without following redirects."""
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", full_name):
@@ -128,8 +179,11 @@ def fetch_reference_readme(
         raise ValueError("invalid default branch")
     url = f"{API_ROOT}/repos/{full_name}/readme?ref={quote(branch, safe='')}"
     credential = token or os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN")
-    headers = {"Accept": "application/vnd.github+json",
-               "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "RepoForge-RepoPattern"}
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "RepoForge-RepoPattern",
+    }
     if credential:
         headers["Authorization"] = f"Bearer {credential}"
     try:
@@ -157,8 +211,13 @@ def fetch_reference_readme(
         text = raw.decode("utf-8", errors="replace")
     except (ValueError, TypeError, KeyError) as exc:
         raise RepoPatternError("invalid or oversized GitHub README response") from exc
-    return {"status": "fetched", "content": text, "path": payload.get("path"),
-            "sha": payload.get("sha"), "html_url": payload.get("html_url")}
+    return {
+        "status": "fetched",
+        "content": text,
+        "path": payload.get("path"),
+        "sha": payload.get("sha"),
+        "html_url": payload.get("html_url"),
+    }
 
 
 def extract_readme_patterns(readme: str, *, source: dict[str, Any]) -> list[dict[str, Any]]:
@@ -194,14 +253,18 @@ def extract_readme_patterns(readme: str, *, source: dict[str, Any]) -> list[dict
                 ),
                 heading,
             )
-            found.append({
-                "category": category, "title": heading,
-                "summary": re.sub(r"\s+", " ", evidence)[:280],
-                "confidence": "low",
-                "evidence_kind": "README description; not independently validated",
-                "source_file": source.get("path"), "source_url": source.get("html_url"),
-                "source_blob_sha": source.get("sha"),
-            })
+            found.append(
+                {
+                    "category": category,
+                    "title": heading,
+                    "summary": re.sub(r"\s+", " ", evidence)[:280],
+                    "confidence": "low",
+                    "evidence_kind": "README description; not independently validated",
+                    "source_file": source.get("path"),
+                    "source_url": source.get("html_url"),
+                    "source_blob_sha": source.get("sha"),
+                }
+            )
             seen.add(category)
     return found
 
@@ -209,14 +272,26 @@ def extract_readme_patterns(readme: str, *, source: dict[str, Any]) -> list[dict
 class RepoPatternEngine:
     """Discover reference projects and produce evidence-linked pattern suggestions."""
 
-    def __init__(self, *, discover: Callable[..., dict[str, Any]] = discover_github_repositories,
-                 readme_fetcher: Callable[..., dict[str, Any]] = fetch_reference_readme):
+    def __init__(
+        self,
+        *,
+        discover: Callable[..., dict[str, Any]] = discover_github_repositories,
+        readme_fetcher: Callable[..., dict[str, Any]] = fetch_reference_readme,
+    ):
         self.discover = discover
         self.readme_fetcher = readme_fetcher
 
-    def analyze(self, target_path: str, problem: str, *, target_repository: str | None = None,
-                top_k: int = 5, max_pages: int = 2, per_page: int = 30,
-                timeout: float = 15.0) -> dict[str, Any]:
+    def analyze(
+        self,
+        target_path: str,
+        problem: str,
+        *,
+        target_repository: str | None = None,
+        top_k: int = 5,
+        max_pages: int = 2,
+        per_page: int = 30,
+        timeout: float = 15.0,
+    ) -> dict[str, Any]:
         if not isinstance(problem, str) or not problem.strip():
             raise ValueError("problem must be non-empty")
         if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= 20:
@@ -238,22 +313,40 @@ class RepoPatternEngine:
         discovery = self.discover(query, timeout=timeout, max_pages=max_pages, per_page=per_page)
         raw = discovery.get("repositories", []) if isinstance(discovery, dict) else []
         candidates = rank_reference_repositories(
-            raw, problem=problem, target_language=primary,
-            target_repository=target_repository, limit=top_k,
+            raw,
+            problem=problem,
+            target_language=primary,
+            target_repository=target_repository,
+            limit=top_k,
         )
         references = []
         for candidate in candidates:
             try:
-                readme = self.readme_fetcher(candidate["full_name"], candidate["default_branch"],
-                                             timeout=timeout)
+                readme = self.readme_fetcher(
+                    candidate["full_name"], candidate["default_branch"], timeout=timeout
+                )
                 patterns = extract_readme_patterns(readme.get("content", ""), source=readme)
-                references.append({**candidate, "readme_status": readme.get("status", "unknown"),
-                                   "patterns": patterns, "pattern_count": len(patterns)})
+                references.append(
+                    {
+                        **candidate,
+                        "readme_status": readme.get("status", "unknown"),
+                        "patterns": patterns,
+                        "pattern_count": len(patterns),
+                    }
+                )
             except (RepoPatternError, ValueError, TypeError) as exc:
-                references.append({**candidate, "readme_status": "unavailable", "patterns": [],
-                                   "pattern_count": 0, "readme_error": str(exc)})
+                references.append(
+                    {
+                        **candidate,
+                        "readme_status": "unavailable",
+                        "patterns": [],
+                        "pattern_count": 0,
+                        "readme_error": str(exc),
+                    }
+                )
         return {
-            "schema_version": 1, "engine": "RepoPattern",
+            "schema_version": 1,
+            "engine": "RepoPattern",
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "target": {
                 "path": audit.get("repository_path"),
@@ -263,17 +356,24 @@ class RepoPatternEngine:
                 "existing_recommendations": audit.get("recommendations", []),
             },
             "problem": problem,
-            "discovery": {"query": query, "source": discovery.get("source", "github-search-api"),
-                          "partial": discovery.get("partial", True),
-                          "pages_fetched": discovery.get("pages_fetched", 0),
-                          "reported_total": discovery.get("total_count_reported"),
-                          "returned_count": discovery.get("returned_count", len(raw)),
-                          "reference_count": len(references)},
+            "discovery": {
+                "query": query,
+                "source": discovery.get("source", "github-search-api"),
+                "partial": discovery.get("partial", True),
+                "pages_fetched": discovery.get("pages_fetched", 0),
+                "reported_total": discovery.get("total_count_reported"),
+                "returned_count": discovery.get("returned_count", len(raw)),
+                "reference_count": len(references),
+            },
             "references": references,
-            "policy": {"target_modified": False, "reference_code_executed": False,
-                       "reference_code_copied": False, "readme_bytes_limit": MAX_README_BYTES,
-                       "license_review_required_before_any_code_reuse": True,
-                       "recommendations_are_advisory": True},
+            "policy": {
+                "target_modified": False,
+                "reference_code_executed": False,
+                "reference_code_copied": False,
+                "readme_bytes_limit": MAX_README_BYTES,
+                "license_review_required_before_any_code_reuse": True,
+                "recommendations_are_advisory": True,
+            },
             "limitations": [
                 "Version 1 searches public GitHub repositories only.",
                 (
@@ -286,8 +386,15 @@ class RepoPatternEngine:
             ],
         }
 
-    def build_forge_plan(self, target_path: str, problem: str, *, provider: str | None = None,
-                         model: str | None = None, **options: Any) -> dict[str, Any]:
+    def build_forge_plan(
+        self,
+        target_path: str,
+        problem: str,
+        *,
+        provider: str | None = None,
+        model: str | None = None,
+        **options: Any,
+    ) -> dict[str, Any]:
         """Feed reference hints into Forge's existing read-only proposal workflow."""
         from repoforge.forge import ForgeWorkflow
         report = self.analyze(target_path, problem, **options)
@@ -312,5 +419,11 @@ class RepoPatternEngine:
         return report
 
 
-__all__ = ["RepoPatternError", "RepoPatternEngine", "build_search_query",
-           "extract_readme_patterns", "fetch_reference_readme", "rank_reference_repositories"]
+__all__ = [
+    "RepoPatternError",
+    "RepoPatternEngine",
+    "build_search_query",
+    "extract_readme_patterns",
+    "fetch_reference_readme",
+    "rank_reference_repositories",
+]
