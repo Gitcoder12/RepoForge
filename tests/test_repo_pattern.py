@@ -1,4 +1,5 @@
 import base64
+import json
 from unittest.mock import Mock
 
 import pytest
@@ -76,13 +77,42 @@ def test_readme_fetch_is_bounded_and_does_not_follow_redirects():
         "html_url": "https://github.com/owner/repo/blob/main/README.md",
     }
     response = Mock(status_code=200)
-    response.json.return_value = payload
+    response.iter_content.return_value = [json.dumps(payload).encode("utf-8")]
     session = Mock()
     session.get.return_value = response
     result = fetch_reference_readme("owner/repo", "main", session=session)
     assert result["content"] == "# Testing\nRun pytest."
     assert result["sha"] == "blob123"
     assert session.get.call_args.kwargs["allow_redirects"] is False
+    assert session.get.call_args.kwargs["stream"] is True
+    response.close.assert_called_once()
+
+
+def test_readme_fetch_rejects_non_object_json_payload():
+    response = Mock(status_code=200)
+    response.iter_content.return_value = [b"[]"]
+    session = Mock()
+    session.get.return_value = response
+
+    with pytest.raises(RepoPatternError, match="invalid or oversized"):
+        fetch_reference_readme("owner/repo", "main", session=session)
+
+    response.close.assert_called_once()
+
+
+def test_readme_fetch_rejects_oversized_stream(monkeypatch):
+    from repoforge import repo_pattern
+
+    monkeypatch.setattr(repo_pattern, "MAX_README_RESPONSE_BYTES", 16)
+    response = Mock(status_code=200)
+    response.iter_content.return_value = [b"x" * 17]
+    session = Mock()
+    session.get.return_value = response
+
+    with pytest.raises(RepoPatternError, match="invalid or oversized"):
+        fetch_reference_readme("owner/repo", "main", session=session)
+
+    response.close.assert_called_once()
 
 
 def test_readme_fetch_rejects_redirects():
