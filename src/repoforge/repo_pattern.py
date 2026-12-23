@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import json
 import os
 import re
 from datetime import datetime, timezone
@@ -16,6 +17,7 @@ from repoforge.repository_intelligence import inspect_repository
 
 API_ROOT = "https://api.github.com"
 MAX_README_BYTES = 120_000
+MAX_README_RESPONSE_BYTES = MAX_README_BYTES * 2 + 16_384
 STOP = {
     "about",
     "after",
@@ -186,38 +188,79 @@ def fetch_reference_readme(
     }
     if credential:
         headers["Authorization"] = f"Bearer {credential}"
+
+    owns_session = session is None
+    client = session if session is not None else requests.Session()
     try:
-        response = (session or requests.Session()).get(
-            url, headers=headers, timeout=timeout, allow_redirects=False
+        response = client.get(
+            url,
+            headers=headers,
+            timeout=timeout,
+            allow_redirects=False,
+            stream=True,
         )
     except requests.RequestException as exc:
+        if owns_session:
+            client.close()
         raise RepoPatternError(f"README request failed: {type(exc).__name__}") from exc
-    if 300 <= response.status_code < 400:
-        raise RepoPatternError("GitHub redirect refused")
-    if response.status_code == 404:
-        return {"status": "not_found", "content": "", "path": None, "sha": None, "html_url": None}
-    if response.status_code == 403:
-        raise RepoPatternError("GitHub denied README access or rate limit was reached")
-    if response.status_code != 200:
-        raise RepoPatternError(f"GitHub README request returned HTTP {response.status_code}")
+
     try:
-        payload = response.json()
-        encoded = payload.get("content", "")
-        if not isinstance(encoded, str) or len(encoded) > MAX_README_BYTES * 2:
-            raise ValueError("README payload exceeds size limit")
-        raw = base64.b64decode(encoded)
-        if len(raw) > MAX_README_BYTES:
-            raise ValueError("README exceeds size limit")
-        text = raw.decode("utf-8", errors="replace")
-    except (ValueError, TypeError, KeyError) as exc:
-        raise RepoPatternError("invalid or oversized GitHub README response") from exc
-    return {
-        "status": "fetched",
-        "content": text,
-        "path": payload.get("path"),
-        "sha": payload.get("sha"),
-        "html_url": payload.get("html_url"),
-    }
+        if 300 <= response.status_code < 400:
+            raise RepoPatternError("GitHub redirect refused")
+        if response.status_code == 404:
+            return {
+                "status": "not_found",
+                "content": "",
+                "path": None,
+                "sha": None,
+                "html_url": None,
+            }
+        if response.status_code == 403:
+            raise RepoPatternError("GitHub denied README access or rate limit was reached")
+        if response.status_code != 200:
+            raise RepoPatternError(f"GitHub README request returned HTTP {response.status_code}")
+
+        body = bytearray()
+        try:
+            for chunk in response.iter_content(chunk_size=8192):
+                if not chunk:
+                    continue
+                body.extend(chunk)
+                if len(body) > MAX_README_RESPONSE_BYTES:
+                    raise ValueError("README response exceeds size limit")
+
+            payload = json.loads(body)
+            if not isinstance(payload, dict):
+                raise ValueError("GitHub README payload must be an object")
+            encoded = payload.get("content", "")
+            if not isinstance(encoded, str):
+                raise ValueError("README content must be base64 text")
+            compact_encoded = "".join(encoded.split())
+            max_encoded_bytes = ((MAX_README_BYTES + 2) // 3) * 4
+            if len(compact_encoded) > max_encoded_bytes:
+                raise ValueError("README payload exceeds size limit")
+            raw = base64.b64decode(compact_encoded, validate=True)
+            if len(raw) > MAX_README_BYTES:
+                raise ValueError("README exceeds size limit")
+            text = raw.decode("utf-8", errors="replace")
+        except requests.RequestException as exc:
+            raise RepoPatternError(
+                f"README response stream failed: {type(exc).__name__}"
+            ) from exc
+        except (ValueError, TypeError, KeyError) as exc:
+            raise RepoPatternError("invalid or oversized GitHub README response") from exc
+
+        return {
+            "status": "fetched",
+            "content": text,
+            "path": payload.get("path"),
+            "sha": payload.get("sha"),
+            "html_url": payload.get("html_url"),
+        }
+    finally:
+        response.close()
+        if owns_session:
+            client.close()
 
 
 def extract_readme_patterns(readme: str, *, source: dict[str, Any]) -> list[dict[str, Any]]:
