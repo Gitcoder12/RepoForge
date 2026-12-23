@@ -244,9 +244,7 @@ def fetch_reference_readme(
                 raise ValueError("README exceeds size limit")
             text = raw.decode("utf-8", errors="replace")
         except requests.RequestException as exc:
-            raise RepoPatternError(
-                f"README response stream failed: {type(exc).__name__}"
-            ) from exc
+            raise RepoPatternError(f"README response stream failed: {type(exc).__name__}") from exc
         except (ValueError, TypeError, KeyError) as exc:
             raise RepoPatternError("invalid or oversized GitHub README response") from exc
 
