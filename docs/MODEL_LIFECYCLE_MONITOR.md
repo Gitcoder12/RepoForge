@@ -84,7 +84,7 @@ python -m repoforge.model_lifecycle --no-write
 python -m repoforge.model_lifecycle --provider openai --provider deepseek --no-write
 ```
 
-The default command reads the reviewed `data/model_lifecycle_notices.json` file and writes a timestamped snapshot to `data/model_lifecycle_snapshot.json`. The initial notice file includes OpenAI's December 11, 2026 API retirements, Groq's August/September 2026 retirements, and DeepSeek's legacy Flash aliases. Past shutdown dates are labelled `shutdown_date_passed_unverified`, not asserted as independently verified shutdowns. The scanner reads only provider model-list endpoints. It does not test chat/completions, Responses, Messages, or GenerateContent inference.
+The default command reads the reviewed `data/model_lifecycle_notices.json` file and writes a timestamped snapshot to `data/model_lifecycle_snapshot.json`. The initial notice file includes OpenAI's December 11, 2026 API retirements, Groq's August/September 2026 retirements, and DeepSeek's legacy Flash aliases. Past shutdown dates are labelled `shutdown_date_passed_unverified`, not asserted as independently verified shutdowns. The scanner reads only provider model-list endpoints. It follows cursor pagination for Anthropic and Gemini with a 20-page ceiling and 2 MiB per-page response limit; the snapshot records pages read and whether pagination completed. It does not test chat/completions, Responses, Messages, or GenerateContent inference.
 
 ## Source-of-truth references
 
