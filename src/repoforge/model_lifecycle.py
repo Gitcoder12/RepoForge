@@ -79,6 +79,51 @@ def _headers(provider: str, api_key: str) -> dict[str, str]:
         headers["Authorization"] = f"Bearer {api_key}"
     return headers
 
+
+def _with_query(url: str, **updates: str) -> str:
+    from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+    parsed = urlsplit(url)
+    query = dict(parse_qsl(parsed.query, keep_blank_values=True))
+    query.update(updates)
+    return urlunsplit((parsed.scheme, parsed.netloc, parsed.path, urlencode(query), ""))
+
+
+def _fetch_catalog_pages(provider: str, spec: dict[str, Any], api_key: str,
+                         timeout: float) -> tuple[list[dict[str, Any]], bool, int]:
+    """Follow documented Anthropic/Gemini cursors with bounded page and byte limits."""
+    url = spec["url"]
+    if provider == "gemini":
+        url = _with_query(url, pageSize="1000")
+    models: dict[str, dict[str, Any]] = {}
+    complete = True
+    pages = 0
+    for page_index in range(20):
+        request = Request(url, headers=_headers(provider, api_key))
+        with urlopen(request, timeout=float(timeout)) as response:
+            raw = response.read(MAX_RESPONSE_BYTES + 1)
+            if len(raw) > MAX_RESPONSE_BYTES:
+                raise ValueError("provider catalog exceeded the response-size limit")
+            payload = json.loads(raw.decode("utf-8"))
+        for row in _model_rows(payload):
+            models[row["model_id"].casefold()] = row
+        pages += 1
+        if provider == "anthropic" and payload.get("has_more") is True:
+            cursor = _safe_text(payload.get("last_id"))
+            if not cursor:
+                complete = False
+                break
+            url = _with_query(spec["url"], limit="1000", after_id=cursor)
+        elif provider == "gemini" and _safe_text(payload.get("nextPageToken")):
+            url = _with_query(
+                spec["url"], pageSize="1000",
+                pageToken=_safe_text(payload.get("nextPageToken"), 2000),
+            )
+        else:
+            break
+    else:
+        complete = False
+    return [models[key] for key in sorted(models)], complete, pages
+
 def scan_provider(provider: str, *, environ: dict[str, str] | None = None,
                   timeout: float = 12.0) -> dict[str, Any]:
     """Read one allowlisted model catalog. This is not an inference/API-key test."""
@@ -96,19 +141,16 @@ def scan_provider(provider: str, *, environ: dict[str, str] | None = None,
             "credential_variable": key_name, "adapter_supported": spec["adapter_supported"],
             "models": [], "checked_at": datetime.now(timezone.utc).isoformat(),
         }
-    request = Request(spec["url"], headers=_headers(provider, api_key))
     checked_at = datetime.now(timezone.utc).isoformat()
     try:
-        with urlopen(request, timeout=float(timeout)) as response:
-            raw = response.read(MAX_RESPONSE_BYTES + 1)
-            if len(raw) > MAX_RESPONSE_BYTES:
-                raise ValueError("provider catalog exceeded the response-size limit")
-            payload = json.loads(raw.decode("utf-8"))
-        models = parse_catalog(provider, payload)
+        models, pagination_complete, pages = _fetch_catalog_pages(
+            provider, spec, api_key, timeout
+        )
         return {
             "provider": provider, "status": "catalog_reachable",
             "credential_variable": key_name, "adapter_supported": spec["adapter_supported"],
             "model_count": len(models), "models": models, "checked_at": checked_at,
+            "pagination_complete": pagination_complete, "pages_read": pages,
         }
     except HTTPError as exc:
         status = {401: "credentials_invalid", 403: "access_restricted",
