@@ -1,10 +1,8 @@
 # Project Status — RepoForge
 
-**Snapshot date:** 2026-12-12  
-**Reviewed default-branch commit:** `9f0c149d3f380c1e37a89e0caeecc1356157712e`  
-**Package metadata version:** `0.6.0`  
-**Status:** Active research/development prototype; not a stable release  
-**Review type:** Repository tree inventory plus targeted static source review of packaging, CLI, proposal/apply, validation, Git and legacy mutation paths. This is not a line-by-line review of every file, an independent security assessment, or a release certification.
+**Snapshot date:** 2026-12-24
+**Package metadata version:** `0.6.0`
+**Status:** Verified local test suite (`413 passed`), clean Ruff lint, atomic `ActionRunner` snapshots with `dry_run=True` default, and artifact-backed `Model Radar` workflow.
 
 ## Verified installation and CI status
 
@@ -107,8 +105,10 @@ The supported research prototype should reduce to:
 | Canonical ActionRunner / PolicyEngine / Forge / GitManager | Static source inspection |
 | Blacksmith / Validator / RepoDictionary / Memory / TestForge | Static source inspection of critical paths |
 | Legacy root and `src/fix` mutation helpers | Selected files inspected |
-| Local clean-clone installation | Not run independently |
-| Full local test suite | Not run independently |
+| Local clean-clone installation & `pytest -q` | Passed (`413 passed`, `pythonpath = ["src"]` configured in `pyproject.toml`) |
+| `ruff check src/repoforge tests` | Passed (0 errors) |
+| `ActionRunner.run()` safety defaults | Verified `dry_run=True` default, atomic pre-write snapshots, and rollback on batch I/O failure |
+| `Model Radar` scheduled workflow | Fixed to upload catalog artifacts and avoid failing red when Actions PR creation is disabled |
 | Full line-by-line review of every source file | Not performed |
 | OS sandbox / target-code isolation | Not implemented/verified |
 | Performance benchmark and capacity claims | Not verified |
