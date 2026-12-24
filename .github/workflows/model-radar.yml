@@ -21,7 +21,14 @@ jobs:
         env:
           PYTHONPATH: src
         run: python -m repoforge.model_discovery --output data/discovered_models.json
+      - name: Upload discovered model catalog artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: repoforge-discovered-models
+          path: data/discovered_models.json
+          if-no-files-found: error
       - name: Propose catalog updates
+        if: ${{ vars.ENABLE_AUTOMATED_PRS == 'true' }}
         uses: peter-evans/create-pull-request@v7
         with:
           commit-message: "chore(models): refresh discovered model catalog"
@@ -34,3 +41,7 @@ jobs:
           branch: automation/model-catalog-refresh
           delete-branch: true
           add-paths: data/discovered_models.json
+      - name: Record artifact-only status when automated PRs are not enabled
+        if: ${{ vars.ENABLE_AUTOMATED_PRS != 'true' }}
+        run: |
+          echo "Catalog artifact uploaded. To also open automated PRs, enable Actions PR creation in repository settings and set repository variable ENABLE_AUTOMATED_PRS=true." >> "$GITHUB_STEP_SUMMARY"

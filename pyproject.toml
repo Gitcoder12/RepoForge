@@ -40,6 +40,7 @@ include = ["repoforge*", "utils*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]
 addopts = "-ra --import-mode=importlib"
 
 [tool.ruff]
