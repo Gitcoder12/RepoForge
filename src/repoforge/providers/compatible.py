@@ -7,9 +7,11 @@ from typing import Any, AsyncGenerator
 
 from repoforge.base import BaseProvider
 from repoforge.providers.errors import (
+    ProviderAccessRestrictedError,
     ProviderAuthenticationError,
     ProviderConfigurationError,
     ProviderConnectionError,
+    ProviderModelUnavailableError,
     ProviderRateLimitError,
     ProviderRequestError,
     ProviderResponseError,
@@ -138,7 +140,19 @@ class OpenAICompatibleProvider(BaseProvider):
                     f"{self.provider_name} rate limit or quota exhausted. "
                     "No automatic provider switch or retry was attempted."
                 ) from exc
-            if error_name == "AuthenticationError" or status_code in (401, 403):
+            if status_code in (404, 410) or error_name == "NotFoundError":
+                raise ProviderModelUnavailableError(
+                    f"{self.provider_name} could not find or serve model {model!r}. "
+                    "The model may be retired or unavailable to this account; verify the "
+                    "provider's current model catalog. No fallback was attempted."
+                ) from exc
+            if status_code == 403:
+                raise ProviderAccessRestrictedError(
+                    f"{self.provider_name} denied access to the selected model or capability. "
+                    "Check account entitlements and applicable provider policies. "
+                    "No proxy or provider switch was attempted."
+                ) from exc
+            if error_name == "AuthenticationError" or status_code == 401:
                 raise ProviderAuthenticationError(
                     f"{self.provider_name} rejected its credentials."
                 ) from exc
