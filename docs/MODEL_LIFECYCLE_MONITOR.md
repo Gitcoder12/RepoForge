@@ -31,7 +31,11 @@ Azure Foundry is deployment/account-specific and requires a separately configure
 - `catalog_reachable`: model-list endpoint returned a valid list.
 - `catalog_present`: exact model ID appears in that list; inference still unverified.
 - `not_listed`: expected ID absent; investigate provider scope, pagination, region, permissions and official notices.
-- `deprecated` / `shutdown`: only assign from an explicit provider notice with an effective date and source URL.
+- `deprecated`: an explicit provider notice exists with a future shutdown date.
+- `shutdown_date_passed_unverified`: the published shutdown date has passed, but the monitor has not independently proven that inference is rejected.
+- `shutdown_confirmed`: only use when an official source explicitly confirms completed shutdown.
+- `legacy_alias`: provider documents an old alias as redirected/replaced while it may still be accepted.
+- `no_notice_recorded`: no curated notice is present; this is not proof that the model is active.
 - `live_tested`: one real inference request completed with the selected account, exact ID and settings.
 - `benchmark_tested`: reproducible workload evaluation completed with recorded prompt/version, metrics and sample size.
 
@@ -80,7 +84,7 @@ python -m repoforge.model_lifecycle --no-write
 python -m repoforge.model_lifecycle --provider openai --provider deepseek --no-write
 ```
 
-The default command writes a timestamped snapshot to `data/model_lifecycle_snapshot.json`. The scanner reads only provider model-list endpoints. It does not test chat/completions, Responses, Messages, or GenerateContent inference.
+The default command reads the reviewed `data/model_lifecycle_notices.json` file and writes a timestamped snapshot to `data/model_lifecycle_snapshot.json`. The initial notice file includes OpenAI's December 11, 2026 API retirements, Groq's August/September 2026 retirements, and DeepSeek's legacy Flash aliases. Past shutdown dates are labelled `shutdown_date_passed_unverified`, not asserted as independently verified shutdowns. The scanner reads only provider model-list endpoints. It does not test chat/completions, Responses, Messages, or GenerateContent inference.
 
 ## Source-of-truth references
 
