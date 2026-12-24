@@ -675,3 +675,15 @@ Publish reproducible before/after metrics, exact tools and versions, test outcom
 ## Demos
 
 Run the isolated approved-write example from a disposable Git repository: [docs/DEMOS.md](docs/DEMOS.md). The current example demonstrates the local ActionRunner boundary, not the planned autonomous cross-repository hook/chain workflow.
+
+## RepoPattern — learn from relevant repositories
+
+RepoPattern discovers public reference repositories related to a target project's improvement goal, extracts source-linked engineering hints from their README files, and can pass those hints into Forge's read-only proposal workflow.
+
+```bash
+repoforge pattern ./my-project "improve testing and CI reliability"
+repoforge pattern ./my-project "improve testing" --forge-plan
+```
+
+Reference code is never executed or copied. Results include provenance, partial-search status, and confidence limits. See [RepoPattern documentation](docs/REPO_PATTERN.md).
+

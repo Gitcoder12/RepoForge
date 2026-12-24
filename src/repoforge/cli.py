@@ -971,6 +971,64 @@ def repos_command(
     typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
 
 
+@app.command("pattern")
+def pattern_command(
+    repo_path: Path = typer.Argument(
+        Path("."),
+        exists=True,
+        file_okay=False,
+        readable=True,
+        help="Local target repository to improve.",
+    ),
+    problem: str = typer.Argument(..., help="What should RepoForge improve?"),
+    target_repository: str | None = typer.Option(
+        None, "--target-repository", help="Optional owner/name to exclude from reference search."
+    ),
+    top_k: int = typer.Option(5, "--top", min=1, max=20),
+    max_pages: int = typer.Option(2, "--max-pages", min=1, max=5),
+    per_page: int = typer.Option(30, "--per-page", min=1, max=100),
+    timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
+    forge_plan: bool = typer.Option(
+        False,
+        "--forge-plan",
+        help="Pass discovered patterns into Forge's read-only proposal workflow.",
+    ),
+    provider: str | None = typer.Option(
+        None,
+        "--provider",
+        help="Optional model provider for a proposal; changes are never applied.",
+    ),
+    model: str | None = typer.Option(None, "--model", help="Optional model name."),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Optional JSON report path."),
+) -> None:
+    """Discover relevant public repositories and adapt their documented patterns to a target."""
+    from repoforge.repo_pattern import RepoPatternEngine
+
+    engine = RepoPatternEngine()
+    options = {
+        "target_repository": target_repository,
+        "top_k": top_k,
+        "max_pages": max_pages,
+        "per_page": per_page,
+        "timeout": timeout,
+    }
+    try:
+        if forge_plan or provider or model:
+            report = engine.build_forge_plan(
+                str(repo_path), problem, provider=provider, model=model, **options
+            )
+        else:
+            report = engine.analyze(str(repo_path), problem, **options)
+        rendered = json.dumps(report, indent=2, ensure_ascii=False, default=str)
+        if output is not None:
+            _write_json_report(output, report)
+            typer.echo(f"RepoPattern report written to {output.expanduser()}")
+        typer.echo(rendered)
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"RepoPattern failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+
 @app.command("models")
 def models_command(
     catalog: Path = typer.Option(
