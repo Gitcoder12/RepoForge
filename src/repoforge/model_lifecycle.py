@@ -172,6 +172,97 @@ def save_snapshot(path: str | Path, snapshot: dict[str, Any]) -> Path:
     os.replace(temporary, target)
     return target
 
+
+OFFICIAL_NOTICE_HOSTS = {
+    "openai": {"developers.openai.com"},
+    "anthropic": {"platform.claude.com", "docs.anthropic.com"},
+    "gemini": {"ai.google.dev", "cloud.google.com", "docs.cloud.google.com"},
+    "deepseek": {"api-docs.deepseek.com"},
+    "groq": {"console.groq.com"},
+    "openrouter": {"openrouter.ai"},
+    "mistral": {"docs.mistral.ai"},
+    "xai": {"docs.x.ai"},
+    "ollama": {"github.com"},
+}
+
+def load_notices(path: str | Path) -> list[dict[str, Any]]:
+    """Load manually reviewed lifecycle notices from official provider sources."""
+    target = Path(path).expanduser()
+    if not target.exists():
+        return []
+    payload = json.loads(target.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict) or payload.get("schema_version") != SCHEMA_VERSION:
+        raise ValueError(f"unsupported lifecycle notice format: {target}")
+    notices = payload.get("notices")
+    if not isinstance(notices, list):
+        raise ValueError("lifecycle notice file must contain a notices list")
+    for notice in notices:
+        if not isinstance(notice, dict):
+            raise ValueError("each lifecycle notice must be an object")
+        provider = notice.get("provider")
+        model_id = _safe_text(notice.get("model_id"))
+        status = notice.get("status")
+        source_url = _safe_text(notice.get("source_url"), 1000)
+        if provider not in PROVIDERS or not model_id or status not in {"deprecated", "legacy_alias", "shutdown_confirmed"}:
+            raise ValueError("lifecycle notice has invalid provider, model_id or status")
+        from urllib.parse import urlparse
+        parsed = urlparse(source_url)
+        if parsed.scheme != "https" or parsed.hostname not in OFFICIAL_NOTICE_HOSTS[provider]:
+            raise ValueError("lifecycle notice source must use the provider's official HTTPS domain")
+        shutdown_date = notice.get("shutdown_date")
+        if shutdown_date is not None:
+            datetime.strptime(shutdown_date, "%Y-%m-%d")
+        if status == "deprecated" and shutdown_date is None:
+            raise ValueError("deprecated lifecycle notices require a shutdown_date")
+    return notices
+
+def apply_lifecycle_notices(snapshot: dict[str, Any], notices: list[dict[str, Any]],
+                            *, today: str | None = None) -> dict[str, Any]:
+    """Annotate exact model IDs from explicit notices; never auto-migrate them."""
+    import copy
+    result = copy.deepcopy(snapshot)
+    day = today or datetime.now(timezone.utc).date().isoformat()
+    by_key = {(n["provider"], n["model_id"].casefold()): n for n in notices}
+    result["lifecycle_notices"] = []
+    for provider_scan in result.get("providers", []):
+        provider = provider_scan.get("provider")
+        for model in provider_scan.get("models", []):
+            notice = by_key.get((provider, model.get("model_id", "").casefold()))
+            if not notice:
+                model["lifecycle"] = {"status": "no_notice_recorded"}
+                continue
+            status = notice["status"]
+            if status == "deprecated" and notice["shutdown_date"] < day:
+                status = "shutdown_date_passed_unverified"
+            model["lifecycle"] = {
+                "status": status,
+                "announced_at": notice.get("announced_at"),
+                "shutdown_date": notice.get("shutdown_date"),
+                "replacement_model_id": notice.get("replacement_model_id"),
+                "source_url": notice["source_url"],
+            }
+            result["lifecycle_notices"].append({
+                "provider": provider, "model_id": model["model_id"],
+                **model["lifecycle"],
+            })
+    # Preserve notices for models absent from the current catalog too.
+    known = {(row["provider"], row["model_id"].casefold()) for row in result["lifecycle_notices"]}
+    for notice in notices:
+        key = (notice["provider"], notice["model_id"].casefold())
+        if key not in known:
+            status = notice["status"]
+            if status == "deprecated" and notice["shutdown_date"] < day:
+                status = "shutdown_date_passed_unverified"
+            result["lifecycle_notices"].append({
+                "provider": notice["provider"], "model_id": notice["model_id"],
+                "status": status, "announced_at": notice.get("announced_at"),
+                "shutdown_date": notice.get("shutdown_date"),
+                "replacement_model_id": notice.get("replacement_model_id"),
+                "source_url": notice["source_url"],
+                "catalog_presence": "not_checked_or_not_listed",
+            })
+    return result
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Inspect provider model catalogs without inference calls.")
     parser.add_argument("--provider", action="append", choices=sorted(PROVIDERS),
@@ -179,8 +270,10 @@ def main() -> int:
     parser.add_argument("--timeout", type=float, default=12.0)
     parser.add_argument("--output", default="data/model_lifecycle_snapshot.json")
     parser.add_argument("--no-write", action="store_true")
+    parser.add_argument("--notices", default="data/model_lifecycle_notices.json")
     args = parser.parse_args()
     snapshot = build_snapshot(args.provider, timeout=args.timeout)
+    snapshot = apply_lifecycle_notices(snapshot, load_notices(args.notices))
     if not args.no_write:
         save_snapshot(args.output, snapshot)
     print(json.dumps(snapshot, indent=2, sort_keys=True))
