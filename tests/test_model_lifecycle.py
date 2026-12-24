@@ -3,7 +3,7 @@ from __future__ import annotations
 import importlib
 import json
 from io import BytesIO
-from urllib.error import HTTPError, URLError
+from urllib.error import HTTPError
 
 import pytest
 
