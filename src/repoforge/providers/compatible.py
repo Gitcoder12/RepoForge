@@ -150,7 +150,7 @@ class OpenAICompatibleProvider(BaseProvider):
                 raise ProviderAccessRestrictedError(
                     f"{self.provider_name} denied access to the selected model or capability. "
                     "Check account entitlements and applicable provider policies. "
-                    "No proxy or provider switch was attempted."
+                    "No proxy or provider switch was attempted. No fallback was attempted."
                 ) from exc
             if error_name == "AuthenticationError" or status_code == 401:
                 raise ProviderAuthenticationError(
