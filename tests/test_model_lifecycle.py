@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib
 import json
 from io import BytesIO
 from urllib.error import HTTPError, URLError
@@ -45,7 +46,8 @@ def test_parser_rejects_unknown_or_malformed_catalogs():
 def test_missing_credentials_are_reported_without_network(monkeypatch):
     def should_not_call(*args, **kwargs):
         raise AssertionError("network should not be called")
-    monkeypatch.setattr("repoforge.model_lifecycle", "urlopen", should_not_call)
+    monitor_module = importlib.import_module("repoforge.model_lifecycle")
+    monkeypatch.setattr(monitor_module, "urlopen", should_not_call)
     result = scan_provider("openai", environ={})
     assert result["status"] == "credentials_missing"
     assert result["models"] == []
@@ -54,7 +56,8 @@ def test_missing_credentials_are_reported_without_network(monkeypatch):
 def test_provider_403_is_access_restricted_and_response_body_is_not_logged(monkeypatch):
     def denied(*args, **kwargs):
         raise HTTPError("https://provider.invalid/models", 403, "denied", hdrs=None, fp=BytesIO(b"secret"))
-    monkeypatch.setattr("repoforge.model_lifecycle", "urlopen", denied)
+    monitor_module = importlib.import_module("repoforge.model_lifecycle")
+    monkeypatch.setattr(monitor_module, "urlopen", denied)
     result = scan_provider("openai", environ={"OPENAI_API_KEY": "top-secret"})
     assert result["status"] == "access_restricted"
     assert "top-secret" not in json.dumps(result)
@@ -64,7 +67,8 @@ def test_provider_403_is_access_restricted_and_response_body_is_not_logged(monke
 def test_provider_404_is_endpoint_failure_not_model_retirement(monkeypatch):
     def missing(*args, **kwargs):
         raise HTTPError("https://provider.invalid/models", 404, "missing", hdrs=None, fp=BytesIO())
-    monkeypatch.setattr("repoforge.model_lifecycle", "urlopen", missing)
+    monitor_module = importlib.import_module("repoforge.model_lifecycle")
+    monkeypatch.setattr(monitor_module, "urlopen", missing)
     result = scan_provider("openai", environ={"OPENAI_API_KEY": "test"})
     assert result["status"] == "catalog_endpoint_not_found"
 
