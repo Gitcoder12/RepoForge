@@ -1,0 +1,149 @@
+{
+  "schema_version": 1,
+  "notices": [
+    {
+      "provider": "openai",
+      "model_id": "gpt-5",
+      "status": "deprecated",
+      "announced_at": "2026-06-11",
+      "shutdown_date": "2026-12-11",
+      "replacement_model_id": "gpt-6.2-sol",
+      "source_url": "https://developers.openai.com/api/docs/deprecations"
+    },
+    {
+      "provider": "openai",
+      "model_id": "gpt-5-2025-08-07",
+      "status": "deprecated",
+      "announced_at": "2026-06-11",
+      "shutdown_date": "2026-12-11",
+      "replacement_model_id": "gpt-6.2-sol",
+      "source_url": "https://developers.openai.com/api/docs/deprecations"
+    },
+    {
+      "provider": "openai",
+      "model_id": "gpt-5-mini",
+      "status": "deprecated",
+      "announced_at": "2026-06-11",
+      "shutdown_date": "2026-12-11",
+      "replacement_model_id": "gpt-6.1-terra",
+      "source_url": "https://developers.openai.com/api/docs/deprecations"
+    },
+    {
+      "provider": "openai",
+      "model_id": "gpt-5-mini-2025-08-07",
+      "status": "deprecated",
+      "announced_at": "2026-06-11",
+      "shutdown_date": "2026-12-11",
+      "replacement_model_id": "gpt-6.1-terra",
+      "source_url": "https://developers.openai.com/api/docs/deprecations"
+    },
+    {
+      "provider": "openai",
+      "model_id": "gpt-5-nano",
+      "status": "deprecated",
+      "announced_at": "2026-06-11",
+      "shutdown_date": "2026-12-11",
+      "replacement_model_id": "gpt-6-luna",
+      "source_url": "https://developers.openai.com/api/docs/deprecations"
+    },
+    {
+      "provider": "openai",
+      "model_id": "gpt-5-nano-2025-08-07",
+      "status": "deprecated",
+      "announced_at": "2026-06-11",
+      "shutdown_date": "2026-12-11",
+      "replacement_model_id": "gpt-6-luna",
+      "source_url": "https://developers.openai.com/api/docs/deprecations"
+    },
+    {
+      "provider": "openai",
+      "model_id": "o3",
+      "status": "deprecated",
+      "announced_at": "2026-06-11",
+      "shutdown_date": "2026-12-11",
+      "replacement_model_id": "gpt-6.2-sol",
+      "source_url": "https://developers.openai.com/api/docs/deprecations"
+    },
+    {
+      "provider": "openai",
+      "model_id": "o3-2025-04-16",
+      "status": "deprecated",
+      "announced_at": "2026-06-11",
+      "shutdown_date": "2026-12-11",
+      "replacement_model_id": "gpt-6.2-sol",
+      "source_url": "https://developers.openai.com/api/docs/deprecations"
+    },
+    {
+      "provider": "openai",
+      "model_id": "o3-pro",
+      "status": "deprecated",
+      "announced_at": "2026-06-11",
+      "shutdown_date": "2026-12-11",
+      "replacement_model_id": "gpt-6.2-sol",
+      "source_url": "https://developers.openai.com/api/docs/deprecations"
+    },
+    {
+      "provider": "openai",
+      "model_id": "o3-pro-2025-06-10",
+      "status": "deprecated",
+      "announced_at": "2026-06-11",
+      "shutdown_date": "2026-12-11",
+      "replacement_model_id": "gpt-6.2-sol",
+      "source_url": "https://developers.openai.com/api/docs/deprecations"
+    },
+    {
+      "provider": "groq",
+      "model_id": "groq/compound",
+      "status": "deprecated",
+      "announced_at": "2026-08-24",
+      "shutdown_date": "2026-09-21",
+      "replacement_model_id": null,
+      "source_url": "https://console.groq.com/docs/deprecations"
+    },
+    {
+      "provider": "groq",
+      "model_id": "groq/compound-mini",
+      "status": "deprecated",
+      "announced_at": "2026-08-24",
+      "shutdown_date": "2026-09-21",
+      "replacement_model_id": null,
+      "source_url": "https://console.groq.com/docs/deprecations"
+    },
+    {
+      "provider": "groq",
+      "model_id": "llama-3.1-8b-instant",
+      "status": "deprecated",
+      "announced_at": "2026-06-17",
+      "shutdown_date": "2026-08-16",
+      "replacement_model_id": "openai/gpt-oss-20b",
+      "source_url": "https://console.groq.com/docs/deprecations"
+    },
+    {
+      "provider": "groq",
+      "model_id": "llama-3.3-70b-versatile",
+      "status": "deprecated",
+      "announced_at": "2026-06-17",
+      "shutdown_date": "2026-08-16",
+      "replacement_model_id": "openai/gpt-oss-120b",
+      "source_url": "https://console.groq.com/docs/deprecations"
+    },
+    {
+      "provider": "deepseek",
+      "model_id": "deepseek-v4-flash",
+      "status": "legacy_alias",
+      "announced_at": "2026-12-14",
+      "shutdown_date": null,
+      "replacement_model_id": "deepseek-flash",
+      "source_url": "https://api-docs.deepseek.com/quick_start/pricing/"
+    },
+    {
+      "provider": "deepseek",
+      "model_id": "deepseek-v4-flash-vision-exp",
+      "status": "legacy_alias",
+      "announced_at": "2026-12-14",
+      "shutdown_date": null,
+      "replacement_model_id": "deepseek-flash",
+      "source_url": "https://api-docs.deepseek.com/quick_start/pricing/"
+    }
+  ]
+}
