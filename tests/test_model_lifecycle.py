@@ -1,0 +1,86 @@
+from __future__ import annotations
+
+import json
+from io import BytesIO
+from urllib.error import HTTPError, URLError
+
+import pytest
+
+from repoforge.model_lifecycle import (
+    PROVIDERS,
+    build_snapshot,
+    compare_expected_models,
+    parse_catalog,
+    scan_provider,
+    save_snapshot,
+)
+
+
+def test_provider_registry_has_only_fixed_https_catalogs_except_local_ollama():
+    for name, spec in PROVIDERS.items():
+        if name == "ollama":
+            assert spec["url"].startswith("http://127.0.0.1/")
+        else:
+            assert spec["url"].startswith("https://")
+
+
+@pytest.mark.parametrize("provider,payload,expected", [
+    ("openai", {"data": [{"id": "gpt-example", "owned_by": "openai"}]}, "gpt-example"),
+    ("anthropic", {"data": [{"id": "claude-example", "display_name": "Claude Example"}]}, "claude-example"),
+    ("gemini", {"models": [{"name": "models/gemini-example"}]}, "models/gemini-example"),
+    ("ollama", {"models": [{"name": "qwen-local:latest"}]}, "qwen-local:latest"),
+])
+def test_catalog_parser_keeps_exact_ids(provider, payload, expected):
+    rows = parse_catalog(provider, payload)
+    assert [row["model_id"] for row in rows] == [expected]
+
+
+def test_parser_rejects_unknown_or_malformed_catalogs():
+    with pytest.raises(ValueError):
+        parse_catalog("unknown", {"data": []})
+    with pytest.raises(ValueError):
+        parse_catalog("openai", {"unexpected": []})
+
+
+def test_missing_credentials_are_reported_without_network(monkeypatch):
+    def should_not_call(*args, **kwargs):
+        raise AssertionError("network should not be called")
+    monkeypatch.setattr("repoforge.model_lifecycle", "urlopen", should_not_call)
+    result = scan_provider("openai", environ={})
+    assert result["status"] == "credentials_missing"
+    assert result["models"] == []
+
+
+def test_provider_403_is_access_restricted_and_response_body_is_not_logged(monkeypatch):
+    def denied(*args, **kwargs):
+        raise HTTPError("https://provider.invalid/models", 403, "denied", hdrs=None, fp=BytesIO(b"secret"))
+    monkeypatch.setattr("repoforge.model_lifecycle", "urlopen", denied)
+    result = scan_provider("openai", environ={"OPENAI_API_KEY": "top-secret"})
+    assert result["status"] == "access_restricted"
+    assert "top-secret" not in json.dumps(result)
+    assert "secret" not in json.dumps(result)
+
+
+def test_provider_404_is_endpoint_failure_not_model_retirement(monkeypatch):
+    def missing(*args, **kwargs):
+        raise HTTPError("https://provider.invalid/models", 404, "missing", hdrs=None, fp=BytesIO())
+    monkeypatch.setattr("repoforge.model_lifecycle", "urlopen", missing)
+    result = scan_provider("openai", environ={"OPENAI_API_KEY": "test"})
+    assert result["status"] == "catalog_endpoint_not_found"
+
+
+def test_catalog_absence_does_not_claim_retirement():
+    scan = {"models": [{"model_id": "model-a"}]}
+    result = compare_expected_models(scan, ["model-a", "model-b"])
+    assert result == [
+        {"model_id": "model-a", "status": "catalog_present"},
+        {"model_id": "model-b", "status": "not_listed"},
+    ]
+
+
+def test_snapshot_writer_is_atomic_and_versioned(tmp_path):
+    path = tmp_path / "snapshot.json"
+    snapshot = build_snapshot(["openai"], environ={})
+    save_snapshot(path, snapshot)
+    assert json.loads(path.read_text())["schema_version"] == 1
+    assert not path.with_name("snapshot.json.tmp").exists()
