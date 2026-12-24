@@ -97,7 +97,7 @@ def _fetch_catalog_pages(provider: str, spec: dict[str, Any], api_key: str,
     models: dict[str, dict[str, Any]] = {}
     complete = True
     pages = 0
-    for page_index in range(20):
+    for _ in range(20):
         request = Request(url, headers=_headers(provider, api_key))
         with urlopen(request, timeout=float(timeout)) as response:
             raw = response.read(MAX_RESPONSE_BYTES + 1)
