@@ -29,10 +29,12 @@ from repoforge.blacksmith import SKIP_DIRS, Blacksmith
 from repoforge.dictionary import CodebaseIndexer
 from repoforge.plan_digest import (
     build_checkpoint_manifest,
+    compute_bytes_sha256,
     compute_file_sha256,
     compute_plan_digest,
     verify_plan_approval,
 )
+from repoforge.policy import PolicyEngine
 from repoforge.scaffolder import VALID_TEMPLATES, scaffold_repository
 from repoforge.target_workspace import create_repair_branch
 from repoforge.testing import TestForge
@@ -40,6 +42,8 @@ from repoforge.validator import Validator
 
 REPOBOX_SCHEMA_VERSION = "1.0"
 _PROJECT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+_CHECKPOINT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
+_DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 _IMPORT_SKIP_DIRS = SKIP_DIRS - {".git"}
 
 
@@ -79,6 +83,60 @@ def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
+        os.replace(tmp_path, path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
+def validate_checkpoint_id(checkpoint_id: str) -> str:
+    """Validate a RepoBox checkpoint identifier against path traversal."""
+    cleaned = checkpoint_id.strip()
+    if (
+        not cleaned
+        or cleaned in {".", ".."}
+        or "/" in cleaned
+        or "\\" in cleaned
+        or not _CHECKPOINT_ID_RE.match(cleaned)
+    ):
+        raise ValueError(
+            "checkpoint_id must be 1-81 safe characters (alphanumeric, '.', '_', '-') "
+            "and must not contain path separators"
+        )
+    return cleaned
+
+
+def validate_plan_digest(digest: str) -> str:
+    """Validate a 64-character lowercase hex SHA-256 plan digest."""
+    cleaned = digest.strip().lower()
+    if not _DIGEST_RE.match(cleaned):
+        raise ValueError("plan digest must be a 64-character hexadecimal SHA-256 string")
+    return cleaned
+
+
+def _git_current_branch(repo_dir: Path) -> str | None:
+    if not (repo_dir / ".git").exists():
+        return None
+    res = subprocess.run(
+        ["git", "branch", "--show-current"],
+        cwd=repo_dir,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    return res.stdout.strip() if res.returncode == 0 and res.stdout.strip() else None
+
+
+def _atomic_write_bytes(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".tmp-", suffix=".bin", dir=path.parent)
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
         os.replace(tmp_path, path)
     except Exception:
         tmp_path.unlink(missing_ok=True)
@@ -366,48 +424,179 @@ class RepoBox:
         self,
         project_id: str,
         actions: list[dict[str, Any]],
+        *,
+        repair_task: str | None = None,
+        persist: bool = True,
     ) -> dict[str, Any]:
         """Build a reviewable diff and cryptographic SHA-256 plan digest without mutating files."""
+        if not actions:
+            raise ValueError("actions must contain at least one modification")
         ws = self.workspace_path(project_id)
+        project_dir = self._project_dir(project_id)
+        if repair_task is not None:
+            self.prepare_repair_branch(project_id, repair_task)
+
         base_sha = _git_head_sha(ws)
+        branch = _git_current_branch(ws)
         before_hashes: dict[str, str | None] = {}
         diffs: dict[str, str] = {}
+        normalized_actions: list[dict[str, Any]] = []
 
         for action in actions:
-            rel = str(action["file"]).replace("\\", "/")
-            target = (ws / rel).resolve()
+            if not isinstance(action, dict):
+                raise ValueError("each action must be a JSON object")
+            rel_norm = PolicyEngine._normalize_path(action.get("file"))
+            if rel_norm is None:
+                raise ValueError(f"Invalid or unsafe action path: {action.get('file')!r}")
+            lexical_target = ws / rel_norm
+            target = lexical_target.resolve()
             try:
                 target.relative_to(ws.resolve())
             except ValueError as exc:
-                raise ValueError(f"Action path escapes workspace: {rel}") from exc
-            before_hashes[rel] = compute_file_sha256(target)
+                raise ValueError(f"Action path escapes workspace: {rel_norm}") from exc
+            if target != lexical_target:
+                raise PermissionError(f"Symlink traversal detected for action path: {rel_norm}")
+
+            action_copy = dict(action)
+            action_copy["file"] = rel_norm
+            normalized_actions.append(action_copy)
+
+            before_hashes[rel_norm] = compute_file_sha256(target)
             old_text = (
                 target.read_text(encoding="utf-8", errors="replace") if target.exists() else ""
             )
-            new_text = str(action.get("content", ""))
-            diffs[rel] = "".join(
+            new_text = str(action_copy.get("content", ""))
+            diffs[rel_norm] = "".join(
                 difflib.unified_diff(
                     old_text.splitlines(keepends=True),
                     new_text.splitlines(keepends=True),
-                    fromfile=f"a/{rel}",
-                    tofile=f"b/{rel}",
+                    fromfile=f"a/{rel_norm}",
+                    tofile=f"b/{rel_norm}",
                 )
             )
 
         digest = compute_plan_digest(
             base_git_sha=base_sha,
-            actions=actions,
+            actions=normalized_actions,
             before_hashes=before_hashes,
         )
-        return {
+        proposal = {
             "schema_version": REPOBOX_SCHEMA_VERSION,
-            "project_id": project_id,
+            "project_id": validate_project_id(project_id),
+            "created_at_utc": _utc_now(),
+            "branch": branch,
             "base_git_sha": base_sha,
             "plan_digest": digest,
-            "actions": actions,
+            "actions": normalized_actions,
             "before_hashes": before_hashes,
             "diffs": diffs,
         }
+        if persist:
+            proposals_dir = project_dir / "proposals"
+            _atomic_write_json(proposals_dir / f"{digest}.json", proposal)
+            _atomic_write_json(
+                proposals_dir / "latest.json",
+                {
+                    "schema_version": REPOBOX_SCHEMA_VERSION,
+                    "plan_digest": digest,
+                    "created_at_utc": proposal["created_at_utc"],
+                },
+            )
+        return proposal
+
+    def get_proposal(self, project_id: str, digest: str | None = None) -> dict[str, Any]:
+        """Load a persisted proposal by digest, or the latest proposal if digest is omitted."""
+        self.workspace_path(project_id)
+        project_dir = self._project_dir(project_id)
+        proposals_dir = project_dir / "proposals"
+        if digest is None:
+            latest_path = proposals_dir / "latest.json"
+            if not latest_path.is_file():
+                raise FileNotFoundError(
+                    f"No saved modification proposals found for project {project_id!r}"
+                )
+            latest_meta = json.loads(latest_path.read_text(encoding="utf-8"))
+            target_digest = validate_plan_digest(str(latest_meta["plan_digest"]))
+        else:
+            target_digest = validate_plan_digest(digest)
+        proposal_path = (proposals_dir / f"{target_digest}.json").resolve()
+        try:
+            proposal_path.relative_to(proposals_dir.resolve())
+        except ValueError as exc:
+            raise ValueError(f"Proposal path escapes RepoBox: {target_digest}") from exc
+        if not proposal_path.is_file():
+            raise FileNotFoundError(
+                f"Proposal {target_digest!r} not found for project {project_id!r}"
+            )
+        payload = json.loads(proposal_path.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError(f"Corrupted proposal payload: {proposal_path}")
+        return payload
+
+    def get_diff(
+        self,
+        project_id: str,
+        *,
+        digest: str | None = None,
+        checkpoint_id: str | None = None,
+    ) -> dict[str, Any]:
+        """Return unified diff details for a saved proposal or checkpoint."""
+        if digest is not None and checkpoint_id is not None:
+            raise ValueError("Specify either digest or checkpoint_id, not both")
+        self.workspace_path(project_id)
+        project_dir = self._project_dir(project_id)
+
+        if checkpoint_id is not None:
+            chk_id = validate_checkpoint_id(checkpoint_id)
+            snapshots_root = (project_dir / "snapshots").resolve()
+            chk_dir = (snapshots_root / chk_id).resolve()
+            try:
+                chk_dir.relative_to(snapshots_root)
+            except ValueError as exc:
+                raise ValueError(f"checkpoint_id escapes snapshots: {checkpoint_id!r}") from exc
+            manifest_path = chk_dir / "manifest.json"
+            if not manifest_path.is_file():
+                raise FileNotFoundError(
+                    f"Checkpoint {chk_id!r} not found for project {project_id!r}"
+                )
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            patch_path = chk_dir / "diff.patch"
+            patch_text = patch_path.read_text(encoding="utf-8") if patch_path.is_file() else ""
+            return {
+                "schema_version": REPOBOX_SCHEMA_VERSION,
+                "source": "checkpoint",
+                "project_id": validate_project_id(project_id),
+                "checkpoint_id": chk_id,
+                "plan_digest": manifest.get("plan_digest"),
+                "base_git_sha": manifest.get("base_git_sha"),
+                "touched_paths": manifest.get("touched_paths", []),
+                "unified_diff": patch_text,
+            }
+
+        proposal = self.get_proposal(project_id, digest=digest)
+        diffs = dict(proposal.get("diffs", {}))
+        return {
+            "schema_version": REPOBOX_SCHEMA_VERSION,
+            "source": "proposal",
+            "project_id": proposal["project_id"],
+            "plan_digest": proposal["plan_digest"],
+            "base_git_sha": proposal["base_git_sha"],
+            "branch": proposal.get("branch"),
+            "files": sorted(diffs),
+            "diffs": diffs,
+            "unified_diff": "\n".join(diffs[k] for k in sorted(diffs)),
+        }
+
+    def apply_saved_proposal(
+        self,
+        project_id: str,
+        *,
+        approved_digest: str,
+        proposal_digest: str | None = None,
+    ) -> dict[str, Any]:
+        """Load a persisted proposal and apply it only when approved_digest matches."""
+        proposal = self.get_proposal(project_id, digest=proposal_digest)
+        return self.apply_proposal(project_id, proposal, approved_digest=approved_digest)
 
     def apply_proposal(
         self,
@@ -438,11 +627,27 @@ class RepoBox:
                 "computed_digest": check.computed_digest,
             }
 
+        # Capture exact raw pre-write bytes before ActionRunner writes so rollback is lossless.
+        before_bytes: dict[str, bytes | None] = {}
+        for rel in sorted(before_hashes):
+            target = (ws / rel).resolve()
+            try:
+                target.relative_to(ws.resolve())
+            except ValueError:
+                return {"status": "blocked", "reason": f"path escapes repository root: {rel}"}
+            before_bytes[rel] = target.read_bytes() if target.is_file() else None
+
         approved_paths = {str(a["file"]).replace("\\", "/") for a in actions}
         runner = ActionRunner(ws)
         apply_result = runner.run(actions, dry_run=False, approved_paths=approved_paths)
         if apply_result.get("status") != "completed":
-            return {"status": "failed", "apply_result": apply_result}
+            errors = apply_result.get("errors", [])
+            reason = (
+                str(errors[0].get("error", "action execution blocked"))
+                if errors and isinstance(errors[0], dict)
+                else "action execution failed"
+            )
+            return {"status": "failed", "reason": reason, "apply_result": apply_result}
 
         validation = asyncio.run(Validator(str(ws)).validate(run_tests=False))
         after_hashes = {
@@ -455,11 +660,20 @@ class RepoBox:
             after_hashes=after_hashes,
             validation_passed=bool(validation.get("passed")),
         )
+        manifest["branch"] = _git_current_branch(ws)
+        manifest["has_before_snapshot"] = True
 
         metadata = json.loads((project_dir / "metadata.json").read_text(encoding="utf-8"))
         existing_chks = list(metadata.get("checkpoints", []))
         chk_id = f"chk-{len(existing_chks):03d}-{check.computed_digest[:8]}"
         chk_dir = project_dir / "snapshots" / chk_id
+        before_root = (chk_dir / "before").resolve()
+        for rel, raw in before_bytes.items():
+            if raw is None:
+                continue
+            snap_file = (before_root / rel).resolve()
+            snap_file.relative_to(before_root)
+            _atomic_write_bytes(snap_file, raw)
         _atomic_write_json(chk_dir / "manifest.json", manifest)
         diff_bundle = "\n".join(proposal.get("diffs", {}).values())
         (chk_dir / "diff.patch").write_text(diff_bundle, encoding="utf-8")
@@ -484,6 +698,151 @@ class RepoBox:
             "checkpoint_id": chk_id,
             "manifest": manifest,
             "static_validation": validation,
+        }
+
+    def rollback_checkpoint(self, project_id: str, checkpoint_id: str) -> dict[str, Any]:
+        """Restore exact before-state from a verified checkpoint snapshot inside the workspace."""
+        pid = validate_project_id(project_id)
+        chk_id = validate_checkpoint_id(checkpoint_id)
+        ws = self.workspace_path(pid)
+        project_dir = self._project_dir(pid)
+
+        if (ws / ".git").exists():
+            current_branch = _git_current_branch(ws)
+            if not current_branch or not current_branch.startswith(
+                PolicyEngine.REPAIR_BRANCH_PREFIX
+            ):
+                return {
+                    "status": "blocked",
+                    "reason": (
+                        "rollback requires a dedicated branch named repoforge/repair/<task>; "
+                        f"current branch is {current_branch!r}"
+                    ),
+                }
+
+        snapshots_root = (project_dir / "snapshots").resolve()
+        chk_dir = (snapshots_root / chk_id).resolve()
+        try:
+            chk_dir.relative_to(snapshots_root)
+        except ValueError as exc:
+            raise ValueError(f"checkpoint_id escapes snapshots: {checkpoint_id!r}") from exc
+
+        manifest_path = chk_dir / "manifest.json"
+        if not manifest_path.is_file():
+            raise FileNotFoundError(f"Checkpoint {chk_id!r} not found for project {pid!r}")
+
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        before_hashes = manifest.get("before_hashes")
+        if not isinstance(before_hashes, dict) or not before_hashes:
+            return {"status": "blocked", "reason": "checkpoint manifest has no before_hashes"}
+        if not manifest.get("has_before_snapshot", False):
+            return {
+                "status": "blocked",
+                "reason": (
+                    f"checkpoint {chk_id!r} has no stored before-state snapshot "
+                    "(cannot safely roll back)"
+                ),
+            }
+
+        before_root = (chk_dir / "before").resolve()
+        ws_root = ws.resolve()
+        staged_restore: list[tuple[str, Path, bytes | None, str | None]] = []
+
+        # Preflight and cryptographically verify every snapshot before writing anything.
+        for rel, expected_hash in sorted(before_hashes.items()):
+            norm_rel = PolicyEngine._normalize_path(rel)
+            if norm_rel is None:
+                return {"status": "blocked", "reason": f"unsafe path in manifest: {rel!r}"}
+            lexical_target = ws / norm_rel
+            target = lexical_target.resolve()
+            try:
+                target.relative_to(ws_root)
+            except ValueError:
+                return {
+                    "status": "blocked",
+                    "reason": f"manifest path escapes workspace: {norm_rel}",
+                }
+            if target != lexical_target:
+                return {
+                    "status": "blocked",
+                    "reason": f"symlink traversal detected on rollback target: {norm_rel}",
+                }
+
+            if expected_hash is None:
+                staged_restore.append((norm_rel, target, None, None))
+                continue
+
+            snap_lexical = before_root / norm_rel
+            snap_file = snap_lexical.resolve()
+            try:
+                snap_file.relative_to(before_root)
+            except ValueError:
+                return {
+                    "status": "blocked",
+                    "reason": f"snapshot path escapes checkpoint directory: {norm_rel}",
+                }
+            if snap_file != snap_lexical or not snap_file.is_file():
+                return {
+                    "status": "blocked",
+                    "reason": f"missing or invalid before-snapshot file for {norm_rel}",
+                }
+            raw = snap_file.read_bytes()
+            actual_snap_hash = compute_bytes_sha256(raw)
+            if actual_snap_hash != expected_hash:
+                return {
+                    "status": "blocked",
+                    "reason": f"checkpoint snapshot integrity mismatch for {norm_rel}",
+                }
+            staged_restore.append((norm_rel, target, raw, expected_hash))
+
+        restored_files: list[str] = []
+        removed_files: list[str] = []
+        for norm_rel, target, raw, _expected_hash in staged_restore:
+            if raw is None:
+                if target.exists():
+                    target.unlink()
+                removed_files.append(norm_rel)
+            else:
+                _atomic_write_bytes(target, raw)
+                restored_files.append(norm_rel)
+
+        # Post-rollback integrity verification against manifest before_hashes.
+        for norm_rel, target, _raw, expected_hash in staged_restore:
+            actual_after = compute_file_sha256(target)
+            if actual_after != expected_hash:
+                return {
+                    "status": "failed",
+                    "reason": f"post-rollback verification mismatch for {norm_rel}",
+                }
+
+        now = _utc_now()
+        metadata = json.loads((project_dir / "metadata.json").read_text(encoding="utf-8"))
+        rollbacks = list(metadata.get("rollbacks", []))
+        rollbacks.append(
+            {
+                "checkpoint_id": chk_id,
+                "rolled_back_at_utc": now,
+                "restored_files": restored_files,
+                "removed_files": removed_files,
+            }
+        )
+        metadata["rollbacks"] = rollbacks
+        metadata["updated_at_utc"] = now
+        _atomic_write_json(project_dir / "metadata.json", metadata)
+
+        registry = self._load_registry()
+        if pid in registry["projects"]:
+            registry["projects"][pid]["updated_at_utc"] = now
+            self._save_registry(registry)
+
+        return {
+            "status": "completed",
+            "project_id": pid,
+            "checkpoint_id": chk_id,
+            "restored_files": restored_files,
+            "removed_files": removed_files,
+            "verified": True,
+            "rolled_back_at_utc": now,
         }
 
     def export_project(self, project_id: str, destination: str | Path) -> dict[str, Any]:
