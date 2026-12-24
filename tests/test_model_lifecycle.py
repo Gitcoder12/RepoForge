@@ -117,3 +117,63 @@ def test_lifecycle_notice_marks_past_date_unverified_without_auto_migration():
     assert old["replacement_model_id"] == "new-model"
     assert "model_id" not in old
     assert result["providers"][0]["models"][1]["lifecycle"]["status"] == "no_notice_recorded"
+
+
+class FakeCatalogResponse:
+    status = 200
+
+    def __init__(self, payload):
+        self.payload = payload
+
+    def read(self, _limit):
+        return json.dumps(self.payload).encode("utf-8")
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_args):
+        return False
+
+
+def test_gemini_catalog_scan_follows_page_tokens(monkeypatch):
+    module = importlib.import_module("repoforge.model_lifecycle")
+    urls = []
+    pages = [
+        {{"models": [{{"name": "models/gemini-a"}}], "nextPageToken": "next-page"}},
+        {{"models": [{{"name": "models/gemini-b"}}]}},
+    ]
+
+    def fake_urlopen(request, timeout):
+        urls.append(request.full_url)
+        return FakeCatalogResponse(pages[len(urls) - 1])
+
+    monkeypatch.setattr(module, "urlopen", fake_urlopen)
+    result = scan_provider("gemini", environ={{"GEMINI_API_KEY": "test-key"}})
+    assert result["status"] == "catalog_reachable"
+    assert result["pagination_complete"] is True
+    assert result["pages_read"] == 2
+    assert [row["model_id"] for row in result["models"]] == [
+        "models/gemini-a", "models/gemini-b"
+    ]
+    assert "pageToken=next-page" in urls[1]
+
+
+def test_anthropic_catalog_scan_follows_after_id_cursor(monkeypatch):
+    module = importlib.import_module("repoforge.model_lifecycle")
+    urls = []
+    pages = [
+        {{"data": [{{"id": "claude-a"}}], "has_more": True, "last_id": "claude-a"}},
+        {{"data": [{{"id": "claude-b"}}], "has_more": False}},
+    ]
+
+    def fake_urlopen(request, timeout):
+        urls.append(request.full_url)
+        return FakeCatalogResponse(pages[len(urls) - 1])
+
+    monkeypatch.setattr(module, "urlopen", fake_urlopen)
+    result = scan_provider("anthropic", environ={{"ANTHROPIC_API_KEY": "test-key"}})
+    assert result["pagination_complete"] is True
+    assert result["pages_read"] == 2
+    assert [row["model_id"] for row in result["models"]] == ["claude-a", "claude-b"]
+    assert "after_id=claude-a" in urls[1]
+
