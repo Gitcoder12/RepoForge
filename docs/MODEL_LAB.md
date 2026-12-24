@@ -12,7 +12,11 @@ repoforge model-lab --target openai:gpt-6.2-sol --target deepseek:deepseek-flash
 repoforge model-lab --target openai:gpt-6.2-astra --target ollama:llama3.2 --output model-lab.json
 ```
 
-Configure each provider first. Remote targets may incur charges and rate limits.
+Configure each provider first. The OpenAI default is `gpt-6.2-sol`; override it
+without editing source by setting `OPENAI_MODEL` to an account-approved exact
+model ID. Other providers accept the corresponding `PROVIDER_MODEL` variable
+(e.g. `DEEPSEEK_MODEL`). Explicit `--target provider:model-id` values take
+precedence. Remote targets may incur charges and rate limits.
 Ollama requires a local service and a model pulled on the machine. Model Lab
 never selects a provider automatically, switches providers, or falls back to a
 mock. Each target receives up to four sequential requests; execution stops for
@@ -66,6 +70,8 @@ Verify current model IDs and endpoint behavior against the provider's official
 documentation before refreshing this catalogue:
 
 - OpenAI model catalogue: https://developers.openai.com/api/docs/models
+- OpenAI API deprecations and shutdown dates: https://developers.openai.com/api/docs/deprecations
+- Anthropic model overview and usage policy: https://docs.anthropic.com/en/docs/about-claude/models/overview
 - OpenAI GPT-6.2 API migration notes: https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.2-astra
 - DeepSeek model and pricing list: https://api-docs.deepseek.com/quick_start/pricing/
 - DeepSeek model discovery endpoint: https://api-docs.deepseek.com/api/list-models/
