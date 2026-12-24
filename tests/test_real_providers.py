@@ -11,7 +11,9 @@ import pytest
 
 from repoforge.providers.compatible import OpenAICompatibleProvider
 from repoforge.providers.errors import (
+    ProviderAccessRestrictedError,
     ProviderConfigurationError,
+    ProviderModelUnavailableError,
     ProviderRateLimitError,
     ProviderResponseError,
     ProviderTimeoutError,
@@ -111,6 +113,55 @@ def test_quota_exhaustion_is_reported_without_provider_switch():
 
     with pytest.raises(ProviderRateLimitError, match="No automatic provider switch"):
         provider.generate("Review this patch")
+
+
+@pytest.mark.parametrize(
+    "status_code,error_type",
+    [
+        (403, ProviderAccessRestrictedError),
+        (404, ProviderModelUnavailableError),
+        (410, ProviderModelUnavailableError),
+    ],
+)
+def test_model_retirement_and_policy_denials_are_not_provider_fallbacks(
+    status_code: int, error_type: type[Exception]
+):
+    class ProviderHTTPError(Exception):
+        pass
+
+    error = ProviderHTTPError("private provider response")
+    error.status_code = status_code
+    provider = OpenAICompatibleProvider(
+        provider_name="openai",
+        api_key="test-key",
+        model="configured-model",
+        client=SimpleNamespace(
+            chat=SimpleNamespace(completions=FakeCompletions(error=error))
+        ),
+    )
+
+    with pytest.raises(error_type, match="No fallback was attempted"):
+        provider.generate("Review this patch")
+
+
+def test_factory_uses_current_default_and_environment_model_override(monkeypatch):
+    from repoforge.providers import factory as factory_module
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    captured = {}
+
+    class StubProvider:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    monkeypatch.setattr(factory_module, "OpenAICompatibleProvider", StubProvider)
+    monkeypatch.delenv("OPENAI_MODEL", raising=False)
+    ProviderFactory().get("openai")
+    assert captured["model"] == "gpt-6.2-sol"
+
+    monkeypatch.setenv("OPENAI_MODEL", "account-approved-model")
+    ProviderFactory().get("openai")
+    assert captured["model"] == "account-approved-model"
 
 
 def test_timeout_is_converted_to_a_clear_provider_error():
