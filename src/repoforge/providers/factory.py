@@ -29,7 +29,7 @@ PROVIDER_DEFINITIONS: dict[str, dict[str, Any]] = {
     "openai": {
         "env": "OPENAI_API_KEY",
         "base_url": None,
-        "model": "gpt-4o-mini",
+        "model": "gpt-6.2-sol",
         "kind": "remote",
     },
     "openrouter": {
@@ -256,10 +256,19 @@ class ProviderFactory:
             # Local OpenAI-compatible servers may not use authentication.
             api_key = "repoforge-local-no-auth"
 
-        selected_model = model or definition["model"]
+        # Resolve the model at runtime so provider retirements can be handled
+        # through configuration without editing source or silently switching models.
+        model_env = f"{name.upper()}_MODEL"
+        selected_model = (
+            model
+            or os.getenv(model_env, "").strip()
+            or definition["model"]
+        )
         if name == "azure_foundry":
             selected_model = (
-                model or os.getenv("AZURE_FOUNDRY_MODEL", "").strip() or definition["model"]
+                model
+                or os.getenv("AZURE_FOUNDRY_MODEL", "").strip()
+                or definition["model"]
             )
 
         return OpenAICompatibleProvider(
