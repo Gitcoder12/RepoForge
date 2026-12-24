@@ -23,6 +23,113 @@ credential_app = typer.Typer(
 )
 app.add_typer(credential_app, name="credentials")
 
+box_app = typer.Typer(
+    name="box",
+    help="RepoBox: import, create, list, inspect, and export isolated managed repositories.",
+    no_args_is_help=True,
+)
+app.add_typer(box_app, name="box")
+
+
+@box_app.command("import")
+def box_import(
+    source_path: Path = typer.Argument(
+        ...,
+        exists=True,
+        file_okay=False,
+        readable=True,
+        help="Local repository directory to copy into an isolated RepoBox workspace.",
+    ),
+    project_id: str | None = typer.Option(None, "--id", help="Optional RepoBox project ID."),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help="Optional RepoBox root directory."),
+) -> None:
+    """Import an existing local repository into RepoBox without mutating the original."""
+    from repoforge.repobox import RepoBox
+
+    try:
+        result = RepoBox(box_dir).import_repo(source_path, project_id=project_id)
+    except (ValueError, FileExistsError, PermissionError, OSError) as exc:
+        typer.echo(f"RepoBox import failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2))
+
+
+@box_app.command("list")
+def box_list(
+    box_dir: Path | None = typer.Option(None, "--box-dir", help="Optional RepoBox root directory."),
+) -> None:
+    """List all repositories stored in RepoBox."""
+    from repoforge.repobox import RepoBox
+
+    try:
+        projects = RepoBox(box_dir).list_projects()
+    except (ValueError, OSError) as exc:
+        typer.echo(f"RepoBox list failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps({"projects": projects, "count": len(projects)}, indent=2))
+
+
+@box_app.command("inspect")
+def box_inspect(
+    project_id: str = typer.Argument(..., help="Managed RepoBox project ID."),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help="Optional RepoBox root directory."),
+) -> None:
+    """Run Blacksmith, CodebaseIndexer, static Validator, and TestForge discovery on a project."""
+    from repoforge.repobox import RepoBox
+
+    try:
+        report = RepoBox(box_dir).inspect_project(project_id)
+    except (ValueError, FileNotFoundError, OSError) as exc:
+        typer.echo(f"RepoBox inspect failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(report, indent=2))
+
+
+@box_app.command("create")
+def box_create(
+    project_name: str = typer.Argument(..., help="New repository name."),
+    template: str = typer.Option(
+        "python-lib",
+        "--template",
+        "-t",
+        help="Starter template: python-lib, fastapi-api, or cli-tool.",
+    ),
+    description: str = typer.Option("", "--description", "-d", help="Short repository summary."),
+    project_id: str | None = typer.Option(None, "--id", help="Optional RepoBox project ID."),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help="Optional RepoBox root directory."),
+) -> None:
+    """Create and validate a new repository directly inside RepoBox."""
+    from repoforge.repobox import RepoBox
+
+    try:
+        result = RepoBox(box_dir).create_project(
+            project_name,
+            template=template,
+            description=description,
+            project_id=project_id,
+        )
+    except (ValueError, FileExistsError, OSError) as exc:
+        typer.echo(f"RepoBox create failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2))
+
+
+@box_app.command("export")
+def box_export(
+    project_id: str = typer.Argument(..., help="Managed RepoBox project ID."),
+    to: Path = typer.Option(..., "--to", help="Empty or non-existent target export directory."),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help="Optional RepoBox root directory."),
+) -> None:
+    """Export a clean standalone copy of a RepoBox project without overwriting existing files."""
+    from repoforge.repobox import RepoBox
+
+    try:
+        result = RepoBox(box_dir).export_project(project_id, to)
+    except (ValueError, FileNotFoundError, FileExistsError, PermissionError, OSError) as exc:
+        typer.echo(f"RepoBox export failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2))
+
 
 @credential_app.command("set")
 def credentials_set(
@@ -94,6 +201,40 @@ def credentials_list() -> None:
 def version() -> None:
     """Print the installed RepoForge version."""
     typer.echo(f"RepoForge {__version__}")
+
+
+@app.command("create")
+def create_command(
+    project_name: str = typer.Argument(..., help="New repository name (e.g. my-service)."),
+    output_dir: Path = typer.Option(
+        Path("."),
+        "--output",
+        "-o",
+        help="Parent directory where the new repository folder will be created.",
+    ),
+    template: str = typer.Option(
+        "python-lib",
+        "--template",
+        "-t",
+        help="Starter template: python-lib, fastapi-api, or cli-tool.",
+    ),
+    description: str = typer.Option("", "--description", "-d", help="Short repository summary."),
+) -> None:
+    """Scaffold a clean, tested, CI-ready repository from a verified template."""
+    from repoforge.scaffolder import scaffold_repository
+
+    try:
+        result = scaffold_repository(
+            project_name,
+            output_dir,
+            template=template,
+            description=description,
+        )
+    except (ValueError, FileExistsError, OSError) as exc:
+        typer.echo(f"Create failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    typer.echo(json.dumps(result, indent=2))
 
 
 @app.command("index")

@@ -51,6 +51,8 @@ repoforge credentials list
 | Command | Purpose |
 |---|---|
 | `repoforge --help` / `repoforge version` | Discover commands / show package version. |
+| `repoforge box import|list|inspect|create|export` | RepoBox: manage isolated target repositories, static validation, and clean exports. |
+| `repoforge create <name> --template <T>` | Scaffold a clean, validated `python-lib`, `fastapi-api`, or `cli-tool` repository. |
 | `repoforge blacksmith .` | Inspect and preview; `--apply` is explicit. |
 | `repoforge test .` | Discover test commands; no execution by default. |
 | `repoforge validate .` | Static validation; `--run-tests` is explicit opt-in. |

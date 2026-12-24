@@ -1,57 +1,24 @@
-import os
+"""Legacy helper script preserved for history; guarded so importing has no side effects."""
 
-# 1. Fix Orchestrator to always check latest state
-orch_code = """from .plugin_manager import PluginManager
+from __future__ import annotations
 
-class AIOrchestrator:
-    def __init__(self):
-        self.pm = PluginManager()
-        self.providers = {}
-    
-    def register(self, name, provider):
-        self.providers[name] = provider
-        print(f"Registered: {name}")
-    
-    def generate(self, prompt, provider_name=None):
-        # Reload state from disk to ensure we have the latest enabled list
-        self.pm.plugins = self.pm._load_plugins()
-        
-        if not provider_name:
-            enabled = self.pm.list_enabled()
-            if enabled:
-                provider_name = enabled[0]
-        
-        if provider_name and provider_name in self.providers:
-            return self.providers[provider_name].generate(prompt)
-        
-        return f"Error: Provider '{provider_name}' not available."
-"""
-with open("src/repoforge/orchestrator.py", "w") as f:
-    f.write(orch_code)
+import subprocess
+import sys
+from pathlib import Path
 
-# 2. Fix Test Script to use the Orchestrator's Plugin Manager
-test_code = """import sys
-sys.path.insert(0, 'src')
 
-from repoforge.orchestrator import AIOrchestrator
-from repoforge.providers.mock import MockProvider
+def main() -> None:
+    """Legacy manual routing script (disabled by default; does not execute on import)."""
+    raise RuntimeError(
+        "Legacy src/fix/fix_routing.py is archived for reference only. "
+        "Use the canonical src/repoforge/ package instead."
+    )
 
-print("Setting up...")
-orchestrator = AIOrchestrator()
-orchestrator.register("mock", MockProvider())
 
-# Use the orchestrator's own plugin manager to enable it
-orchestrator.pm.enable("mock")
+def _legacy_run_test_script(script_path: Path) -> int:
+    completed = subprocess.run([sys.executable, str(script_path)], check=False)
+    return int(completed.returncode)
 
-print("\\nTesting...")
-response = orchestrator.generate("What is RepoForge?")
 
-print("\\nResponse:")
-print(response)
-print("\\nSUCCESS!")
-"""
-with open("test_pm.py", "w") as f:
-    f.write(test_code)
-
-print("Routing fixed! Running test...")
-os.system("python test_pm.py")
+if __name__ == "__main__":
+    main()
