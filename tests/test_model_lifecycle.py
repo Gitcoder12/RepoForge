@@ -88,3 +88,32 @@ def test_snapshot_writer_is_atomic_and_versioned(tmp_path):
     save_snapshot(path, snapshot)
     assert json.loads(path.read_text())["schema_version"] == 1
     assert not path.with_name("snapshot.json.tmp").exists()
+
+def test_lifecycle_notice_requires_official_source_and_explicit_date(tmp_path):
+    from repoforge.model_lifecycle import load_notices
+    path = tmp_path / "notices.json"
+    path.write_text(json.dumps({"schema_version": 1, "notices": [{
+        "provider": "openai", "model_id": "old-model", "status": "deprecated",
+        "shutdown_date": "2026-12-31", "source_url": "https://evil.example/deprecations"
+    }]}))
+    with pytest.raises(ValueError, match="official HTTPS"):
+        load_notices(path)
+
+
+def test_lifecycle_notice_marks_past_date_unverified_without_auto_migration():
+    from repoforge.model_lifecycle import apply_lifecycle_notices
+    snapshot = {"providers": [{"provider": "openai", "models": [
+        {"model_id": "old-model"}, {"model_id": "current-model"}
+    ]}]}
+    notices = [{
+        "provider": "openai", "model_id": "old-model", "status": "deprecated",
+        "announced_at": "2026-01-01", "shutdown_date": "2026-02-01",
+        "replacement_model_id": "new-model",
+        "source_url": "https://developers.openai.com/api/docs/deprecations"
+    }]
+    result = apply_lifecycle_notices(snapshot, notices, today="2026-12-24")
+    old = result["providers"][0]["models"][0]["lifecycle"]
+    assert old["status"] == "shutdown_date_passed_unverified"
+    assert old["replacement_model_id"] == "new-model"
+    assert "model_id" not in old
+    assert result["providers"][0]["models"][1]["lifecycle"]["status"] == "no_notice_recorded"
