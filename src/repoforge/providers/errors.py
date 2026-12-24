@@ -31,3 +31,11 @@ class ProviderResponseError(ProviderError):
 
 class ProviderRequestError(ProviderError):
     """The provider returned an unexpected request error."""
+
+
+class ProviderModelUnavailableError(ProviderError):
+    """The selected model ID is retired, unknown, or unavailable to this account."""
+
+
+class ProviderAccessRestrictedError(ProviderError):
+    """The provider denied access because of account, entitlement, or policy restrictions."""
