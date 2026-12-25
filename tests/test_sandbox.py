@@ -29,15 +29,20 @@ def test_docker_sandbox_builds_strict_hardened_flags(tmp_path: Path) -> None:
 
     assert cmd[:4] == ["docker", "run", "--rm", "--name"]
     assert "--network=none" in cmd
+    assert "--ipc=none" in cmd
     assert "--read-only" in cmd
     assert "--cap-drop=ALL" in cmd
     assert "--security-opt=no-new-privileges" in cmd
+    assert "--ulimit" in cmd
+    assert "nofile=256:256" in cmd
     assert "--pids-limit=64" in cmd
     assert "--memory=256m" in cmd
     assert "--cpus=0.5" in cmd
     assert "--user" in cmd
     assert "65534:65534" in cmd
     assert f"{repo.resolve()}:/workspace:ro" in cmd
+    with pytest.raises(ValueError, match="safe strings"):
+        sbx.build_command(repo, ["python\x00bad"])
     # Ensure no host secret env vars leak into docker args
     joined = " ".join(cmd)
     for sensitive in ("OPENAI_API_KEY", "GH_TOKEN", "AWS_SECRET", "ANTHROPIC_API_KEY"):

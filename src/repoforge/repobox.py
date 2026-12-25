@@ -827,6 +827,13 @@ class RepoBox:
             if raw is None:
                 if target.exists():
                     target.unlink()
+                    parent = target.parent
+                    while parent != ws_root and parent.is_dir():
+                        try:
+                            parent.rmdir()
+                        except OSError:
+                            break
+                        parent = parent.parent
                 removed_files.append(norm_rel)
             else:
                 _atomic_write_bytes(target, raw)

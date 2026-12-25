@@ -420,3 +420,38 @@ def test_repobox_rollback_detects_tampered_snapshot_traversal_and_non_repair_bra
     )
     assert off_branch.exit_code == 2
     assert "repoforge/repair/" in json.loads(off_branch.stdout)["reason"]
+
+
+def test_repobox_nested_create_rollback_prunes_empty_dirs_and_blocks_delete(tmp_path: Path) -> None:
+    original = tmp_path / "nest_repo"
+    _init_sample_git_repo(original)
+    box = RepoBox(tmp_path / "nest_box")
+    box.import_repo(original, project_id="nest-app")
+
+    # Delete action MUST fail closed under RF-06 (allow_delete=False)
+    del_prop = box.propose_modifications(
+        "nest-app",
+        [{"type": "delete", "file": "app.py"}],
+        repair_task="nest-check",
+    )
+    del_res = box.apply_proposal("nest-app", del_prop, approved_digest=del_prop["plan_digest"])
+    assert del_res["status"] == "failed"
+    assert (box.workspace_path("nest-app") / "app.py").is_file()
+
+    # Nested create + rollback leaves clean working tree with empty dir pruned
+    prop = box.propose_modifications(
+        "nest-app",
+        [{"type": "create", "file": "nested/sub/mod.py", "content": "X = 1\n"}],
+    )
+    applied = box.apply_proposal("nest-app", prop, approved_digest=prop["plan_digest"])
+    assert applied["status"] == "completed"
+    ws = box.workspace_path("nest-app")
+    assert (ws / "nested" / "sub" / "mod.py").is_file()
+
+    rb = box.rollback_checkpoint("nest-app", applied["checkpoint_id"])
+    assert rb["status"] == "completed"
+    assert not (ws / "nested").exists()
+    status = subprocess.run(
+        ["git", "status", "--porcelain"], cwd=ws, capture_output=True, text=True, check=True
+    )
+    assert status.stdout.strip() == ""
