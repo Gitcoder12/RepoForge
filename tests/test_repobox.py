@@ -455,3 +455,24 @@ def test_repobox_nested_create_rollback_prunes_empty_dirs_and_blocks_delete(tmp_
         ["git", "status", "--porcelain"], cwd=ws, capture_output=True, text=True, check=True
     )
     assert status.stdout.strip() == ""
+
+
+def test_repobox_blocks_toctou_intra_repo_symlink_swap_before_apply(tmp_path: Path) -> None:
+    original = tmp_path / "sym_repo"
+    _init_sample_git_repo(original)
+    box = RepoBox(tmp_path / "sym_box")
+    box.import_repo(original, project_id="sym-app")
+
+    proposal = box.propose_modifications(
+        "sym-app",
+        [{"type": "modify", "file": "app.py", "content": "VALUE = 77\n"}],
+        repair_task="sym-guard",
+    )
+    ws = box.workspace_path("sym-app")
+    # Swap app.py for an intra-repo symlink pointing to README.md after proposal was hashed.
+    (ws / "app.py").unlink()
+    (ws / "app.py").symlink_to(ws / "README.md")
+
+    blocked = box.apply_proposal("sym-app", proposal, approved_digest=proposal["plan_digest"])
+    assert blocked["status"] == "blocked"
+    assert "symlink" in blocked["reason"]

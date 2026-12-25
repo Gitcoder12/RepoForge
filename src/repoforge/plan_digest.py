@@ -91,13 +91,20 @@ def verify_plan_approval(
             computed_digest=computed,
         )
     for rel_path, expected_hash in sorted(expected_before_hashes.items()):
-        target = (root / rel_path).resolve()
+        lexical = root / rel_path
+        target = lexical.resolve()
         try:
             target.relative_to(root)
         except ValueError:
             return ApprovalCheckResult(
                 valid=False,
                 reason=f"path escapes repository root: {rel_path}",
+                computed_digest=computed,
+            )
+        if lexical.is_symlink() or target != lexical:
+            return ApprovalCheckResult(
+                valid=False,
+                reason=f"symlink traversal detected for {rel_path}",
                 computed_digest=computed,
             )
         actual_hash = compute_file_sha256(target)
