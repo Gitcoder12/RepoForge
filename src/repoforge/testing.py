@@ -442,12 +442,21 @@ class TestForge:
         }
         return result
 
-    def run(self, *, execute: bool = False, timeout: int = 120) -> dict[str, Any]:
-        """Plan tests; fail closed when execution is requested without OS isolation."""
+    def run(
+        self,
+        *,
+        execute: bool = False,
+        timeout: int = 120,
+        sandbox: str = "none",
+        sandbox_image: str = "python:3.12-slim",
+    ) -> dict[str, Any]:
+        """Plan tests; fail closed unless an explicit Docker OS sandbox is enabled."""
         if not isinstance(execute, bool):
             raise ValueError("execute must be a boolean")
         if isinstance(timeout, bool) or not isinstance(timeout, int) or not 1 <= timeout <= 1800:
             raise ValueError("timeout must be an integer between 1 and 1800 seconds")
+        if sandbox not in {"none", "docker"}:
+            raise ValueError(f"sandbox must be 'none' or 'docker', got {sandbox!r}")
 
         report = self.plan()
         if not report["scan"]["complete"]:
@@ -459,27 +468,52 @@ class TestForge:
             return report
         if not execute:
             return report
-        if execute:
+        if sandbox != "docker":
             report["status"] = "blocked_unisolated"
             report["execution_blocked"] = True
             report["warning"] = (
-                "Execution is disabled: TestForge has no verified OS-isolation backend. "
-                "No repository-controlled command was started. Use plan-only mode until "
-                "a sandboxed runner is implemented and independently tested."
+                "Execution is disabled: host execution is fail-closed. "
+                "No repository-controlled command was started. Pass --sandbox docker "
+                "with Docker available to run target tests inside an isolated container."
             )
             return report
         if not report["commands"]:
             return report
 
-        report["mode"] = "execute"
+        from repoforge.sandbox import DockerSandbox, DockerSandboxConfig
+
+        runner = DockerSandbox(DockerSandboxConfig(image=sandbox_image, timeout_seconds=timeout))
+        available, detail = runner.is_available()
+        if not available:
+            report["status"] = "blocked_unisolated"
+            report["execution_blocked"] = True
+            report["warning"] = f"Docker sandbox requested but unavailable: {detail}"
+            return report
+
+        report["mode"] = "execute_docker_sandbox"
+        report["execution_is_sandboxed"] = True
+        report["sandbox"] = {"backend": "docker", "image": sandbox_image}
         report["results"] = []
         report["status"] = "passed"
-        environment = self._safe_environment()
 
         for item in report["commands"]:
-            result = self._execute_one(item, environment=environment, timeout=timeout)
-            report["results"].append(result)
-            if result["status"] != "passed":
+            container_cmd = list(item["command"])
+            if item.get("ecosystem") == "python":
+                container_cmd = [
+                    "python",
+                    "-m",
+                    "pytest",
+                    "-q",
+                    "-o",
+                    "cache_dir=/tmp/pytest_cache",
+                ]
+            res = runner.run(self.repo_path, container_cmd, timeout=timeout)
+            report["results"].append({**item, **res})
+            if res["status"] == "blocked_unisolated":
+                report["status"] = "blocked_unisolated"
+                report["execution_blocked"] = True
+                break
+            if res["status"] != "passed":
                 report["status"] = "failed"
                 break
 

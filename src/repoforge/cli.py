@@ -25,7 +25,10 @@ app.add_typer(credential_app, name="credentials")
 
 box_app = typer.Typer(
     name="box",
-    help="RepoBox: import, create, list, inspect, and export isolated managed repositories.",
+    help=(
+        "RepoBox: import, create, list, inspect, plan, diff, apply, rollback, "
+        "and export isolated managed repositories."
+    ),
     no_args_is_help=True,
 )
 app.add_typer(box_app, name="box")
@@ -127,6 +130,196 @@ def box_export(
         result = RepoBox(box_dir).export_project(project_id, to)
     except (ValueError, FileNotFoundError, FileExistsError, PermissionError, OSError) as exc:
         typer.echo(f"RepoBox export failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2))
+
+
+@box_app.command("plan")
+def box_plan(
+    project_id: str = typer.Argument(..., help="Managed RepoBox project ID."),
+    actions_file: Path | None = typer.Option(
+        None,
+        "--actions-file",
+        exists=True,
+        dir_okay=False,
+        readable=True,
+        help="JSON file containing a list of action objects or {'actions': [...]}.",
+    ),
+    file: str | None = typer.Option(
+        None,
+        "--file",
+        help="Single repository-relative file path to create or modify.",
+    ),
+    content: str | None = typer.Option(
+        None,
+        "--content",
+        help="New file content for --file.",
+    ),
+    action_type: str | None = typer.Option(
+        None,
+        "--type",
+        help="Explicit action type ('modify' or 'create') for --file; auto-detected if omitted.",
+    ),
+    repair_task: str | None = typer.Option(
+        None,
+        "--repair-task",
+        help="Switch workspace to repoforge/repair/<task> before hashing the plan (RF-03).",
+    ),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help="Optional RepoBox root directory."),
+) -> None:
+    """Create a reviewable modification plan with a SHA-256 digest without editing files."""
+    from repoforge.repobox import RepoBox
+
+    try:
+        box = RepoBox(box_dir)
+        if actions_file is not None and (file is not None or content is not None):
+            raise ValueError("Specify either --actions-file or --file/--content, not both")
+        if actions_file is not None:
+            raw_payload = json.loads(actions_file.read_text(encoding="utf-8"))
+            if isinstance(raw_payload, dict) and isinstance(raw_payload.get("actions"), list):
+                actions = raw_payload["actions"]
+            elif isinstance(raw_payload, list):
+                actions = raw_payload
+            else:
+                raise ValueError("--actions-file must contain a JSON array or {'actions': [...]}")
+        elif file is not None:
+            if content is None:
+                raise ValueError("--file requires --content")
+            ws = box.workspace_path(project_id)
+            detected_type = action_type or ("modify" if (ws / file).exists() else "create")
+            actions = [{"type": detected_type, "file": file, "content": content}]
+        else:
+            raise ValueError("Provide either --actions-file or --file with --content")
+
+        proposal = box.propose_modifications(
+            project_id,
+            actions,
+            repair_task=repair_task,
+            persist=True,
+        )
+    except (
+        ValueError,
+        FileNotFoundError,
+        PermissionError,
+        RuntimeError,
+        OSError,
+        json.JSONDecodeError,
+    ) as exc:
+        typer.echo(f"RepoBox plan failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(proposal, indent=2))
+
+
+@box_app.command("diff")
+def box_diff(
+    project_id: str = typer.Argument(..., help="Managed RepoBox project ID."),
+    digest: str | None = typer.Option(
+        None,
+        "--digest",
+        help="Specific 64-char SHA-256 plan digest (defaults to latest saved proposal).",
+    ),
+    checkpoint: str | None = typer.Option(
+        None,
+        "--checkpoint",
+        help="Show the recorded diff patch for a specific checkpoint ID instead of a proposal.",
+    ),
+    raw: bool = typer.Option(
+        False,
+        "--raw",
+        help="Output plain unified diff text instead of JSON.",
+    ),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help="Optional RepoBox root directory."),
+) -> None:
+    """Inspect the unified diff of a planned modification or recorded checkpoint."""
+    from repoforge.repobox import RepoBox
+
+    try:
+        result = RepoBox(box_dir).get_diff(
+            project_id,
+            digest=digest,
+            checkpoint_id=checkpoint,
+        )
+    except (ValueError, FileNotFoundError, OSError) as exc:
+        typer.echo(f"RepoBox diff failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    if raw:
+        typer.echo(result["unified_diff"], nl=False)
+    else:
+        typer.echo(json.dumps(result, indent=2))
+
+
+@box_app.command("apply")
+def box_apply(
+    project_id: str = typer.Argument(..., help="Managed RepoBox project ID."),
+    digest: str = typer.Option(
+        ...,
+        "--digest",
+        help="Approved 64-character SHA-256 plan digest required to authorize writes.",
+    ),
+    proposal_digest: str | None = typer.Option(
+        None,
+        "--proposal",
+        help="Optional saved proposal digest to load (defaults to latest saved proposal).",
+    ),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help="Optional RepoBox root directory."),
+) -> None:
+    """Apply a planned modification only after verifying digest, HEAD, hashes, and RF-03 branch."""
+    from repoforge.repobox import RepoBox
+
+    try:
+        result = RepoBox(box_dir).apply_saved_proposal(
+            project_id,
+            approved_digest=digest,
+            proposal_digest=proposal_digest,
+        )
+    except (ValueError, FileNotFoundError, PermissionError, OSError) as exc:
+        typer.echo(f"RepoBox apply failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2))
+    if result.get("status") != "completed":
+        raise typer.Exit(code=2)
+
+
+@box_app.command("rollback")
+def box_rollback(
+    project_id: str = typer.Argument(..., help="Managed RepoBox project ID."),
+    checkpoint: str = typer.Option(
+        ...,
+        "--checkpoint",
+        help="Checkpoint ID to restore exact before-state from.",
+    ),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help="Optional RepoBox root directory."),
+) -> None:
+    """Restore a workspace's exact pre-modification files from a verified checkpoint snapshot."""
+    from repoforge.repobox import RepoBox
+
+    try:
+        result = RepoBox(box_dir).rollback_checkpoint(project_id, checkpoint)
+    except (ValueError, FileNotFoundError, PermissionError, OSError) as exc:
+        typer.echo(f"RepoBox rollback failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2))
+    if result.get("status") != "completed":
+        raise typer.Exit(code=2)
+
+
+@box_app.command("graph")
+def box_graph(
+    project_id: str = typer.Argument(..., help="Managed RepoBox project ID."),
+    impact: str | None = typer.Option(
+        None,
+        "--impact",
+        help="Optional repository-relative file path to rank impacted modules and tests.",
+    ),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help="Optional RepoBox root directory."),
+) -> None:
+    """Build or refresh a project's multi-language knowledge graph and optional impact report."""
+    from repoforge.repobox import RepoBox
+
+    try:
+        result = RepoBox(box_dir).build_graph(project_id, impact_file=impact)
+    except (ValueError, FileNotFoundError, OSError) as exc:
+        typer.echo(f"RepoBox graph failed: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo(json.dumps(result, indent=2))
 
@@ -289,7 +482,17 @@ def validate(
     run_tests: bool = typer.Option(
         False,
         "--run-tests",
-        help="Execute the target repository's pytest suite (only for trusted repositories).",
+        help="Request target pytest execution (requires --sandbox docker; host fails closed).",
+    ),
+    sandbox: str = typer.Option(
+        "none",
+        "--sandbox",
+        help="Isolation backend for --run-tests: 'none' (fail closed) or 'docker'.",
+    ),
+    sandbox_image: str = typer.Option(
+        "python:3.12-slim",
+        "--sandbox-image",
+        help="Container image used when --sandbox docker is enabled.",
     ),
     test_timeout: int = typer.Option(
         120,
@@ -299,15 +502,29 @@ def validate(
         help="Maximum seconds to wait when --run-tests is enabled.",
     ),
 ) -> None:
-    """Run static validation; target tests require explicit --run-tests opt-in."""
+    """Run static validation; target tests require explicit --run-tests and --sandbox docker."""
     import asyncio
 
-    result = asyncio.run(
-        Validator(str(repo_path)).validate(
-            run_tests=run_tests,
-            test_timeout=test_timeout,
-        )
-    )
+    try:
+        if sandbox != "none":
+            result = asyncio.run(
+                Validator(str(repo_path)).validate(
+                    run_tests=run_tests,
+                    test_timeout=test_timeout,
+                    sandbox=sandbox,
+                    sandbox_image=sandbox_image,
+                )
+            )
+        else:
+            result = asyncio.run(
+                Validator(str(repo_path)).validate(
+                    run_tests=run_tests,
+                    test_timeout=test_timeout,
+                )
+            )
+    except ValueError as exc:
+        typer.echo(f"Validation error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
     if result.get("test_run", {}).get("status") == "blocked_unisolated":
         typer.echo(
             "Target test execution is blocked: no verified OS isolation backend.",
@@ -632,15 +849,36 @@ def test_command(
     execute: bool = typer.Option(
         False,
         "--execute",
-        help="Execution is blocked until a verified OS-isolation backend is available.",
+        help="Execute planned tests (requires --sandbox docker; host execution fails closed).",
+    ),
+    sandbox: str = typer.Option(
+        "none",
+        "--sandbox",
+        help="Isolation backend for --execute: 'none' (fail closed) or 'docker'.",
+    ),
+    sandbox_image: str = typer.Option(
+        "python:3.12-slim",
+        "--sandbox-image",
+        help="Container image used when --sandbox docker is enabled.",
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
 ) -> None:
-    """Discover test commands; execution fails closed until OS isolation is verified."""
+    """Discover test commands; execution fails closed unless --sandbox docker is enabled."""
     from repoforge.testing import TestForge
 
     try:
-        result = TestForge(repo_path, max_files=max_files).run(execute=execute, timeout=timeout)
+        if sandbox != "none":
+            result = TestForge(repo_path, max_files=max_files).run(
+                execute=execute,
+                timeout=timeout,
+                sandbox=sandbox,
+                sandbox_image=sandbox_image,
+            )
+        else:
+            result = TestForge(repo_path, max_files=max_files).run(
+                execute=execute,
+                timeout=timeout,
+            )
     except ValueError as exc:
         typer.echo(f"TestForge error: {exc}", err=True)
         raise typer.Exit(code=2) from exc
