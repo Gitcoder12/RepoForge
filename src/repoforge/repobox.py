@@ -845,6 +845,30 @@ class RepoBox:
             "rolled_back_at_utc": now,
         }
 
+    def build_graph(
+        self,
+        project_id: str,
+        *,
+        impact_file: str | None = None,
+    ) -> dict[str, Any]:
+        """Build or incrementally refresh the project's multi-language knowledge graph."""
+        from repoforge.graph import RepoKnowledgeGraph
+
+        ws = self.workspace_path(project_id)
+        project_dir = self._project_dir(project_id)
+        cache_path = project_dir / "reports" / "knowledge_graph.json"
+        graph_engine = RepoKnowledgeGraph(ws, cache_path=cache_path)
+        graph = graph_engine.build()
+        result: dict[str, Any] = {
+            "schema_version": REPOBOX_SCHEMA_VERSION,
+            "project_id": validate_project_id(project_id),
+            "cache_path": str(cache_path),
+            "summary": graph["summary"],
+        }
+        if impact_file is not None:
+            result["impact"] = graph_engine.analyze_impact(impact_file, graph=graph)
+        return result
+
     def export_project(self, project_id: str, destination: str | Path) -> dict[str, Any]:
         """Export a clean standalone copy of a RepoBox workspace without overwriting data."""
         ws = self.workspace_path(project_id)

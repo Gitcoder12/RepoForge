@@ -303,6 +303,27 @@ def box_rollback(
         raise typer.Exit(code=2)
 
 
+@box_app.command("graph")
+def box_graph(
+    project_id: str = typer.Argument(..., help="Managed RepoBox project ID."),
+    impact: str | None = typer.Option(
+        None,
+        "--impact",
+        help="Optional repository-relative file path to rank impacted modules and tests.",
+    ),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help="Optional RepoBox root directory."),
+) -> None:
+    """Build or refresh a project's multi-language knowledge graph and optional impact report."""
+    from repoforge.repobox import RepoBox
+
+    try:
+        result = RepoBox(box_dir).build_graph(project_id, impact_file=impact)
+    except (ValueError, FileNotFoundError, OSError) as exc:
+        typer.echo(f"RepoBox graph failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2))
+
+
 @credential_app.command("set")
 def credentials_set(
     provider: str = typer.Argument(..., help="Provider name, e.g. sarvam."),
@@ -461,7 +482,17 @@ def validate(
     run_tests: bool = typer.Option(
         False,
         "--run-tests",
-        help="Execute the target repository's pytest suite (only for trusted repositories).",
+        help="Request target pytest execution (requires --sandbox docker; host fails closed).",
+    ),
+    sandbox: str = typer.Option(
+        "none",
+        "--sandbox",
+        help="Isolation backend for --run-tests: 'none' (fail closed) or 'docker'.",
+    ),
+    sandbox_image: str = typer.Option(
+        "python:3.12-slim",
+        "--sandbox-image",
+        help="Container image used when --sandbox docker is enabled.",
     ),
     test_timeout: int = typer.Option(
         120,
@@ -471,15 +502,29 @@ def validate(
         help="Maximum seconds to wait when --run-tests is enabled.",
     ),
 ) -> None:
-    """Run static validation; target tests require explicit --run-tests opt-in."""
+    """Run static validation; target tests require explicit --run-tests and --sandbox docker."""
     import asyncio
 
-    result = asyncio.run(
-        Validator(str(repo_path)).validate(
-            run_tests=run_tests,
-            test_timeout=test_timeout,
-        )
-    )
+    try:
+        if sandbox != "none":
+            result = asyncio.run(
+                Validator(str(repo_path)).validate(
+                    run_tests=run_tests,
+                    test_timeout=test_timeout,
+                    sandbox=sandbox,
+                    sandbox_image=sandbox_image,
+                )
+            )
+        else:
+            result = asyncio.run(
+                Validator(str(repo_path)).validate(
+                    run_tests=run_tests,
+                    test_timeout=test_timeout,
+                )
+            )
+    except ValueError as exc:
+        typer.echo(f"Validation error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
     if result.get("test_run", {}).get("status") == "blocked_unisolated":
         typer.echo(
             "Target test execution is blocked: no verified OS isolation backend.",
@@ -804,15 +849,36 @@ def test_command(
     execute: bool = typer.Option(
         False,
         "--execute",
-        help="Execution is blocked until a verified OS-isolation backend is available.",
+        help="Execute planned tests (requires --sandbox docker; host execution fails closed).",
+    ),
+    sandbox: str = typer.Option(
+        "none",
+        "--sandbox",
+        help="Isolation backend for --execute: 'none' (fail closed) or 'docker'.",
+    ),
+    sandbox_image: str = typer.Option(
+        "python:3.12-slim",
+        "--sandbox-image",
+        help="Container image used when --sandbox docker is enabled.",
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
 ) -> None:
-    """Discover test commands; execution fails closed until OS isolation is verified."""
+    """Discover test commands; execution fails closed unless --sandbox docker is enabled."""
     from repoforge.testing import TestForge
 
     try:
-        result = TestForge(repo_path, max_files=max_files).run(execute=execute, timeout=timeout)
+        if sandbox != "none":
+            result = TestForge(repo_path, max_files=max_files).run(
+                execute=execute,
+                timeout=timeout,
+                sandbox=sandbox,
+                sandbox_image=sandbox_image,
+            )
+        else:
+            result = TestForge(repo_path, max_files=max_files).run(
+                execute=execute,
+                timeout=timeout,
+            )
     except ValueError as exc:
         typer.echo(f"TestForge error: {exc}", err=True)
         raise typer.Exit(code=2) from exc

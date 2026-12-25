@@ -1,5 +1,4 @@
 import ast
-import asyncio
 import logging
 import os
 from concurrent.futures import ThreadPoolExecutor
@@ -139,13 +138,17 @@ class Validator:
         *,
         run_tests: bool = False,
         test_timeout: float = 120.0,
+        sandbox: str = "none",
+        sandbox_image: str = "python:3.12-slim",
     ) -> dict[str, Any]:
-        """Validate Python syntax; run pytest only after explicit opt-in.
+        """Validate Python syntax; run pytest only inside an explicit Docker sandbox.
 
         Args:
             target_files: Optional repository-relative Python file paths.
-            run_tests: Explicitly allow execution of the target repository's tests.
+            run_tests: Explicitly request execution of the target repository's tests.
             test_timeout: Maximum seconds to wait for pytest when enabled.
+            sandbox: Execution isolation backend ('none' fails closed; 'docker' uses DockerSandbox).
+            sandbox_image: Container image used when sandbox='docker'.
         """
         if not isinstance(run_tests, bool):
             raise ValueError("run_tests must be a boolean")
@@ -155,6 +158,8 @@ class Validator:
             or test_timeout <= 0
         ):
             raise ValueError("test_timeout must be a positive number")
+        if sandbox not in {"none", "docker"}:
+            raise ValueError(f"sandbox must be 'none' or 'docker', got {sandbox!r}")
 
         logger.info(
             "Validating Python files (targets=%s)",
@@ -228,75 +233,55 @@ class Validator:
                 },
             }
 
-        return {
-            "passed": False,
-            "reason": "test_execution_blocked",
-            "results": results,
-            "test_run": {
-                "status": "blocked_unisolated",
-                "reason": (
-                    "Target test execution is disabled until a verified OS-isolation "
-                    "backend is implemented. No repository-controlled code was executed."
-                ),
-            },
-        }
-
-        logger.warning(
-            "Executing tests in %s. This is not a sandbox; run only trusted repositories.",
-            self.repo_path,
-        )
-        try:
-            process = await asyncio.create_subprocess_exec(
-                "pytest",
-                "--tb=short",
-                "-q",
-                cwd=str(self.repo_path),
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-            )
-            try:
-                stdout, stderr = await asyncio.wait_for(
-                    process.communicate(), timeout=float(test_timeout)
-                )
-            except asyncio.TimeoutError:
-                try:
-                    process.kill()
-                except ProcessLookupError:
-                    pass
-                try:
-                    await asyncio.wait_for(process.communicate(), timeout=5.0)
-                except asyncio.TimeoutError:
-                    logger.error("Timed out while collecting output after killing pytest")
-                return {
-                    "passed": False,
-                    "reason": "test_timeout",
-                    "results": results,
-                    "test_run": {
-                        "status": "timed_out",
-                        "timeout_seconds": float(test_timeout),
-                    },
-                }
-            output = (stdout + stderr).decode(errors="replace")
-            if process.returncode != 0:
-                return {
-                    "passed": False,
-                    "reason": "test_failures",
-                    "output": output[-8000:],
-                    "results": results,
-                    "test_run": {"status": "failed"},
-                }
-        except FileNotFoundError:
+        if sandbox != "docker":
             return {
                 "passed": False,
-                "reason": "pytest_unavailable",
+                "reason": "test_execution_blocked",
                 "results": results,
-                "test_run": {"status": "unavailable"},
+                "test_run": {
+                    "status": "blocked_unisolated",
+                    "reason": (
+                        "Target test execution is fail-closed on host. Pass sandbox='docker' "
+                        "with Docker available to run tests inside an isolated container."
+                    ),
+                },
             }
 
+        from repoforge.sandbox import DockerSandbox, DockerSandboxConfig
+
+        timeout_int = max(1, min(1800, int(test_timeout)))
+        sbx = DockerSandbox(DockerSandboxConfig(image=sandbox_image, timeout_seconds=timeout_int))
+        sbx_res = sbx.run(
+            self.repo_path,
+            ["python", "-m", "pytest", "--tb=short", "-q", "-o", "cache_dir=/tmp/pytest_cache"],
+            timeout=timeout_int,
+        )
+        if sbx_res["status"] == "blocked_unisolated":
+            return {
+                "passed": False,
+                "reason": "test_execution_blocked",
+                "results": results,
+                "test_run": sbx_res,
+            }
+        if sbx_res["status"] == "timed_out":
+            return {
+                "passed": False,
+                "reason": "test_timeout",
+                "results": results,
+                "test_run": sbx_res,
+            }
+        if sbx_res["status"] != "passed":
+            return {
+                "passed": False,
+                "reason": "test_failures",
+                "output": sbx_res.get("output", ""),
+                "results": results,
+                "test_run": sbx_res,
+            }
         return {
             "passed": True,
             "results": results,
-            "test_run": {"status": "passed", "output": output[-8000:]},
+            "test_run": sbx_res,
         }
 
 

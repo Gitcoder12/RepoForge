@@ -51,11 +51,11 @@ repoforge credentials list
 | Command | Purpose |
 |---|---|
 | `repoforge --help` / `repoforge version` | Discover commands / show package version. |
-| `repoforge box import|list|inspect|create|plan|diff|apply|rollback|export` | RepoBox: manage isolated target repositories, SHA-256 plan approvals, verified rollback, and clean exports. |
+| `repoforge box import|list|inspect|create|plan|diff|apply|rollback|graph|export` | RepoBox: manage isolated repositories, SHA-256 plan approvals, verified rollback, knowledge graph & impact analysis, and clean exports. |
 | `repoforge create <name> --template <T>` | Scaffold a clean, validated `python-lib`, `fastapi-api`, or `cli-tool` repository. |
 | `repoforge blacksmith .` | Inspect and preview; `--apply` is explicit. |
-| `repoforge test .` | Discover test commands; no execution by default. |
-| `repoforge validate .` | Static validation; `--run-tests` is explicit opt-in. |
+| `repoforge test .` | Discover test commands; `--execute` requires `--sandbox docker` (host execution fails closed). |
+| `repoforge validate .` | Static validation; `--run-tests` requires `--sandbox docker` (host execution fails closed). |
 | `repoforge forge . "..."` | Read-only plan by default; provider and apply options are explicit. |
 | `repoforge providers` / `repoforge generate "..." --provider sarvam` | List provider readiness / explicitly select a provider. |
 | `repoforge credentials set|list|remove <provider>` | Manage OS-keyring credentials (requires `.[vault]`). |
@@ -74,7 +74,7 @@ ruff format --check .
 
 - [Architecture mind map](docs/ARCHITECTURE_MIND_MAP.md) · [Example catalogue](docs/EXAMPLE_CATALOGUE.md).
 - [Extensions and integrations](docs/EXTENSIONS_AND_INTEGRATIONS.md) distinguishes installable extras from proposals.
-- [Benchmark evidence](docs/REPOFORGE_BENCHMARKS.md) separates CI success from unmeasured repair performance.
+- [Benchmark evidence](docs/REPOFORGE_BENCHMARKS.md) · [RepoBox localization & graph benchmarks](docs/REPOBOX_BENCHMARKS.md).
 - [Project status](PROJECT_STATUS.md) · [Contributor guide](START_HERE.md) · [Demos](docs/DEMOS.md).
 
 ## Limits and status
