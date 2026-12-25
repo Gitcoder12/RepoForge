@@ -111,3 +111,19 @@ Sarvam Token Factory setup, secure OS-keyring storage, and paid-route controls a
 - If a secure OS keyring backend is unavailable, credential storage fails closed rather than falling back to plaintext.
 
 **License:** MIT — see [LICENSE](LICENSE).
+
+## Engineering magazines & research journals
+
+These sources inform software-engineering practice; they do not replace repository-specific tests, threat modelling or code review.
+
+**Engineering and practitioner magazines**
+- [IEEE Spectrum](https://spectrum.ieee.org/) — engineering systems, computing and applied technology.
+- [ACM Queue](https://queue.acm.org/) — software architecture, reliability and engineering practice.
+- [WIRED](https://www.wired.com/) — technology trends and the wider software ecosystem.
+
+**Peer-reviewed research**
+- [IEEE Transactions on Software Engineering](https://www.computer.org/csdl/journal/ts) — software processes, methods and engineering evidence.
+- [ACM Computing Surveys](https://dl.acm.org/journal/csur) — systematic surveys across computing.
+- [ACM Transactions on Software Engineering and Methodology](https://dl.acm.org/journal/tosem) — software-engineering methods and evaluation.
+
+**Reading rule:** map each adopted technique to a concrete RepoForge module, test and limitation. Treat vendor posts and opinion pieces as leads, not validation.
