@@ -202,13 +202,18 @@ def _try_treesitter_parse(language: str, source_bytes: bytes) -> dict[str, Any] 
 def _parse_python(source: str) -> dict[str, Any]:
     try:
         tree = ast.parse(source)
-    except SyntaxError as exc:
+    except (SyntaxError, ValueError) as exc:
+        detail = (
+            f"SyntaxError line {exc.lineno}: {exc.msg}"
+            if isinstance(exc, SyntaxError)
+            else f"ValueError: {exc}"
+        )
         return {
             "parser": "ast",
             "symbols": [],
             "imports": [],
             "call_hints": [],
-            "parse_error": f"SyntaxError line {exc.lineno}: {exc.msg}",
+            "parse_error": detail,
         }
 
     symbols: set[str] = set()

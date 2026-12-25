@@ -42,6 +42,9 @@ include = ["repoforge*", "utils*"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-ra --import-mode=importlib"
+markers = [
+    "docker: integration tests requiring a reachable local Docker daemon",
+]
 
 [tool.ruff]
 line-length = 100

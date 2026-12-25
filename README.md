@@ -51,7 +51,7 @@ repoforge credentials list
 | Command | Purpose |
 |---|---|
 | `repoforge --help` / `repoforge version` | Discover commands / show package version. |
-| `repoforge box import|list|inspect|create|plan|diff|apply|rollback|graph|export` | RepoBox: manage isolated repositories, SHA-256 plan approvals, verified rollback, knowledge graph & impact analysis, and clean exports. |
+| `repoforge box import|list|inspect|create|plan|diff|apply|rollback|graph|verify|export` | RepoBox: manage isolated repositories, SHA-256 plan approvals, verified rollback, knowledge graph & impact analysis, checkpoint verification, and clean exports. |
 | `repoforge create <name> --template <T>` | Scaffold a clean, validated `python-lib`, `fastapi-api`, or `cli-tool` repository. |
 | `repoforge blacksmith .` | Inspect and preview; `--apply` is explicit. |
 | `repoforge test .` | Discover test commands; `--execute` requires `--sandbox docker` (host execution fails closed). |

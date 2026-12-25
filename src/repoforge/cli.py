@@ -324,6 +324,40 @@ def box_graph(
     typer.echo(json.dumps(result, indent=2))
 
 
+@box_app.command("verify")
+def box_verify(
+    project_id: str = typer.Argument(..., help="Managed RepoBox project ID."),
+    sandbox: str = typer.Option(
+        "none",
+        "--sandbox",
+        help="Isolation backend: 'none' (static + test discovery) or 'docker' (OS sandbox).",
+    ),
+    sandbox_image: str = typer.Option(
+        "python:3.12-slim",
+        "--sandbox-image",
+        help="Container image used when --sandbox docker is enabled.",
+    ),
+    timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help="Optional RepoBox root directory."),
+) -> None:
+    """Validate a RepoBox project and attach a SHA-256 verification digest to its checkpoint."""
+    from repoforge.repobox import RepoBox
+
+    try:
+        result = RepoBox(box_dir).verify_project(
+            project_id,
+            sandbox=sandbox,
+            sandbox_image=sandbox_image,
+            timeout=timeout,
+        )
+    except (ValueError, FileNotFoundError, OSError) as exc:
+        typer.echo(f"RepoBox verify failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(result, indent=2))
+    if not result.get("passed"):
+        raise typer.Exit(code=2)
+
+
 @credential_app.command("set")
 def credentials_set(
     provider: str = typer.Argument(..., help="Provider name, e.g. sarvam."),

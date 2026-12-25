@@ -15,6 +15,7 @@ Security model and honest boundaries:
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -91,11 +92,18 @@ class DockerSandbox:
         container_name: str | None = None,
     ) -> list[str]:
         """Build the exact hardened `docker run` CLI invocation (zero host secrets)."""
-        if not command or not all(isinstance(arg, str) and arg for arg in command):
-            raise ValueError("command must be a non-empty list of non-empty strings")
+        if not command or not all(
+            isinstance(arg, str) and arg and "\x00" not in arg for arg in command
+        ):
+            raise ValueError("command must be a non-empty list of non-empty safe strings")
         resolved_repo = Path(repo_path).expanduser().resolve()
         if not resolved_repo.is_dir():
             raise ValueError(f"repo_path must be an existing directory: {repo_path}")
+        repo_str = str(resolved_repo)
+        if any(ch in repo_str for ch in ("\x00", "\n", "\r")):
+            raise ValueError("repo_path contains unsafe control characters")
+        if os.name != "nt" and ":" in repo_str:
+            raise ValueError("POSIX repo_path containing ':' cannot be safely bind-mounted")
 
         self.config.validate()
         name = container_name or f"repoforge-sbx-{uuid.uuid4().hex[:12]}"
@@ -106,9 +114,12 @@ class DockerSandbox:
             "--name",
             name,
             "--network=none",
+            "--ipc=none",
             "--read-only",
             "--cap-drop=ALL",
             "--security-opt=no-new-privileges",
+            "--ulimit",
+            "nofile=256:256",
             f"--pids-limit={self.config.pids_limit}",
             f"--memory={self.config.memory}",
             f"--cpus={self.config.cpus}",
@@ -127,7 +138,7 @@ class DockerSandbox:
             "-e",
             "PIP_DISABLE_PIP_VERSION_CHECK=1",
             "-v",
-            f"{resolved_repo}:/workspace:ro",
+            f"{repo_str}:/workspace:ro",
             "-w",
             "/workspace",
             self.config.image,
