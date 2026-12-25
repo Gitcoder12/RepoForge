@@ -20,6 +20,8 @@ import re
 import shutil
 import subprocess
 import tempfile
+import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -76,6 +78,20 @@ def _utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+_REGISTRY_LOCKS_GUARD = threading.Lock()
+_REGISTRY_LOCKS: dict[Path, threading.RLock] = {}
+
+
+def _registry_lock_for(root: Path) -> threading.RLock:
+    resolved = root.resolve()
+    with _REGISTRY_LOCKS_GUARD:
+        lock = _REGISTRY_LOCKS.get(resolved)
+        if lock is None:
+            lock = threading.RLock()
+            _REGISTRY_LOCKS[resolved] = lock
+        return lock
+
+
 def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=".tmp-", suffix=".json", dir=path.parent)
@@ -83,7 +99,14 @@ def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n")
-        os.replace(tmp_path, path)
+        for attempt in range(6):
+            try:
+                os.replace(tmp_path, path)
+                break
+            except PermissionError:
+                if attempt == 5:
+                    raise
+                time.sleep(0.01 * (attempt + 1))
     except Exception:
         tmp_path.unlink(missing_ok=True)
         raise
@@ -197,18 +220,21 @@ class RepoBox:
         self.root = Path(root).expanduser().resolve() if root is not None else default_box_root()
         self.projects_dir = self.root / "projects"
         self.registry_path = self.root / "registry.json"
+        self._lock = _registry_lock_for(self.root)
 
     def _load_registry(self) -> dict[str, Any]:
-        if not self.registry_path.exists():
-            return {"schema_version": REPOBOX_SCHEMA_VERSION, "projects": {}}
-        payload = json.loads(self.registry_path.read_text(encoding="utf-8"))
-        if not isinstance(payload, dict) or not isinstance(payload.get("projects"), dict):
-            raise ValueError(f"Corrupted RepoBox registry: {self.registry_path}")
-        return payload
+        with self._lock:
+            if not self.registry_path.exists():
+                return {"schema_version": REPOBOX_SCHEMA_VERSION, "projects": {}}
+            payload = json.loads(self.registry_path.read_text(encoding="utf-8"))
+            if not isinstance(payload, dict) or not isinstance(payload.get("projects"), dict):
+                raise ValueError(f"Corrupted RepoBox registry: {self.registry_path}")
+            return payload
 
     def _save_registry(self, registry: dict[str, Any]) -> None:
-        registry["schema_version"] = REPOBOX_SCHEMA_VERSION
-        _atomic_write_json(self.registry_path, registry)
+        with self._lock:
+            registry["schema_version"] = REPOBOX_SCHEMA_VERSION
+            _atomic_write_json(self.registry_path, registry)
 
     def _project_dir(self, project_id: str) -> Path:
         pid = validate_project_id(project_id)
@@ -868,6 +894,83 @@ class RepoBox:
         if impact_file is not None:
             result["impact"] = graph_engine.analyze_impact(impact_file, graph=graph)
         return result
+
+    def verify_project(
+        self,
+        project_id: str,
+        *,
+        sandbox: str = "none",
+        sandbox_image: str = "python:3.12-slim",
+        timeout: int = 120,
+    ) -> dict[str, Any]:
+        """Run static validation and optional Docker tests, recording a verification digest."""
+        if sandbox not in {"none", "docker"}:
+            raise ValueError(f"sandbox must be 'none' or 'docker', got {sandbox!r}")
+        pid = validate_project_id(project_id)
+        ws = self.workspace_path(pid)
+        project_dir = self._project_dir(pid)
+
+        run_tests = sandbox == "docker"
+        validation = asyncio.run(
+            Validator(str(ws)).validate(
+                run_tests=run_tests,
+                test_timeout=float(timeout),
+                sandbox=sandbox,
+                sandbox_image=sandbox_image,
+            )
+        )
+        test_report = TestForge(ws).run(
+            execute=run_tests,
+            timeout=timeout,
+            sandbox=sandbox,
+            sandbox_image=sandbox_image,
+        )
+        now = _utc_now()
+        payload: dict[str, Any] = {
+            "schema_version": REPOBOX_SCHEMA_VERSION,
+            "project_id": pid,
+            "verified_at_utc": now,
+            "sandbox": sandbox,
+            "sandbox_image": sandbox_image if sandbox == "docker" else None,
+            "base_git_sha": _git_head_sha(ws),
+            "static_validation": validation,
+            "test_execution": test_report,
+            "passed": bool(validation.get("passed"))
+            and test_report.get("status") in {"planned", "no_tests_detected", "passed"},
+        }
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        verification_digest = compute_bytes_sha256(canonical.encode("utf-8"))
+        payload["verification_digest"] = verification_digest
+
+        _atomic_write_json(project_dir / "reports" / "latest_verification.json", payload)
+
+        # Attach verification digest to the latest checkpoint manifest if one exists.
+        meta_path = project_dir / "metadata.json"
+        if meta_path.is_file():
+            metadata = json.loads(meta_path.read_text(encoding="utf-8"))
+            chks = list(metadata.get("checkpoints", []))
+            if chks:
+                latest_chk = chks[-1]
+                manifest_path = project_dir / "snapshots" / latest_chk / "manifest.json"
+                if manifest_path.is_file():
+                    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                    manifest["verification_digest"] = verification_digest
+                    manifest["verified_at_utc"] = now
+                    manifest["verification_sandbox"] = sandbox
+                    _atomic_write_json(manifest_path, manifest)
+                    payload["attached_checkpoint_id"] = latest_chk
+            metadata["last_verification_digest"] = verification_digest
+            metadata["updated_at_utc"] = now
+            _atomic_write_json(meta_path, metadata)
+
+        with self._lock:
+            registry = self._load_registry()
+            if pid in registry["projects"]:
+                registry["projects"][pid]["last_inspection_passed"] = payload["passed"]
+                registry["projects"][pid]["updated_at_utc"] = now
+                self._save_registry(registry)
+
+        return payload
 
     def export_project(self, project_id: str, destination: str | Path) -> dict[str, Any]:
         """Export a clean standalone copy of a RepoBox workspace without overwriting data."""
