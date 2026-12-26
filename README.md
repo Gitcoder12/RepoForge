@@ -17,6 +17,30 @@ repoforge forge . "Inspect this repository and propose prioritized improvements"
 
 The Forge command defaults to read-only inspection and proposal. Review the plan before considering any write-enabled workflow.
 
+## Where to put the repository you want RepoForge to inspect
+
+**For an existing local repository, pass its folder path immediately after `repoforge box import`.** Do not put the target inside the RepoForge source tree.
+
+Windows PowerShell example:
+
+```powershell
+repoforge box import "C:\Users\you\Projects\my-target-repo"
+repoforge box list
+repoforge box inspect <project-id>
+```
+
+macOS/Linux example:
+
+```bash
+repoforge box import "$HOME/Projects/my-target-repo"
+repoforge box list
+repoforge box inspect <project-id>
+```
+
+The import command copies the selected local repository into RepoBox's managed workspace. The original folder is the **source**; RepoBox is the **working copy**. Use the project ID printed by import (or shown by `box list`) for subsequent `box` commands. If you want RepoBox stored somewhere else, pass `--box-dir "PATH"` to each relevant command.
+
+This RepoBox workflow is distinct from `repoforge forge .`: the dot means “the current directory” for Forge inspection. Run it from the target repository when that is the repository you want Forge to inspect.
+
 ## Core engine
 
 - **Blacksmith:** bounded repository inspection, engineering-signal ranking and safe repair previews; `--apply` is opt-in.
