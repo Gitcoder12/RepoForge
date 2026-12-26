@@ -262,7 +262,16 @@ class RepoBox:
         src = Path(source_path).expanduser().resolve()
         if not src.is_dir():
             raise ValueError(f"source_path must be an existing directory: {source_path}")
-        pid = validate_project_id(project_id or src.name)
+        if project_id is None:
+            try:
+                pid = validate_project_id(src.name)
+            except ValueError as exc:
+                raise ValueError(
+                    f"Folder name {src.name!r} is not a valid RepoBox project ID: {exc}. "
+                    "Pass --id <safe-name> (for example: --id my-repo)."
+                ) from exc
+        else:
+            pid = validate_project_id(project_id)
         project_dir = self._project_dir(pid)
         if project_dir.exists():
             raise FileExistsError(f"Project {pid!r} already exists in RepoBox")
