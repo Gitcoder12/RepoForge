@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -195,9 +196,14 @@ def test_cli_help_documents_box_targets_and_truthful_forge_run_tests() -> None:
     runner = CliRunner()
 
     def _norm(args: list[str]) -> str:
-        res = runner.invoke(app, args)
+        res = runner.invoke(
+            app,
+            args,
+            env={"NO_COLOR": "1", "TERM": "dumb", "COLUMNS": "200"},
+        )
         assert res.exit_code == 0, res.output
-        return " ".join(res.output.replace("│", " ").split())
+        clean = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", res.output)
+        return " ".join(clean.replace("│", " ").split())
 
     for args in (
         ["--help"],
