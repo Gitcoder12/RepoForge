@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 from pathlib import Path
 
 import typer
@@ -9,9 +10,144 @@ import typer
 from repoforge import __version__
 from repoforge.validator import Validator
 
+_REMOTE_URL_PREFIXES = ("http://", "https://", "git@", "ssh://", "git://")
+_SHORTHAND_REPO_RE = re.compile(
+    r"^[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*(?:\.git)?$"
+)
+_BOX_DIR_HELP = (
+    "Optional RepoBox root directory for box:<project_id> targets "
+    "(defaults to REPOFORGE_BOX_DIR or ~/.repoforge/repobox)."
+)
+
+
+def _suggested_repo_name_and_id(raw_ref: str) -> tuple[str, str]:
+    """Derive a local clone folder name and safe RepoBox project ID from a remote reference."""
+    cleaned = raw_ref.strip().rstrip("/")
+    tail = cleaned.rsplit("/", 1)[-1].rsplit(":", 1)[-1]
+    if tail.endswith(".git"):
+        tail = tail[:-4]
+    repo_name = tail or "my-repo"
+    safe_id = re.sub(r"[^A-Za-z0-9._-]+", "-", repo_name).strip("._-")
+    if not safe_id or not safe_id[0].isalnum():
+        safe_id = "my-repo"
+    return repo_name, safe_id[:64]
+
+
+def _resolve_target_repo(
+    raw_path: str,
+    *,
+    box_dir: Path | None = None,
+    allow_box_ref: bool = True,
+) -> Path:
+    """Resolve a local repository directory or a 'box:<project_id>' RepoBox workspace."""
+    from repoforge.repobox import RepoBox
+
+    raw = raw_path.strip()
+    if not raw:
+        typer.echo(
+            "Target repository path cannot be empty. Pass a local directory or box:<project_id>.",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
+    if raw.startswith("box:"):
+        project_id = raw[4:].strip()
+        if not allow_box_ref:
+            hint_id = project_id or "<project_id>"
+            typer.echo(
+                f"Target '{raw}' is already a RepoBox reference.\n"
+                "Pass a local directory path to 'repoforge box import', or run commands "
+                f"directly on '{raw}' (for example: repoforge box inspect {hint_id}).",
+                err=True,
+            )
+            raise typer.Exit(code=2)
+        if not project_id:
+            typer.echo(
+                "Invalid RepoBox target 'box:'. Pass 'box:<project_id>' "
+                "(run 'repoforge box list' to see imported projects).",
+                err=True,
+            )
+            raise typer.Exit(code=2)
+        try:
+            return RepoBox(box_dir).workspace_path(project_id)
+        except (ValueError, FileNotFoundError, OSError) as exc:
+            typer.echo(
+                f"Could not resolve RepoBox target '{raw}': {exc}\n"
+                "Run 'repoforge box list' to see available projects, or import a local clone:\n"
+                "  repoforge box import /path/to/repo --id my-repo",
+                err=True,
+            )
+            raise typer.Exit(code=2) from exc
+
+    candidate = Path(raw).expanduser()
+    if candidate.exists():
+        if not candidate.is_dir():
+            typer.echo(f"Target path must be a directory, not a file: {candidate}", err=True)
+            raise typer.Exit(code=2)
+        if not os.access(candidate, os.R_OK):
+            typer.echo(f"Target directory is not readable: {candidate}", err=True)
+            raise typer.Exit(code=2)
+        return candidate
+
+    lowered = raw.lower()
+    is_url = lowered.startswith(_REMOTE_URL_PREFIXES)
+    is_shorthand = not is_url and bool(_SHORTHAND_REPO_RE.fullmatch(raw))
+    if is_url or is_shorthand:
+        repo_name, safe_id = _suggested_repo_name_and_id(raw)
+        if is_url:
+            clone_url = raw.rstrip("/")
+            header = f"Target '{raw}' looks like a remote repository URL, not a local directory."
+        else:
+            slug = raw[:-4] if raw.endswith(".git") else raw
+            clone_url = f"https://github.com/{slug}.git"
+            header = (
+                f"Target '{raw}' does not exist locally "
+                "(looks like a remote 'owner/repo' shorthand)."
+            )
+        typer.echo(
+            f"{header}\n"
+            "RepoForge operates on local clones rather than fetching remote URLs automatically.\n"
+            "Next steps:\n"
+            f"  git clone {clone_url} ./{repo_name}\n"
+            f"  repoforge box import ./{repo_name} --id {safe_id}\n"
+            f"  # then target it as box:{safe_id}, or pass ./{repo_name} directly",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
+    try:
+        known_ids = {item["project_id"] for item in RepoBox(box_dir).list_projects()}
+    except (ValueError, OSError):
+        known_ids = set()
+    if raw in known_ids:
+        typer.echo(
+            f"Local directory not found: {raw}\n"
+            f"Found RepoBox project '{raw}'. Target it with:\n"
+            f"  box:{raw}\n"
+            f"Or inspect it directly with:\n"
+            f"  repoforge box inspect {raw}",
+            err=True,
+        )
+        raise typer.Exit(code=2)
+
+    typer.echo(
+        f"Target repository directory does not exist: {raw}\n"
+        "Pass an existing local repository path (for example: ./my-repo or /path/to/repo),\n"
+        "target a managed RepoBox project as box:<project_id> (run 'repoforge box list'),\n"
+        "or import a local clone into RepoBox first:\n"
+        "  repoforge box import /path/to/repo --id my-repo",
+        err=True,
+    )
+    raise typer.Exit(code=2)
+
+
 app = typer.Typer(
     name="repoforge",
-    help="Inspect, index, and validate software repositories.",
+    help=(
+        "Inspect, index, and validate local software repositories. "
+        "Target either a local directory path (e.g. ./my-repo) or a managed RepoBox project "
+        "(box:<project_id>, stored under REPOFORGE_BOX_DIR or ~/.repoforge/repobox)."
+    ),
     no_args_is_help=True,
     add_completion=False,
 )
@@ -27,7 +163,8 @@ box_app = typer.Typer(
     name="box",
     help=(
         "RepoBox: import, create, list, inspect, plan, diff, apply, rollback, "
-        "and export isolated managed repositories."
+        "and export isolated managed repositories (stored under REPOFORGE_BOX_DIR, "
+        "default ~/.repoforge/repobox; use box:<project_id> with top-level commands)."
     ),
     no_args_is_help=True,
 )
@@ -36,21 +173,26 @@ app.add_typer(box_app, name="box")
 
 @box_app.command("import")
 def box_import(
-    source_path: Path = typer.Argument(
+    source_path: str = typer.Argument(
         ...,
-        exists=True,
-        file_okay=False,
-        readable=True,
-        help="Local repository directory to copy into an isolated RepoBox workspace.",
+        help=(
+            "Existing local repository directory to copy into an isolated RepoBox workspace "
+            "(clone remote URLs with 'git clone' first)."
+        ),
     ),
-    project_id: str | None = typer.Option(None, "--id", help="Optional RepoBox project ID."),
-    box_dir: Path | None = typer.Option(None, "--box-dir", help="Optional RepoBox root directory."),
+    project_id: str | None = typer.Option(
+        None,
+        "--id",
+        help="Optional safe RepoBox project ID (required if folder name has spaces or symbols).",
+    ),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help=_BOX_DIR_HELP),
 ) -> None:
     """Import an existing local repository into RepoBox without mutating the original."""
     from repoforge.repobox import RepoBox
 
+    resolved_source = _resolve_target_repo(source_path, box_dir=box_dir, allow_box_ref=False)
     try:
-        result = RepoBox(box_dir).import_repo(source_path, project_id=project_id)
+        result = RepoBox(box_dir).import_repo(resolved_source, project_id=project_id)
     except (ValueError, FileExistsError, PermissionError, OSError) as exc:
         typer.echo(f"RepoBox import failed: {exc}", err=True)
         raise typer.Exit(code=2) from exc
@@ -59,17 +201,27 @@ def box_import(
 
 @box_app.command("list")
 def box_list(
-    box_dir: Path | None = typer.Option(None, "--box-dir", help="Optional RepoBox root directory."),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help=_BOX_DIR_HELP),
 ) -> None:
     """List all repositories stored in RepoBox."""
     from repoforge.repobox import RepoBox
 
     try:
-        projects = RepoBox(box_dir).list_projects()
+        box = RepoBox(box_dir)
+        projects = box.list_projects()
     except (ValueError, OSError) as exc:
         typer.echo(f"RepoBox list failed: {exc}", err=True)
         raise typer.Exit(code=2) from exc
-    typer.echo(json.dumps({"projects": projects, "count": len(projects)}, indent=2))
+    payload: dict[str, object] = {
+        "box_dir": str(box.root),
+        "projects": projects,
+        "count": len(projects),
+    }
+    if not projects:
+        payload["hint"] = (
+            "Import a local repository with: repoforge box import /path/to/repo --id my-repo"
+        )
+    typer.echo(json.dumps(payload, indent=2))
 
 
 @box_app.command("inspect")
@@ -466,12 +618,9 @@ def create_command(
 
 @app.command("index")
 def index_command(
-    repo_path: Path = typer.Argument(
+    repo_path: str = typer.Argument(
         ...,
-        exists=True,
-        file_okay=False,
-        readable=True,
-        help="Repository to index using the built-in or registered language adapters.",
+        help="Local repository directory or RepoBox target (box:<project_id>) to index.",
     ),
     output: Path | None = typer.Option(
         None,
@@ -481,18 +630,20 @@ def index_command(
     ),
     max_files: int = typer.Option(10_000, "--max-files", min=1, max=100_000),
     max_file_bytes: int = typer.Option(1_000_000, "--max-file-bytes", min=1),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help=_BOX_DIR_HELP),
 ) -> None:
-    """Build a JSON dictionary of source files, symbols, imports, and local dependencies."""
+    """Build a JSON dictionary of files, symbols, and imports for a local path or box:<id>."""
     from repoforge.dictionary import CodebaseIndexer
 
+    resolved_repo = _resolve_target_repo(repo_path, box_dir=box_dir)
     try:
         indexer = CodebaseIndexer(
-            repo_path,
+            resolved_repo,
             max_files=max_files,
             max_file_bytes=max_file_bytes,
         )
         index = indexer.build()
-        destination = output or (repo_path / "repo_dictionary.json")
+        destination = output or (resolved_repo / "repo_dictionary.json")
         written = indexer.write_json(index, destination)
     except (OSError, ValueError) as exc:
         typer.echo(f"Index failed: {exc}", err=True)
@@ -512,7 +663,10 @@ def index_command(
 
 @app.command()
 def validate(
-    repo_path: Path = typer.Argument(Path("."), exists=True, file_okay=False, readable=True),
+    repo_path: str = typer.Argument(
+        ".",
+        help="Local repository directory or RepoBox target (box:<project_id>). Defaults to '.'.",
+    ),
     run_tests: bool = typer.Option(
         False,
         "--run-tests",
@@ -535,14 +689,16 @@ def validate(
         max=1800,
         help="Maximum seconds to wait when --run-tests is enabled.",
     ),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help=_BOX_DIR_HELP),
 ) -> None:
-    """Run static validation; target tests require explicit --run-tests and --sandbox docker."""
+    """Validate a local repo or box:<project_id>; tests require --run-tests --sandbox docker."""
     import asyncio
 
+    resolved_repo = _resolve_target_repo(repo_path, box_dir=box_dir)
     try:
         if sandbox != "none":
             result = asyncio.run(
-                Validator(str(repo_path)).validate(
+                Validator(str(resolved_repo)).validate(
                     run_tests=run_tests,
                     test_timeout=test_timeout,
                     sandbox=sandbox,
@@ -551,7 +707,7 @@ def validate(
             )
         else:
             result = asyncio.run(
-                Validator(str(repo_path)).validate(
+                Validator(str(resolved_repo)).validate(
                     run_tests=run_tests,
                     test_timeout=test_timeout,
                 )
@@ -572,7 +728,10 @@ def validate(
         if test_status == "passed":
             typer.echo("Target test suite passed.")
         elif test_status == "skipped":
-            typer.echo("Target tests were not executed. Use --run-tests for trusted repositories.")
+            typer.echo(
+                "Target tests were not executed. "
+                "Use --run-tests --sandbox docker to run tests in an isolated container."
+            )
         return
 
     typer.echo(f"Validation failed: {result.get('reason')}", err=True)
@@ -773,12 +932,9 @@ def generate(
 
 @app.command("blacksmith")
 def blacksmith_command(
-    repo_path: Path = typer.Argument(
-        Path("."),
-        exists=True,
-        file_okay=False,
-        readable=True,
-        help="Local repository to inspect.",
+    repo_path: str = typer.Argument(
+        ".",
+        help="Local repository directory or RepoBox target (box:<project_id>). Defaults to '.'.",
     ),
     max_files: int = typer.Option(
         20_000,
@@ -792,12 +948,14 @@ def blacksmith_command(
         "--apply",
         help="Apply safe create-if-absent repairs. The default is a dry run.",
     ),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help=_BOX_DIR_HELP),
 ) -> None:
-    """Rank a repository and report bounded repairs plus selectable upgrade paths."""
+    """Rank a local repository or box:<project_id> and report bounded repairs and upgrades."""
     from repoforge.blacksmith import Blacksmith
 
+    resolved_repo = _resolve_target_repo(repo_path, box_dir=box_dir)
     try:
-        result = Blacksmith(repo_path, max_files=max_files).run(apply_fixes=apply_fixes)
+        result = Blacksmith(resolved_repo, max_files=max_files).run(apply_fixes=apply_fixes)
     except ValueError as exc:
         typer.echo(f"Blacksmith error: {exc}", err=True)
         raise typer.Exit(code=2) from exc
@@ -806,12 +964,9 @@ def blacksmith_command(
 
 @app.command("upgrade")
 def upgrade_command(
-    repo_path: Path = typer.Argument(
-        Path("."),
-        exists=True,
-        file_okay=False,
-        readable=True,
-        help="Local repository to assess and plan upgrades for.",
+    repo_path: str = typer.Argument(
+        ".",
+        help="Local repository directory or RepoBox target (box:<project_id>). Defaults to '.'.",
     ),
     profile: str = typer.Option(
         "all",
@@ -823,13 +978,15 @@ def upgrade_command(
         "--select",
         help="Comma-separated option IDs to select from the generated upgrade catalogue.",
     ),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help=_BOX_DIR_HELP),
 ) -> None:
-    """Rank available repository upgrades and produce a review-only plan."""
+    """Rank available upgrades for a local repository or box:<project_id> (review-only plan)."""
     from repoforge.blacksmith import Blacksmith
     from repoforge.upgrades import UpgradePlanner
 
+    resolved_repo = _resolve_target_repo(repo_path, box_dir=box_dir)
     try:
-        snapshot = Blacksmith(repo_path).inspect()
+        snapshot = Blacksmith(resolved_repo).inspect()
         planner = UpgradePlanner()
         report = planner.build(snapshot)
         option_ids = (
@@ -866,12 +1023,9 @@ def megazords_command(
 
 @app.command("test")
 def test_command(
-    repo_path: Path = typer.Argument(
-        Path("."),
-        exists=True,
-        file_okay=False,
-        readable=True,
-        help="Local repository to inspect or test.",
+    repo_path: str = typer.Argument(
+        ".",
+        help="Local repository directory or RepoBox target (box:<project_id>). Defaults to '.'.",
     ),
     max_files: int = typer.Option(
         20_000,
@@ -896,20 +1050,22 @@ def test_command(
         help="Container image used when --sandbox docker is enabled.",
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help=_BOX_DIR_HELP),
 ) -> None:
-    """Discover test commands; execution fails closed unless --sandbox docker is enabled."""
+    """Discover tests for a local path or box:<project_id>; execution requires --sandbox docker."""
     from repoforge.testing import TestForge
 
+    resolved_repo = _resolve_target_repo(repo_path, box_dir=box_dir)
     try:
         if sandbox != "none":
-            result = TestForge(repo_path, max_files=max_files).run(
+            result = TestForge(resolved_repo, max_files=max_files).run(
                 execute=execute,
                 timeout=timeout,
                 sandbox=sandbox,
                 sandbox_image=sandbox_image,
             )
         else:
-            result = TestForge(repo_path, max_files=max_files).run(
+            result = TestForge(resolved_repo, max_files=max_files).run(
                 execute=execute,
                 timeout=timeout,
             )
@@ -985,12 +1141,12 @@ def model_lab_command(
 
 @app.command("forge")
 def forge_command(
-    repo_path: Path = typer.Argument(
+    repo_path: str = typer.Argument(
         ...,
-        exists=True,
-        file_okay=False,
-        readable=True,
-        help="Local Git repository to inspect and improve.",
+        help=(
+            "Local Git repository directory or RepoBox target (box:<project_id>) "
+            "to inspect and improve."
+        ),
     ),
     request: str = typer.Argument(..., help="Requested repository improvement."),
     provider: str | None = typer.Option(
@@ -1004,7 +1160,13 @@ def forge_command(
         [], "--approve", help="Exact repository-relative path to approve; repeat as needed."
     ),
     run_tests: bool = typer.Option(
-        False, "--run-tests", help="Run target tests after apply; only for trusted repositories."
+        False,
+        "--run-tests",
+        help=(
+            "Currently disabled in forge (fails closed without OS isolation); "
+            "use 'repoforge validate --run-tests --sandbox docker' or "
+            "'repoforge box verify --sandbox docker' instead."
+        ),
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
     output: Path | None = typer.Option(None, "--output", help="Optional JSON report path."),
@@ -1013,13 +1175,16 @@ def forge_command(
         "--memory-context",
         help="Use this repository-specific memory context; otherwise use the active context.",
     ),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help=_BOX_DIR_HELP),
 ) -> None:
-    """Run the integrated inspect → plan → propose → approve → validate workflow."""
+    """Run inspect → plan → propose → approve → validate on a local path or box:<project_id>."""
     from repoforge.forge import ForgeWorkflow
 
+    _load_environment()
+    resolved_repo = _resolve_target_repo(repo_path, box_dir=box_dir)
     try:
         report = ForgeWorkflow().run(
-            repo_path,
+            resolved_repo,
             request,
             provider=provider,
             model=model,
