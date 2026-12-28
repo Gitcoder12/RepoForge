@@ -134,4 +134,15 @@ Sarvam Token Factory setup, secure OS-keyring storage, and paid-route controls a
 - `repoforge credentials list` reports readiness only; it never prints token values.
 - If a secure OS keyring backend is unavailable, credential storage fails closed rather than falling back to plaintext.
 
+## Tests & Experiments
+
+Verified locally on Python 3.12 + Rust/Cargo (`2026-12-28`):
+
+| Suite | Exact Command | Verified Result |
+|---|---|---|
+| Full Python test suite | `PYTHONPATH=src pytest -q` | **455 passed, 0 failed** (`9.97s`) |
+| Rust workspace scanner tests | `cargo test --workspace` | **Passed, 0 failed** |
+
+> All verified tests run offline without requiring live external model API keys.
+
 **License:** MIT — see [LICENSE](LICENSE).
