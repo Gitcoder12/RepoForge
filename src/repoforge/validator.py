@@ -20,6 +20,38 @@ class ThreatVisitor(ast.NodeVisitor):
             node = node.value
         return node.id if isinstance(node, ast.Name) else None
 
+    _PURE_URL_PARSE_FUNCS = frozenset(
+        {
+            "urlparse",
+            "urlunparse",
+            "urlsplit",
+            "urlunsplit",
+            "urljoin",
+            "urldefrag",
+            "quote",
+            "quote_plus",
+            "quote_from_bytes",
+            "unquote",
+            "unquote_plus",
+            "unquote_to_bytes",
+            "urlencode",
+            "parse_qs",
+            "parse_qsl",
+        }
+    )
+
+    @staticmethod
+    def _dotted_path(node: ast.AST) -> str | None:
+        parts: list[str] = []
+        cur: ast.AST = node
+        while isinstance(cur, ast.Attribute):
+            parts.append(cur.attr)
+            cur = cur.value
+        if isinstance(cur, ast.Name):
+            parts.append(cur.id)
+            return ".".join(reversed(parts))
+        return None
+
     def visit_Call(self, node: ast.Call) -> None:
         function = node.func
         if isinstance(function, ast.Name):
@@ -31,7 +63,11 @@ class ThreatVisitor(ast.NodeVisitor):
         elif isinstance(function, ast.Attribute):
             root = self._root_name(function.value)
             attribute = function.attr
-            if root in ("requests", "urllib", "socket", "http"):
+            dotted = self._dotted_path(function) or ""
+            is_pure_url_parse = (
+                dotted.startswith("urllib.parse.") and attribute in self._PURE_URL_PARSE_FUNCS
+            )
+            if root in ("requests", "urllib", "socket", "http") and not is_pure_url_parse:
                 self.threats.append(
                     f"REVIEW: Network operation '{root}.{attribute}' at line {node.lineno}"
                 )
