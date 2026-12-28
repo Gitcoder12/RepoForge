@@ -66,3 +66,21 @@ def test_threat_visitor_flags_common_process_and_delete_calls(source: str) -> No
 
     assert visitor.threats
     assert any("Potentially destructive operation" in item for item in visitor.threats)
+
+
+def test_threat_visitor_ignores_pure_urllib_parse_but_flags_urllib_request() -> None:
+    import ast
+
+    pure_tree = ast.parse(
+        "import urllib.parse\n"
+        "urllib.parse.urlsplit('https://example.com/a')\n"
+        "urllib.parse.quote('hello world')\n"
+    )
+    pure_visitor = ThreatVisitor()
+    pure_visitor.visit(pure_tree)
+    assert pure_visitor.threats == []
+
+    net_tree = ast.parse("import urllib.request\nurllib.request.urlopen('https://example.com')\n")
+    net_visitor = ThreatVisitor()
+    net_visitor.visit(net_tree)
+    assert any("Network operation 'urllib.urlopen'" in item for item in net_visitor.threats)

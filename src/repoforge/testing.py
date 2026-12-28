@@ -126,6 +126,7 @@ class TestForge:
 
         package_json = self.repo_path / "package.json"
         javascript_tests = [item for item in files if self._is_javascript_test(item)]
+        js_planned = False
         if package_json.is_file() and javascript_tests:
             try:
                 with package_json.open("r", encoding="utf-8") as package_file:
@@ -134,7 +135,11 @@ class TestForge:
                 test_script = scripts.get("test") if isinstance(scripts, dict) else None
             except (OSError, UnicodeError, json.JSONDecodeError, AttributeError):
                 test_script = None
-            if isinstance(test_script, str) and test_script.strip():
+            if (
+                isinstance(test_script, str)
+                and test_script.strip()
+                and "no test specified" not in test_script.casefold()
+            ):
                 if (self.repo_path / "pnpm-lock.yaml").exists():
                     runner = "pnpm"
                 elif (self.repo_path / "yarn.lock").exists():
@@ -146,6 +151,25 @@ class TestForge:
                         "ecosystem": "javascript",
                         "command": [runner, "test"],
                         "reason": "JavaScript tests and a package.json test script were detected.",
+                    }
+                )
+                js_planned = True
+
+        if not js_planned and javascript_tests:
+            node_tests = [
+                item
+                for item in javascript_tests
+                if Path(item).suffix.casefold() in {".cjs", ".mjs", ".js"}
+            ]
+            if node_tests:
+                commands.append(
+                    {
+                        "ecosystem": "javascript",
+                        "command": ["node", "--test", *node_tests],
+                        "reason": (
+                            "Standalone Node test files were detected without a package.json "
+                            "test script."
+                        ),
                     }
                 )
 
@@ -166,6 +190,37 @@ class TestForge:
                     "reason": "Cargo.toml detected; run cargo test.",
                 }
             )
+
+        root_cmake = self.repo_path / "CMakeLists.txt"
+        if root_cmake.is_file() and not root_cmake.is_symlink():
+            cpp_test_files = [
+                item
+                for item in files
+                if Path(item).suffix.casefold() in {".c", ".cc", ".cpp", ".cxx"}
+                and (
+                    Path(item).name.casefold().startswith("test_")
+                    or Path(item).stem.casefold().endswith("_test")
+                    or "tests" in {part.casefold() for part in Path(item).parts}
+                )
+            ]
+            cmake_declares_ctest = False
+            try:
+                cmake_text = root_cmake.read_bytes()[:500_000].decode("utf-8", errors="ignore")
+                cmake_declares_ctest = bool(
+                    re.search(r"(?i)\b(?:enable_testing|add_test)\s*\(", cmake_text)
+                )
+            except OSError:
+                cmake_declares_ctest = False
+            if cpp_test_files or cmake_declares_ctest:
+                commands.append(
+                    {
+                        "ecosystem": "cpp",
+                        "command": ["ctest", "--test-dir", "build", "--output-on-failure"],
+                        "reason": (
+                            "CMakeLists.txt with C/C++ tests or CTest declarations was detected."
+                        ),
+                    }
+                )
 
         # Inspect the root Makefile as plain text only. Never invoke make or
         # expand Makefile expressions during discovery.

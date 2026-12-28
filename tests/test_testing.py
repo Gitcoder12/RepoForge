@@ -259,3 +259,37 @@ def test_testforge_ignores_makefile_comments_phony_and_assignments(tmp_path):
     report = TestForge(tmp_path).plan()
     assert not any(item["ecosystem"] == "make" for item in report["commands"])
     assert report["status"] == "no_tests_detected"
+
+
+def test_testforge_detects_standalone_node_tests_without_package_json(tmp_path):
+    tests_dir = tmp_path / "tests"
+    tests_dir.mkdir()
+    (tests_dir / "site.test.cjs").write_text("const test = require('node:test');\n")
+    (tests_dir / "extra.test.mjs").write_text("import test from 'node:test';\n")
+
+    report = TestForge(tmp_path).plan()
+    js_cmds = [item for item in report["commands"] if item["ecosystem"] == "javascript"]
+    assert len(js_cmds) == 1
+    assert js_cmds[0]["command"] == [
+        "node",
+        "--test",
+        "tests/extra.test.mjs",
+        "tests/site.test.cjs",
+    ]
+    assert report["status"] == "planned"
+
+
+def test_testforge_detects_cmake_ctest_projects(tmp_path):
+    (tmp_path / "CMakeLists.txt").write_text(
+        "cmake_minimum_required(VERSION 3.18)\nproject(demo)\nenable_testing()\n",
+        encoding="utf-8",
+    )
+    tests_dir = tmp_path / "tests"
+    tests_dir.mkdir()
+    (tests_dir / "test_core.cpp").write_text("int main() { return 0; }\n", encoding="utf-8")
+
+    report = TestForge(tmp_path).plan()
+    cpp_cmds = [item for item in report["commands"] if item["ecosystem"] == "cpp"]
+    assert len(cpp_cmds) == 1
+    assert cpp_cmds[0]["command"] == ["ctest", "--test-dir", "build", "--output-on-failure"]
+    assert report["status"] == "planned"
