@@ -127,25 +127,36 @@ class TestForge:
         package_json = self.repo_path / "package.json"
         javascript_tests = [item for item in files if self._is_javascript_test(item)]
         js_planned = False
-        if package_json.is_file() and javascript_tests:
+        covered_js_prefixes: list[str] = []
+
+        def _detect_js_runner(pkg_dir: Path) -> str:
+            if (pkg_dir / "pnpm-lock.yaml").exists() or (
+                self.repo_path / "pnpm-lock.yaml"
+            ).exists():
+                return "pnpm"
+            if (pkg_dir / "yarn.lock").exists() or (self.repo_path / "yarn.lock").exists():
+                return "yarn"
+            return "npm"
+
+        def _read_test_script(pkg_path: Path) -> str | None:
             try:
-                with package_json.open("r", encoding="utf-8") as package_file:
+                with pkg_path.open("r", encoding="utf-8") as package_file:
                     package = json.load(package_file)
                 scripts = package.get("scripts", {})
                 test_script = scripts.get("test") if isinstance(scripts, dict) else None
             except (OSError, UnicodeError, json.JSONDecodeError, AttributeError):
-                test_script = None
+                return None
             if (
                 isinstance(test_script, str)
                 and test_script.strip()
                 and "no test specified" not in test_script.casefold()
             ):
-                if (self.repo_path / "pnpm-lock.yaml").exists():
-                    runner = "pnpm"
-                elif (self.repo_path / "yarn.lock").exists():
-                    runner = "yarn"
-                else:
-                    runner = "npm"
+                return test_script.strip()
+            return None
+
+        if package_json.is_file() and javascript_tests:
+            if _read_test_script(package_json):
+                runner = _detect_js_runner(self.repo_path)
                 commands.append(
                     {
                         "ecosystem": "javascript",
@@ -156,22 +167,55 @@ class TestForge:
                 js_planned = True
 
         if not js_planned and javascript_tests:
-            node_tests = [
+            nested_pkg_files = sorted(
                 item
-                for item in javascript_tests
-                if Path(item).suffix.casefold() in {".cjs", ".mjs", ".js"}
-            ]
-            if node_tests:
+                for item in files
+                if Path(item).name.casefold() == "package.json" and 2 <= len(Path(item).parts) <= 3
+            )
+            for rel_pkg in nested_pkg_files:
+                subdir = Path(rel_pkg).parent.as_posix()
+                sub_prefix = subdir + "/"
+                if not any(t.startswith(sub_prefix) for t in javascript_tests):
+                    continue
+                if not _read_test_script(self.repo_path / rel_pkg):
+                    continue
+                runner = _detect_js_runner(self.repo_path / subdir)
+                if runner == "pnpm":
+                    cmd = ["pnpm", "--dir", subdir, "test"]
+                elif runner == "yarn":
+                    cmd = ["yarn", "--cwd", subdir, "test"]
+                else:
+                    cmd = ["npm", "--prefix", subdir, "test"]
                 commands.append(
                     {
                         "ecosystem": "javascript",
-                        "command": ["node", "--test", *node_tests],
+                        "command": cmd,
                         "reason": (
-                            "Standalone Node test files were detected without a package.json "
-                            "test script."
+                            f"JavaScript/TypeScript tests and a test script were detected in "
+                            f"'{rel_pkg}'."
                         ),
                     }
                 )
+                covered_js_prefixes.append(sub_prefix)
+                js_planned = True
+
+        uncovered_node_tests = [
+            item
+            for item in javascript_tests
+            if Path(item).suffix.casefold() in {".cjs", ".mjs", ".js"}
+            and not any(item.startswith(prefix) for prefix in covered_js_prefixes)
+        ]
+        if (not js_planned or covered_js_prefixes) and uncovered_node_tests:
+            commands.append(
+                {
+                    "ecosystem": "javascript",
+                    "command": ["node", "--test", *uncovered_node_tests],
+                    "reason": (
+                        "Standalone Node test files were detected without a root package.json "
+                        "test script."
+                    ),
+                }
+            )
 
         if "go.mod" in file_set and any(Path(item).name.endswith("_test.go") for item in files):
             commands.append(
@@ -190,19 +234,34 @@ class TestForge:
                     "reason": "Cargo.toml detected; run cargo test.",
                 }
             )
-
-        root_cmake = self.repo_path / "CMakeLists.txt"
-        if root_cmake.is_file() and not root_cmake.is_symlink():
-            cpp_test_files = [
+        else:
+            nested_cargos = sorted(
                 item
                 for item in files
-                if Path(item).suffix.casefold() in {".c", ".cc", ".cpp", ".cxx"}
-                and (
-                    Path(item).name.casefold().startswith("test_")
-                    or Path(item).stem.casefold().endswith("_test")
-                    or "tests" in {part.casefold() for part in Path(item).parts}
+                if Path(item).name.casefold() == "cargo.toml" and len(Path(item).parts) == 2
+            )
+            for rel_cargo in nested_cargos[:4]:
+                commands.append(
+                    {
+                        "ecosystem": "rust",
+                        "command": ["cargo", "test", "--manifest-path", rel_cargo],
+                        "reason": f"Subdirectory Rust manifest '{rel_cargo}' was detected.",
+                    }
                 )
-            ]
+
+        cpp_test_files = [
+            item
+            for item in files
+            if Path(item).suffix.casefold() in {".c", ".cc", ".cpp", ".cxx"}
+            and (
+                Path(item).name.casefold().startswith("test_")
+                or Path(item).stem.casefold().endswith("_test")
+                or "tests" in {part.casefold() for part in Path(item).parts}
+            )
+        ]
+        root_cmake = self.repo_path / "CMakeLists.txt"
+        nested_cmakes = [item for item in files if Path(item).name.casefold() == "cmakelists.txt"]
+        if root_cmake.is_file() and not root_cmake.is_symlink():
             cmake_declares_ctest = False
             try:
                 cmake_text = root_cmake.read_bytes()[:500_000].decode("utf-8", errors="ignore")
@@ -221,6 +280,16 @@ class TestForge:
                         ),
                     }
                 )
+        elif nested_cmakes and cpp_test_files:
+            commands.append(
+                {
+                    "ecosystem": "cpp",
+                    "command": ["ctest", "--test-dir", "build", "--output-on-failure"],
+                    "reason": (
+                        "Subdirectory CMakeLists.txt files and C/C++ test sources were detected."
+                    ),
+                }
+            )
 
         # Inspect the root Makefile as plain text only. Never invoke make or
         # expand Makefile expressions during discovery.

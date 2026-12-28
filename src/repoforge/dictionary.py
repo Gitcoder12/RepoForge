@@ -598,10 +598,10 @@ class CodebaseIndexer:
         return candidates, inventory
 
     @staticmethod
-    def _line_signature(source: str, line: int) -> str:
-        lines = source.splitlines()
-        if 1 <= line <= len(lines):
-            return lines[line - 1].strip()[:240]
+    def _line_signature(source: str, line: int, lines: list[str] | None = None) -> str:
+        split_lines = lines if lines is not None else source.splitlines()
+        if 1 <= line <= len(split_lines):
+            return split_lines[line - 1].strip()[:240]
         return ""
 
     @staticmethod
@@ -795,6 +795,7 @@ class CodebaseIndexer:
 
         symbols: list[dict[str, Any]] = []
         imports: list[dict[str, Any]] = []
+        lines = source.splitlines()
         for kind, pattern in adapter.symbol_patterns:
             for match in re.finditer(pattern, source, re.MULTILINE | re.IGNORECASE):
                 name = match.groupdict().get("name")
@@ -808,7 +809,7 @@ class CodebaseIndexer:
                     kind=kind,
                     name=name,
                     line=line,
-                    signature=self._line_signature(source, line),
+                    signature=self._line_signature(source, line, lines=lines),
                 )
         for pattern in adapter.import_patterns:
             for match in re.finditer(pattern, source, re.MULTILINE | re.IGNORECASE):
@@ -825,7 +826,7 @@ class CodebaseIndexer:
                     name=module.strip(),
                     line=line,
                     module=module.strip(),
-                    signature=self._line_signature(source, line),
+                    signature=self._line_signature(source, line, lines=lines),
                 )
         return self._sort_symbols(symbols), self._sort_imports(imports), None
 
@@ -914,10 +915,23 @@ class CodebaseIndexer:
         return set(package_files.get(package, []))
 
     @staticmethod
+    def _build_prefix_index(indexed_paths: set[str]) -> dict[str, list[str]]:
+        prefix_index: dict[str, list[str]] = {}
+        for path in indexed_paths:
+            parts = path.split("/")
+            for i in range(1, len(parts)):
+                prefix = "/".join(parts[:i]) + "/"
+                prefix_index.setdefault(prefix, []).append(path)
+        return prefix_index
+
+    @staticmethod
     def _resolve_generic_import(
         current: str,
         module: str,
         indexed_paths: set[str],
+        *,
+        indexed_suffixes: set[str] | None = None,
+        prefix_index: dict[str, list[str]] | None = None,
     ) -> set[str]:
         """Resolve file-like local imports without treating package names as files."""
         value = module.strip().strip("'\"").replace("\\", "/")
@@ -929,8 +943,13 @@ class CodebaseIndexer:
             value = value.split("::", 1)[1] if "::" in value else value
         if "::" in value and not value.startswith(":"):
             value = value.replace("::", "/")
-        indexed_suffixes = {Path(path).suffix.casefold() for path in indexed_paths}
-        has_known_suffix = Path(value).suffix.casefold() in indexed_suffixes
+        suffix_set = (
+            indexed_suffixes
+            if indexed_suffixes is not None
+            else {posixpath.splitext(path)[1].casefold() for path in indexed_paths}
+        )
+        val_suffix = posixpath.splitext(value)[1].casefold()
+        has_known_suffix = val_suffix in suffix_set
         dotted_module = not has_known_suffix and bool(
             re.fullmatch(r"[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+", value)
         )
@@ -941,7 +960,7 @@ class CodebaseIndexer:
             or dotted_module
             or value.startswith((".", "/"))
             or "/" in value
-            or Path(value).suffix.casefold() in indexed_suffixes
+            or val_suffix in suffix_set
         )
         if not has_path_shape:
             return set()
@@ -953,7 +972,7 @@ class CodebaseIndexer:
             bases.add(posixpath.normpath(posixpath.join(posixpath.dirname(current), value)))
             bases.add(posixpath.normpath(value))
 
-        common_suffixes = {
+        common_suffixes = (
             ".py",
             ".pyi",
             ".js",
@@ -1002,7 +1021,7 @@ class CodebaseIndexer:
             ".vb",
             ".ml",
             ".clj",
-        }
+        )
         resolved: set[str] = set()
         for base in bases:
             normalized = posixpath.normpath(base)
@@ -1012,22 +1031,38 @@ class CodebaseIndexer:
                 or normalized.startswith("/")
             ):
                 continue
-            candidates = {normalized}
-            if not Path(normalized).suffix:
-                candidates.update(normalized + suffix for suffix in common_suffixes)
-                candidates.update(
-                    posixpath.join(normalized, "index" + suffix) for suffix in common_suffixes
-                )
-                candidates.add(posixpath.join(normalized, "mod.rs"))
+            if normalized in indexed_paths:
+                resolved.add(normalized)
+            if not posixpath.splitext(normalized)[1]:
+                for suffix in common_suffixes:
+                    cand = normalized + suffix
+                    if cand in indexed_paths:
+                        resolved.add(cand)
+                    idx_cand = f"{normalized}/index{suffix}"
+                    if idx_cand in indexed_paths:
+                        resolved.add(idx_cand)
+                mod_cand = f"{normalized}/mod.rs"
+                if mod_cand in indexed_paths:
+                    resolved.add(mod_cand)
                 if rust_module:
                     parts = normalized.split("/")
                     for end in range(1, len(parts)):
-                        prefix = "/".join(parts[:end])
-                        candidates.add(prefix + ".rs")
-                        candidates.add(posixpath.join(prefix, "mod.rs"))
+                        prefix_part = "/".join(parts[:end])
+                        rs_cand = prefix_part + ".rs"
+                        if rs_cand in indexed_paths:
+                            resolved.add(rs_cand)
+                        mod_rs_cand = f"{prefix_part}/mod.rs"
+                        if mod_rs_cand in indexed_paths:
+                            resolved.add(mod_rs_cand)
                 prefix = normalized.rstrip("/") + "/"
-                candidates.update(path for path in indexed_paths if path.startswith(prefix))
-            resolved.update(candidates.intersection(indexed_paths))
+                if prefix_index is not None:
+                    matches = prefix_index.get(prefix)
+                    if matches:
+                        resolved.update(matches)
+                else:
+                    for path in indexed_paths:
+                        if path.startswith(prefix):
+                            resolved.add(path)
         return resolved
 
     def build(self) -> dict[str, Any]:
@@ -1081,6 +1116,8 @@ class CodebaseIndexer:
             files.append(item)
 
         indexed_paths = {item["path"] for item in files}
+        indexed_suffixes = {posixpath.splitext(path)[1].casefold() for path in indexed_paths}
+        prefix_index = self._build_prefix_index(indexed_paths)
         go_module = self._go_module_path()
         go_packages: dict[str, list[str]] = {}
         for item in files:
@@ -1105,7 +1142,13 @@ class CodebaseIndexer:
                     resolved.update(self._resolve_go_import(spec["module"], go_module, go_packages))
                 else:
                     resolved.update(
-                        self._resolve_generic_import(current, spec["module"], indexed_paths)
+                        self._resolve_generic_import(
+                            current,
+                            spec["module"],
+                            indexed_paths,
+                            indexed_suffixes=indexed_suffixes,
+                            prefix_index=prefix_index,
+                        )
                     )
             resolved.discard(current)
             dependencies[current] = sorted(resolved)
