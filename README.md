@@ -134,13 +134,27 @@ Sarvam Token Factory setup, secure OS-keyring storage, and paid-route controls a
 - `repoforge credentials list` reports readiness only; it never prints token values.
 - If a secure OS keyring backend is unavailable, credential storage fails closed rather than falling back to plaintext.
 
+## Prompt Intelligence Library (Shared Single Source of Truth)
+
+RepoForge owns the central clean-room, MIT-licensed **Prompt Intelligence Library** (`src/repoforge/prompt_library/`): versioned, SHA-256 integrity-hashed prompt templates with strict variable validation and paired evaluation probes.
+
+```bash
+repoforge prompts list --consumer ARK
+repoforge prompts show coding.inspect-first-patch
+repoforge prompts render coding.inspect-first-patch --var target_repo=ARK --var verification_command="pytest -q"
+repoforge prompts export --format ark-suite --output ark_prompt_suite.json
+```
+
+- **ARK** consumes exported `ark-suite` manifests (or imports `repoforge.prompt_library` directly) with canonical SHA-256 verification to benchmark AI models without duplicating prompts.
+- **Other repositories** (`Overdrive`, `Truthstream`, `Commander`, `Langfix`, etc.) reuse templates via `repoforge prompts export --consumer <RepoName>` or `PromptLibrary.load_default().get(id, expected_sha256=...)`.
+
 ## Tests & Experiments
 
 Verified locally on Python 3.12 + Rust/Cargo (`2026-12-28`):
 
 | Suite | Exact Command | Verified Result |
 |---|---|---|
-| Full Python test suite | `PYTHONPATH=src pytest -q` | **455 passed, 0 failed** (`9.97s`) |
+| Full Python test suite | `PYTHONPATH=src pytest -q` | **461 passed, 0 failed** |
 | Rust workspace scanner tests | `cargo test --workspace` | **Passed, 0 failed** |
 
 > All verified tests run offline without requiring live external model API keys.

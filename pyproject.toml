@@ -38,6 +38,9 @@ package-dir = {"" = "src"}
 where = ["src"]
 include = ["repoforge*", "utils*"]
 
+[tool.setuptools.package-data]
+"repoforge.prompt_library" = ["catalog.json"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
