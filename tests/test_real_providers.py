@@ -210,3 +210,23 @@ def test_provider_status_treats_whitespace_only_keys_as_missing(monkeypatch):
     deepseek = next(item for item in ProviderFactory().list_status() if item["name"] == "deepseek")
 
     assert deepseek["configured"] is False
+
+
+def test_provider_trust_env_defaults_false_and_honors_explicit_opt_in(monkeypatch):
+    monkeypatch.delenv("REPOFORGE_TRUST_ENV", raising=False)
+    default_provider = OpenAICompatibleProvider(
+        provider_name="openai",
+        api_key="test-key",
+        model="gpt-4o-mini",
+        client=SimpleNamespace(),
+    )
+    assert default_provider._trust_env is False
+
+    monkeypatch.setenv("REPOFORGE_TRUST_ENV", "1")
+    opted_in = OpenAICompatibleProvider(
+        provider_name="openai",
+        api_key="test-key",
+        model="gpt-4o-mini",
+        client=SimpleNamespace(),
+    )
+    assert opted_in._trust_env is True

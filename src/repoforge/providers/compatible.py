@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from typing import Any, AsyncGenerator
 
 from repoforge.base import BaseProvider
@@ -17,6 +18,10 @@ from repoforge.providers.errors import (
 )
 
 
+def _env_trust_enabled() -> bool:
+    return os.environ.get("REPOFORGE_TRUST_ENV", "").strip().lower() in {"1", "true", "yes"}
+
+
 class OpenAICompatibleProvider(BaseProvider):
     """A no-hidden-fallback adapter for OpenAI-compatible chat completion APIs."""
 
@@ -29,6 +34,7 @@ class OpenAICompatibleProvider(BaseProvider):
         base_url: str | None = None,
         timeout: float = 45.0,
         client: Any = None,
+        trust_env: bool | None = None,
     ) -> None:
         if not provider_name.strip():
             raise ValueError("provider_name must not be empty")
@@ -48,6 +54,7 @@ class OpenAICompatibleProvider(BaseProvider):
         self.provider_name = provider_name
         self._model = model
         self._injected_client = client
+        self._trust_env = _env_trust_enabled() if trust_env is None else bool(trust_env)
         super().__init__(
             api_key=api_key,
             base_url=base_url,
@@ -55,7 +62,7 @@ class OpenAICompatibleProvider(BaseProvider):
         )
 
     def _initialize(self) -> None:
-        """Create a client without inheriting ambient proxy or TLS environment settings."""
+        """Create a client; ambient proxy/TLS env vars require explicit REPOFORGE_TRUST_ENV=1."""
         if self._injected_client is not None:
             self.client = self._injected_client
             return
@@ -69,11 +76,12 @@ class OpenAICompatibleProvider(BaseProvider):
             ) from exc
 
         # HTTPX otherwise reads proxy and certificate overrides from process
-        # environment variables. Disable that implicit configuration for every
-        # built-in and custom endpoint; repository .env values are not trusted.
+        # environment variables. Keep trust_env=False by default; only honor
+        # system proxy/CA settings when explicitly opted in via trust_env=True
+        # or process-level REPOFORGE_TRUST_ENV=1 (never loaded from repo .env).
         http_client = httpx.Client(
             timeout=self.config["timeout"],
-            trust_env=False,
+            trust_env=self._trust_env,
         )
         options: dict[str, Any] = {
             "api_key": self.api_key,
