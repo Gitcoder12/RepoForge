@@ -1548,3 +1548,141 @@ def models_command(
         "models": matches,
     }
     typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
+prompts_app = typer.Typer(
+    help=(
+        "RepoForge Prompt Intelligence Library — central versioned prompt catalog "
+        "for RepoForge, ARK model benchmarking, and downstream repositories."
+    ),
+    no_args_is_help=True,
+)
+app.add_typer(prompts_app, name="prompts")
+
+
+@prompts_app.command("list")
+def prompts_list(
+    category: str | None = typer.Option(None, "--category", help="Filter by prompt category."),
+    consumer: str | None = typer.Option(
+        None, "--consumer", help="Filter by target repository (e.g. ARK, Overdrive)."
+    ),
+    query: str | None = typer.Option(None, "--query", help="Substring search across metadata."),
+    json_output: bool = typer.Option(False, "--json", help="Print machine-readable JSON."),
+) -> None:
+    """List reusable prompt templates from the central RepoForge catalog."""
+    from repoforge.prompt_library import PromptLibrary
+
+    lib = PromptLibrary.load_default()
+    items = lib.list(category=category, consumer=consumer)
+    if query:
+        allowed_ids = {item.id for item in lib.search(query)}
+        items = tuple(item for item in items if item.id in allowed_ids)
+
+    if json_output:
+        payload = [
+            {
+                "id": t.id,
+                "version": t.version,
+                "category": t.category,
+                "title": t.title,
+                "consumers": list(t.consumers),
+                "sha256": t.sha256,
+            }
+            for t in items
+        ]
+        typer.echo(json.dumps(payload, indent=2, ensure_ascii=False))
+        return
+
+    for t in items:
+        typer.echo(f"{t.id} (v{t.version}, {t.category}) — {t.title} [{t.sha256[:12]}]")
+
+
+@prompts_app.command("show")
+def prompts_show(
+    prompt_id: str = typer.Argument(..., help="Prompt ID (e.g. coding.inspect-first-patch)."),
+    json_output: bool = typer.Option(False, "--json", help="Print full JSON representation."),
+) -> None:
+    """Inspect a single prompt template, its variables, invariants, and SHA-256."""
+    from repoforge.prompt_library import PromptLibrary, PromptLibraryError
+
+    try:
+        tmpl = PromptLibrary.load_default().get(prompt_id)
+    except PromptLibraryError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+
+    if json_output:
+        typer.echo(json.dumps(tmpl.to_dict(), indent=2, ensure_ascii=False))
+        return
+
+    typer.echo(f"{tmpl.title} ({tmpl.id} v{tmpl.version})")
+    typer.echo(f"Category: {tmpl.category} | License: {tmpl.license} | SHA-256: {tmpl.sha256}")
+    typer.echo(f"Consumers: {', '.join(tmpl.consumers)}")
+    typer.echo(f"Variables: {', '.join(tmpl.variables) or '(none)'}")
+    typer.echo("")
+    typer.echo(tmpl.system_prompt)
+
+
+@prompts_app.command("render")
+def prompts_render(
+    prompt_id: str = typer.Argument(..., help="Prompt ID to render."),
+    var: list[str] = typer.Option(
+        [], "--var", help="Variable binding in key=value format (repeatable)."
+    ),
+    verify_sha256: str | None = typer.Option(
+        None, "--verify-sha256", help="Optional pinned SHA-256 digest to verify before rendering."
+    ),
+) -> None:
+    """Render a prompt template with strict variable and optional SHA-256 validation."""
+    from repoforge.prompt_library import PromptLibrary, PromptLibraryError
+
+    bindings: dict[str, str] = {}
+    for item in var:
+        if "=" not in item:
+            typer.echo(f"Invalid --var value {item!r}; expected key=value.", err=True)
+            raise typer.Exit(code=2)
+        key, value = item.split("=", 1)
+        bindings[key.strip()] = value
+
+    try:
+        tmpl = PromptLibrary.load_default().get(prompt_id, expected_sha256=verify_sha256)
+        typer.echo(tmpl.render(bindings))
+    except PromptLibraryError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(code=2) from exc
+
+
+@prompts_app.command("export")
+def prompts_export(
+    fmt: str = typer.Option(
+        "manifest",
+        "--format",
+        help="Export format: 'manifest' (general reuse) or 'ark-suite' (ARK model benchmarking).",
+    ),
+    category: str | None = typer.Option(None, "--category", help="Optional category filter."),
+    consumer: str | None = typer.Option(None, "--consumer", help="Optional consumer repo filter."),
+    output: Path | None = typer.Option(
+        None, "--output", help="Optional destination JSON file path."
+    ),
+) -> None:
+    """Export versioned prompt manifests or ARK evaluation suites from one source of truth."""
+    from repoforge.prompt_library import PromptLibrary
+
+    lib = PromptLibrary.load_default()
+    normalized = fmt.strip().lower()
+    if normalized == "manifest":
+        payload = lib.export_manifest(category=category, consumer=consumer)
+    elif normalized == "ark-suite":
+        payload = lib.export_ark_suite(category=category, consumer=consumer)
+    else:
+        typer.echo(f"Unsupported --format {fmt!r}; use 'manifest' or 'ark-suite'.", err=True)
+        raise typer.Exit(code=2)
+
+    rendered = json.dumps(payload, indent=2, ensure_ascii=False)
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(rendered + "\n", encoding="utf-8")
+        typer.echo(f"Exported {payload['count']} prompts ({normalized}) to {output}")
+    else:
+        typer.echo(rendered)
+
