@@ -1170,6 +1170,16 @@ def repair_command(
         "--sandbox-image",
         help="Container image used when --sandbox docker is enabled.",
     ),
+    auto_deps: bool = typer.Option(
+        False,
+        "--auto-deps",
+        help="Build/reuse a cached local Docker image with the repo's Python deps preinstalled.",
+    ),
+    ark_gate: bool = typer.Option(
+        True,
+        "--ark-gate/--no-ark-gate",
+        help="Run inline ARK IronBox safety audit on proposed patches before Docker execution.",
+    ),
     tier: str = typer.Option(
         "splinter",
         "--tier",
@@ -1221,7 +1231,7 @@ def repair_command(
     ),
     box_dir: Path | None = typer.Option(None, "--box-dir", help=_BOX_DIR_HELP),
 ) -> None:
-    """RF-10: Repair any local repo (RepoHistory cache -> LLM + failover -> RepoBand -> Docker)."""
+    """RF-10: Repair any local repo (RepoHistory cache -> LLM + failover -> ARK gate -> Docker)."""
     from repoforge.repair_live import render_live_repair_markdown, repair_repository
     from repoforge.repohistory import DEFAULT_HISTORY_PATH
 
@@ -1234,6 +1244,8 @@ def repair_command(
             standby_models=standby or [],
             sandbox=sandbox,
             sandbox_image=sandbox_image,
+            auto_deps=auto_deps,
+            ark_gate=ark_gate,
             tier=tier,
             seed=seed,
             max_attempts=max_attempts,
@@ -1257,6 +1269,90 @@ def repair_command(
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(rendered + "\n", encoding="utf-8")
         typer.echo(f"Repair report written to {output}", err=True)
+    typer.echo(rendered)
+
+
+@app.command("repair-all")
+def repair_all_command(
+    repo_paths: list[Path] | None = typer.Argument(
+        None,
+        help="One or more local repository directories to check/repair.",
+    ),
+    scan_dir: Path | None = typer.Option(
+        None,
+        "--scan-dir",
+        help="Optional parent directory whose immediate git repo subdirectories will be scanned.",
+    ),
+    model: str = typer.Option(
+        "groq:qwen/qwen3.8-27b",
+        "--model",
+        help="Primary model spec (`provider:model`).",
+    ),
+    standby: list[str] | None = typer.Option(
+        None,
+        "--standby",
+        help="Optional standby failover model(s) (`provider:model`), repeatable.",
+    ),
+    sandbox: str = typer.Option("docker", "--sandbox"),
+    sandbox_image: str = typer.Option("python:3.12-slim", "--sandbox-image"),
+    auto_deps: bool = typer.Option(False, "--auto-deps"),
+    ark_gate: bool = typer.Option(True, "--ark-gate/--no-ark-gate"),
+    tier: str = typer.Option("splinter", "--tier"),
+    seed: int = typer.Option(42, "--seed", min=0),
+    max_attempts: int = typer.Option(3, "--max-attempts", min=1, max=10),
+    timeout: int = typer.Option(60, "--timeout", min=5, max=600),
+    history_path: Path | None = typer.Option(None, "--history-path"),
+    create_branch: bool = typer.Option(False, "--create-branch"),
+    markdown: bool = typer.Option(False, "--markdown"),
+    output: Path | None = typer.Option(None, "--output"),
+) -> None:
+    """RF-10: Batch check & repair a portfolio of repositories with one SHA-256 scorecard."""
+    from repoforge.repair_live import render_portfolio_markdown, repair_portfolio
+    from repoforge.repohistory import DEFAULT_HISTORY_PATH
+
+    _load_environment()
+    targets: list[Path] = list(repo_paths or [])
+    if scan_dir is not None:
+        root = scan_dir.expanduser().resolve()
+        if not root.is_dir():
+            typer.echo(f"Repair-all error: scan-dir not found: {root}", err=True)
+            raise typer.Exit(code=2)
+        for child in sorted(root.iterdir()):
+            if child.is_dir() and (child / ".git").exists():
+                targets.append(child)
+    if not targets:
+        typer.echo("Repair-all error: provide repository paths or --scan-dir.", err=True)
+        raise typer.Exit(code=2)
+
+    try:
+        portfolio = repair_portfolio(
+            targets,
+            model=model,
+            standby_models=standby or [],
+            sandbox=sandbox,
+            sandbox_image=sandbox_image,
+            auto_deps=auto_deps,
+            ark_gate=ark_gate,
+            tier=tier,
+            seed=seed,
+            max_attempts=max_attempts,
+            timeout=timeout,
+            history_path=history_path or DEFAULT_HISTORY_PATH,
+            create_branch=create_branch,
+        )
+    except ValueError as exc:
+        typer.echo(f"Repair-all error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    rendered = (
+        render_portfolio_markdown(portfolio)
+        if markdown
+        else json.dumps(portfolio, indent=2, ensure_ascii=False)
+    )
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(rendered + "\n", encoding="utf-8")
+        typer.echo(f"Portfolio report written to {output}", err=True)
     typer.echo(rendered)
 
 

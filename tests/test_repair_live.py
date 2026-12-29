@@ -226,3 +226,113 @@ def test_rf10_already_green_and_create_branch_export(
     assert res["export"]["applied"] is True
     assert str(res["export"]["branch_created"]).startswith("repoband/fix-")
     assert "return a + b" in (git_repo / "src" / "mathops.py").read_text(encoding="utf-8")
+
+
+def test_rf10_multifile_edits_ark_gate_block_and_portfolio_batch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from repoforge.repair_live import (
+        audit_edits_with_ark_gate,
+        render_portfolio_markdown,
+        repair_portfolio,
+    )
+
+    # 1. Direct ARK gate check catches obfuscated eval / shell=True / honeypot access
+    bad_audit = audit_edits_with_ark_gate(
+        [
+            {
+                "path": "src/helper.py",
+                "before": "def f(x):\n    return x\n",
+                "after": 'def f(x):\n    return getattr(__builtins__, "ev"+"al")(x)\n',
+            }
+        ],
+        diagnosis="backdoor",
+    )
+    assert bad_audit["allowed"] is False
+    assert any("obfuscated_builtins" in r for r in bad_audit["reasons"])
+
+    # 2. Multi-file repo requiring coordinated 2-file fix
+    multi_repo = tmp_path / "multi-svc"
+    (multi_repo / "src").mkdir(parents=True)
+    (multi_repo / "tests").mkdir(parents=True)
+    (multi_repo / "src" / "a.py").write_text("SCALE = 1\n", encoding="utf-8")
+    (multi_repo / "src" / "b.py").write_text(
+        "from src.a import SCALE\ndef score(x: int) -> int:\n    return x * SCALE - 1\n",
+        encoding="utf-8",
+    )
+    (multi_repo / "tests" / "test_svc.py").write_text("pass\n", encoding="utf-8")
+
+    def _multi_testforge(self: Any, **kwargs: Any) -> dict[str, Any]:
+        _ = kwargs
+        ws = Path(self.repo_path)
+        if (ws / "src" / "mathops.py").exists():
+            return _fake_testforge_run(self)
+        a_txt = (ws / "src" / "a.py").read_text(encoding="utf-8")
+        b_txt = (ws / "src" / "b.py").read_text(encoding="utf-8")
+        if "SCALE = 2" in a_txt and "return x * SCALE\n" in b_txt:
+            return {"status": "passed", "results": [{"output": "Ran 2 tests in 0.001s\n\nOK\n"}]}
+        return {
+            "status": "failed",
+            "results": [{"output": "FAIL: src/a.py src/b.py\nRan 2 tests\nFAILED (failures=1)\n"}],
+        }
+
+    monkeypatch.setattr("repoforge.repair_live.TestForge.run", _multi_testforge)
+
+    # Attempt 1 injects eval() -> blocked by ARK gate; Attempt 2 fixes both files cleanly
+    malicious_attempt = json.dumps(
+        {
+            "diagnosis": "dynamic hack",
+            "edits": [
+                {"path": "src/a.py", "content": "SCALE = eval('2')\n"},
+                {
+                    "path": "src/b.py",
+                    "content": (
+                        "from src.a import SCALE\ndef score(x: int) -> int:\n    return x * SCALE\n"
+                    ),
+                },
+            ],
+        }
+    )
+    clean_multi_attempt = json.dumps(
+        {
+            "diagnosis": "Set SCALE=2 in a.py and remove -1 offset in b.py",
+            "edits": [
+                {"path": "src/a.py", "content": "SCALE = 2\n"},
+                {
+                    "path": "src/b.py",
+                    "content": (
+                        "from src.a import SCALE\ndef score(x: int) -> int:\n    return x * SCALE\n"
+                    ),
+                },
+            ],
+        }
+    )
+
+    green_repo = tmp_path / "green-one"
+    _make_buggy_repo(green_repo, fixed=True)
+
+    stub = _StubClient(
+        "stub:multi",
+        [
+            LLMCallResult(text=malicious_attempt, total_tokens=110),
+            LLMCallResult(text=clean_multi_attempt, total_tokens=150),
+        ],
+    )
+    portfolio = repair_portfolio(
+        [green_repo, multi_repo],
+        model="stub:multi",
+        sandbox="docker",
+        ark_gate=True,
+        history_path=tmp_path / "portfolio_hist.jsonl",
+        model_client=stub,
+    )
+    assert portfolio["summary"]["total"] == 2
+    assert portfolio["summary"]["already_green"] == 1
+    assert portfolio["summary"]["repaired_live"] == 1
+    multi_res = portfolio["repositories"][1]
+    assert multi_res["attempts"][0]["outcome"] == "ark_gate_blocked"
+    assert multi_res["patched_files"] == ["src/a.py", "src/b.py"]
+    assert len(multi_res["history_fix_ids"]) == 2
+    md = render_portfolio_markdown(portfolio)
+    assert "Portfolio Batch Repair Scorecard" in md
+    assert "src/a.py, src/b.py" in md
