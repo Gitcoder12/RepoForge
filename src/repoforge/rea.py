@@ -78,6 +78,21 @@ def infer_repo_class(profile: dict[str, Any], entry_points: list[str]) -> str:
     total_lang_files = max(1, sum(languages.values()))
     native_files = sum(languages.get(k, 0) for k in ("C++", "C", "C/C++", "CUDA", "Rust"))
     web_files = sum(languages.get(k, 0) for k in ("JavaScript", "TypeScript", "HTML", "CSS"))
+    has_cli_entry = any(p.endswith(("cli.py", "__main__.py")) for p in entry_points)
+    has_main_entry = any(p.endswith("main.py") for p in entry_points)
+    has_py_web_entry = any(p.endswith(("app.py", "server.py")) for p in entry_points)
+    has_frontend_config = any(
+        p.endswith(
+            (
+                "next.config.js",
+                "next.config.mjs",
+                "next.config.ts",
+                "vite.config.ts",
+                "vite.config.js",
+            )
+        )
+        for p in entry_points
+    )
 
     if len(manifests) >= 4 or any("workspace" in m.lower() for m in manifests):
         return "monorepo"
@@ -86,20 +101,21 @@ def infer_repo_class(profile: dict[str, Any], entry_points: list[str]) -> str:
     ):
         return "systems_native"
     if (
-        any(
-            p.endswith(("app.py", "server.py", "next.config.js", "vite.config.ts"))
-            for p in entry_points
-        )
-        or (web_files / total_lang_files >= 0.50 and web_files >= 2)
+        has_frontend_config
+        or (web_files / total_lang_files >= 0.45 and web_files >= 2)
         or ("frontend" in caps and ("JavaScript" in languages or "TypeScript" in languages))
     ):
         return "web_app"
-    if "ai_ml" in caps:
+    if "ai_ml" in caps and "research" in caps:
         return "ml_research"
-    if any(p.endswith(("cli.py", "main.py", "__main__.py")) for p in entry_points):
+    if has_cli_entry:
         return "cli_tool"
-    if "research" in caps:
+    if has_py_web_entry:
+        return "web_app"
+    if "ai_ml" in caps or "research" in caps:
         return "ml_research"
+    if has_main_entry:
+        return "cli_tool"
     if "pyproject.toml" in manifests or "setup.py" in manifests or "package.json" in manifests:
         return "library_package"
     if files_scanned <= 10 and not manifests:

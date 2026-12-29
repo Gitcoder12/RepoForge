@@ -34,7 +34,32 @@ _LANGUAGE_BY_EXT: dict[str, str] = {
     ".jsx": "javascript",
     ".mjs": "javascript",
     ".cjs": "javascript",
+    ".c": "cpp",
+    ".h": "cpp",
+    ".cc": "cpp",
+    ".cpp": "cpp",
+    ".hpp": "cpp",
+    ".cu": "cuda",
+    ".cuh": "cuda",
 }
+
+_CPP_INCLUDE_RE = re.compile(r'^\s*#\s*include\s*["<]([^">]+)[">]', re.MULTILINE)
+_CPP_TYPE_RE = re.compile(
+    r"^\s*(?:template\s*<[^>]*>\s*)?(?:class|struct|enum(?:\s+class)?|namespace)\s+([A-Za-z_][A-Za-z0-9_]*)",
+    re.MULTILINE,
+)
+_CPP_CUDA_KERNEL_RE = re.compile(
+    r"\b(?:__global__|__device__|__host__)\s+(?:(?:__global__|__device__|__host__|static|inline|extern\s+\"C\")\s+)*"
+    r"[A-Za-z_][A-Za-z0-9_:<>*&\s]*?\b([A-Za-z_][A-Za-z0-9_]*)\s*\(",
+    re.MULTILINE,
+)
+_CPP_FN_RE = re.compile(
+    r"^\s*(?:extern\s+\"C\"\s+)?(?:static\s+|inline\s+|virtual\s+|constexpr\s+|explicit\s+)*"
+    r"(?:const\s+)?(?:unsigned\s+|signed\s+)?"
+    r"[A-Za-z_][A-Za-z0-9_:<>*&]*(?:\s+[*&]+|\s+)([A-Za-z_][A-Za-z0-9_]*)\s*\([^;{}]*\)\s*(?:const\s*)?(?:noexcept\s*)?\{",
+    re.MULTILINE,
+)
+_CPP_CALL_RE = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*(?:<<<[^>]+>>>)?\s*\(")
 
 _RUST_DEF_RE = re.compile(
     r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?"
@@ -109,7 +134,9 @@ def _is_test_path(rel_path: str) -> bool:
     parts = {part.casefold() for part in p.parts}
     if "tests" in parts or "__tests__" in parts or "test" in parts:
         return True
-    if name.startswith("test_") or name.endswith("_test.py") or name.endswith("_test.rs"):
+    if name.startswith("test_") or name.endswith(
+        ("_test.py", "_test.rs", "_test.cpp", "_test.cc", "_test.cu", "_test.c")
+    ):
         return True
     return ".test." in name or ".spec." in name
 
@@ -295,12 +322,38 @@ def _parse_js_ts(language: str, source: str, source_bytes: bytes) -> dict[str, A
     }
 
 
+def _parse_cpp_cuda(source: str) -> dict[str, Any]:
+    symbols: set[str] = set()
+    for match in _CPP_TYPE_RE.findall(source):
+        if match and match not in _CALL_KEYWORDS:
+            symbols.add(match)
+    for match in _CPP_CUDA_KERNEL_RE.findall(source):
+        if match and match not in _CALL_KEYWORDS:
+            symbols.add(match)
+    for match in _CPP_FN_RE.findall(source):
+        if match and match not in _CALL_KEYWORDS:
+            symbols.add(match)
+    imports = sorted({m.strip() for m in _CPP_INCLUDE_RE.findall(source) if m.strip()})
+    calls = sorted(
+        {m for m in _CPP_CALL_RE.findall(source) if m not in _CALL_KEYWORDS and m not in symbols}
+    )[:120]
+    return {
+        "parser": "regex-fallback",
+        "symbols": sorted(symbols),
+        "imports": imports,
+        "call_hints": calls,
+        "parse_error": None,
+    }
+
+
 def _parse_source(language: str, raw: bytes) -> dict[str, Any]:
     text = raw.decode("utf-8", errors="replace")
     if language == "python":
         return _parse_python(text)
     if language == "rust":
         return _parse_rust(text, raw)
+    if language in {"cpp", "cuda"}:
+        return _parse_cpp_cuda(text)
     return _parse_js_ts(language, text, raw)
 
 
@@ -387,6 +440,12 @@ class RepoKnowledgeGraph:
                     lookup[rs_mod[5:]] = rel
                     lookup[f"crate::{rs_mod[5:]}"] = rel
                 lookup[p.stem] = lookup.get(p.stem, rel)
+            elif p.suffix.casefold() in {".h", ".hpp", ".cuh"}:
+                lookup[p.name] = lookup.get(p.name, rel)
+                if rel.startswith("include/"):
+                    lookup[rel[len("include/") :]] = rel
+                if rel.startswith("src/"):
+                    lookup[rel[len("src/") :]] = rel
         return lookup
 
     @staticmethod
@@ -457,6 +516,17 @@ class RepoKnowledgeGraph:
                 if cand_key in lookup:
                     return lookup[cand_key]
             return None
+
+        if language in {"cpp", "cuda"}:
+            cleaned = imp.strip().replace("\\", "/")
+            if not cleaned:
+                return None
+            parent_dir = Path(source_rel).parent
+            rel_candidate = os.path.normpath((parent_dir / cleaned).as_posix()).replace("\\", "/")
+            for cand in (rel_candidate, cleaned, f"include/{cleaned}", f"src/{cleaned}"):
+                if cand in all_paths:
+                    return cand
+            return lookup.get(cleaned) or lookup.get(Path(cleaned).name)
         return None
 
     def build(self) -> dict[str, Any]:

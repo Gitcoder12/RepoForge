@@ -1021,6 +1021,54 @@ def megazords_command(
     typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
 
 
+@app.command("reponet")
+def reponet_command(
+    repo_paths: list[Path] = typer.Argument(
+        ...,
+        exists=True,
+        file_okay=False,
+        readable=True,
+        help="Two or more local repositories to cluster by similarity.",
+    ),
+    min_similarity: float = typer.Option(
+        0.55,
+        "--min-similarity",
+        min=0.05,
+        max=1.0,
+        help="Minimum pairwise similarity (0.05–1.0) required to group repos into a cluster.",
+    ),
+    markdown: bool = typer.Option(
+        False,
+        "--markdown",
+        help="Print a human-readable Markdown report instead of JSON.",
+    ),
+    output: Path | None = typer.Option(
+        None,
+        "--output",
+        help="Optional file path to save the RepoNet report.",
+    ),
+) -> None:
+    """RF-03.1: Cluster similar repos, verify licenses, and plan safe strengthening (dry-run)."""
+    from repoforge.reponet import RepoNetEngine, render_reponet_markdown
+
+    try:
+        result = RepoNetEngine().analyze(repo_paths, min_similarity=min_similarity)
+    except ValueError as exc:
+        typer.echo(f"RepoNet error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    rendered = (
+        render_reponet_markdown(result)
+        if markdown
+        else json.dumps(result, indent=2, ensure_ascii=False)
+    )
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(rendered + "\n", encoding="utf-8")
+        typer.echo(f"RepoNet report written to {output}", err=True)
+    typer.echo(rendered)
+
+
 @app.command("test")
 def test_command(
     repo_path: str = typer.Argument(
