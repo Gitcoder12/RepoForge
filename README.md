@@ -58,7 +58,7 @@ Modules follow one fixed 8-stage execution lifecycle so every feature has an exa
 | **RF-03** | **Reverse-Engineer** | `rea.py`, `blacksmith.py`, `graph.py`, `dictionary.py`, `megazord.py`, `reponet.py` | `rea`, `blacksmith`, `megazords`, `reponet` | X-ray entry points, CLI/HTTP/C++/CUDA interfaces, dependency hubs, sparse-clone plans, complementary pairings (`megazords`), and similar-repo strengthening clusters (`reponet`, `RF-03.1`). |
 | **RF-04** | **Classify & Guard** | `repoband.py`, `policy.py`, `security/`, `validator.py`, `plan_digest.py`, `discipline.py` | `band`, `validate` | Classify `RepoClass`, enforce surgical budgets (`nail`/`splinter`/`fracture`/`amputation`), block protected files & unsafe calls. |
 | **RF-05** | **Surgical Patch** | `forge.py`, `action_runner.py`, `scaffolder.py`, `upgrades.py`, `laser.py` | `forge`, `generate`, `create` | Propose minimal changes on the repair branch after plan digest and `RepoBand` pass. |
-| **RF-06** | **Verify** | `testing.py` | `test` | Discover and verify target tests (fail-closed until isolated container sandbox runs). |
+| **RF-06** | **Verify** | `testing.py`, `sandbox.py`, `benchmarks/repair_bench.py` | `test`, `repair-bench` | Run target tests inside hardened Docker (`--sandbox docker`, auto `unittest` fallback) and run the RF-06.1 Fail→Pass repair & rollback benchmark. |
 | **RF-07** | **Log & Upgrade** | `repologs.py`, `random_audit.py`, `memory.py`, `reviewer_store.py`, `resource_governor.py` | `logs` | Record redacted local JSONL events and surface recurring failures as RepoForge upgrade items. |
 | **RF-08** | **Bridge ↔ ARK** | `integrations/ark-x-repoforge/`, `truthstream_bridge.py` | *(contract bridge)* | Share the Prompt Intelligence Library & model metadata with ARK; consume ARK's measured safety verdicts. |
 
@@ -89,7 +89,7 @@ Keep the 8 top-level stages (`RF-01`–`RF-08`) fixed. Every new capability plug
 | Custom remote providers | Require HTTPS and a dedicated `REPOFORGE_CUSTOM_<NAME>_API_KEY`; no aliasing built-in provider keys or keyring slots. |
 | Custom local providers | Must use loopback HTTP(S), declare no credential variable and receive only a non-secret no-auth placeholder. |
 | Repository `.env` | Only `REPOFORGE_PROVIDER_CONFIG` is loaded; keys, endpoint overrides, proxy and TLS variables are ignored. |
-| Mutation and tests | Forge is read-only by default; writes require explicit apply/approval policy. Test discovery is read-only; `--execute` runs target commands and is **not sandboxed**. |
+| Mutation and tests | Forge is read-only by default; writes require explicit apply/approval policy. Test discovery is read-only; `--execute` fails closed unless `--sandbox docker` is enabled with Docker running (`--network=none`, `--read-only`, `--cap-drop=ALL`). |
 
 Store a provider token without putting it in shell history (install the optional vault extra first):
 
@@ -111,6 +111,7 @@ repoforge credentials list
 | `repoforge blacksmith .` | **RF-03:** Inspect and preview; `--apply` is explicit. |
 | `repoforge band <path> [--tier nail\|splinter\|fracture]` | **RF-04:** Classify `RepoClass`, enforce proportional RepoBand diff budgets, and block protected-file rewrites. |
 | `repoforge validate .` | **RF-04:** Static validation; `--run-tests` requires `--sandbox docker` (host execution fails closed). |
+| `repoforge repair-bench [--sandbox docker] [--markdown]` | **RF-06.1:** Run the pinned Docker Fail→Pass repair, protected-file safety block, and byte-exact rollback benchmark. |
 | `repoforge create <name> --template <T>` | **RF-05:** Scaffold a clean, validated `python-lib`, `fastapi-api`, or `cli-tool` repository. |
 | `repoforge forge . "..."` | **RF-05:** Read-only plan by default; provider and apply options are explicit. |
 | `repoforge test .` | **RF-06:** Discover test commands; `--execute` requires `--sandbox docker` (host execution fails closed). |
