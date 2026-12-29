@@ -1071,6 +1071,11 @@ def reponet_command(
 
 @app.command("repair-bench")
 def repair_bench_command(
+    model: str = typer.Option(
+        "mock",
+        "--model",
+        help="Model spec: 'mock' or 'provider:model' (e.g. groq:openai/gpt-oss-120b).",
+    ),
     sandbox: str = typer.Option(
         "docker",
         "--sandbox",
@@ -1080,6 +1085,20 @@ def repair_bench_command(
         "python:3.12-slim",
         "--sandbox-image",
         help="Container image used when --sandbox docker is enabled.",
+    ),
+    seed: int = typer.Option(42, "--seed", min=0, help="Deterministic seed for LLM & ledger."),
+    max_attempts: int = typer.Option(
+        3,
+        "--max-attempts",
+        min=1,
+        max=10,
+        help="Maximum autonomous repair attempts per defect in live LLM mode.",
+    ),
+    limit: int | None = typer.Option(
+        None,
+        "--limit",
+        min=1,
+        help="Optional limit on number of corpus cases to execute.",
     ),
     timeout: int = typer.Option(60, "--timeout", min=5, max=600),
     markdown: bool = typer.Option(
@@ -1093,7 +1112,7 @@ def repair_bench_command(
         help="Optional file path to write the benchmark report.",
     ),
 ) -> None:
-    """RF-06.1: Run the pinned Docker Fail->Pass repair, RepoBand safety, and rollback benchmark."""
+    """RF-09 / RF-06.1: Run autonomous LLM or mock Docker Fail->Pass repair & safety benchmark."""
     from repoforge.benchmarks.repair_bench import (
         render_repair_benchmark_markdown,
         run_repair_benchmark,
@@ -1101,8 +1120,12 @@ def repair_bench_command(
 
     try:
         report = run_repair_benchmark(
+            model=model,
             sandbox=sandbox,
             sandbox_image=sandbox_image,
+            seed=seed,
+            max_attempts=max_attempts,
+            limit=limit,
             timeout=timeout,
         )
     except ValueError as exc:
