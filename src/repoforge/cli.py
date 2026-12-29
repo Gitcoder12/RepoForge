@@ -1685,3 +1685,108 @@ def prompts_export(
         typer.echo(f"Exported {payload['count']} prompts ({normalized}) to {output}")
     else:
         typer.echo(rendered)
+
+
+research_app = typer.Typer(
+    help="RepoForge engineering research discovery feed; records remain unreviewed until checked.",
+    no_args_is_help=True,
+)
+app.add_typer(research_app, name="research")
+
+
+@research_app.command("list")
+def research_list(
+    category: str | None = typer.Option(None, "--category", help="Filter by research category."),
+    query: str | None = typer.Option(None, "--query", help="Search titles, abstracts and authors."),
+    limit: int = typer.Option(20, "--limit", min=1, max=200, help="Maximum records to display."),
+    json_output: bool = typer.Option(False, "--json", help="Print machine-readable JSON."),
+) -> None:
+    """List discovered engineering research records without treating them as recommendations."""
+    from repoforge.research_feed import load_feed
+
+    try:
+        payload = load_feed()
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        typer.echo(f"Could not read research feed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    records = payload.get("records", [])
+    category_value = category.casefold().strip() if category else ""
+    query_value = query.casefold().strip() if query else ""
+    matches = [
+        item for item in records
+        if (not category_value or category_value in item.get("category", "").casefold())
+        and (
+            not query_value
+            or query_value in " ".join(
+                [item.get("title", ""), item.get("abstract", ""), *item.get("authors", [])]
+            ).casefold()
+        )
+    ][:limit]
+    if json_output:
+        typer.echo(json.dumps({
+            "generated_at": payload.get("generated_at", ""),
+            "total": len(records),
+            "matching": len(matches),
+            "records": matches,
+        }, indent=2, ensure_ascii=False))
+        return
+    typer.echo(
+        f"RepoForge Research Feed · {len(matches)} shown / {len(records)} total · "
+        f"updated {payload.get('generated_at') or 'not synced'}"
+    )
+    if not matches:
+        typer.echo("No matching records. Run 'repoforge research refresh' to populate the feed.")
+        return
+    for item in matches:
+        typer.echo(
+            f"{item['id']} · {item['published'] or 'date unknown'} · "
+            f"{item['category']} · {item['review_status']}"
+        )
+        typer.echo(f"  {item['title']}")
+        typer.echo(f"  {item['url']}")
+
+
+@research_app.command("show")
+def research_show(
+    record_id: str = typer.Argument(..., help="DOI, arXiv ID or canonical record ID."),
+    json_output: bool = typer.Option(False, "--json", help="Print machine-readable JSON."),
+) -> None:
+    """Inspect a research record and its source metadata."""
+    from repoforge.research_feed import load_feed
+
+    try:
+        payload = load_feed()
+    except (OSError, ValueError, json.JSONDecodeError) as exc:
+        typer.echo(f"Could not read research feed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    record = next((item for item in payload.get("records", []) if item.get("id") == record_id), None)
+    if record is None:
+        typer.echo(f"Research record not found: {record_id}", err=True)
+        raise typer.Exit(code=2)
+    if json_output:
+        typer.echo(json.dumps(record, indent=2, ensure_ascii=False))
+        return
+    typer.echo(f"{record['title']} [{record['id']}]")
+    typer.echo(f"Category: {record['category']}")
+    typer.echo(f"Authors: {', '.join(record.get('authors', [])) or 'Not listed'}")
+    typer.echo(f"Published: {record.get('published') or 'Unknown'}")
+    typer.echo(f"Source(s): {', '.join(record.get('sources', []))}")
+    typer.echo(f"Review status: {record.get('review_status', 'unreviewed')}")
+    typer.echo(f"URL: {record['url']}")
+    typer.echo("")
+    typer.echo(record.get("abstract") or "Abstract not available.")
+
+
+@research_app.command("refresh")
+def research_refresh() -> None:
+    """Fetch current engineering research from arXiv, OpenAlex and Crossref."""
+    from repoforge.research_feed import refresh_feed
+
+    try:
+        payload = refresh_feed()
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"Research feed refresh failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(f"Refreshed {len(payload['records'])} unique research records.")
+    if payload["provider_errors"]:
+        typer.echo(f"Provider/category failures: {len(payload['provider_errors'])}")
