@@ -41,6 +41,35 @@ The import command copies the selected local repository into RepoBox's managed w
 
 This RepoBox workflow is distinct from `repoforge forge .`: the dot means “the current directory” for Forge inspection. Run it from the target repository when that is the repository you want Forge to inspect.
 
+## Serial Module Flow (`RF-01` → `RF-08`)
+
+Modules follow one fixed 8-stage execution lifecycle so every feature has an exact home:
+
+```text
+[RF-01 Discover] → [RF-02 Isolate] → [RF-03 Reverse-Engineer] → [RF-04 Classify & Guard]
+       ↑                                                                   ↓
+[RF-08 Bridge ↔ ARK] ← [RF-07 Log & Upgrade] ← [RF-06 Verify] ← [RF-05 Surgical Patch]
+```
+
+| Serial | Stage | Modules (`src/repoforge/`) | CLI Commands | Responsibility |
+|---|---|---|---|---|
+| **RF-01** | **Discover** | `repo_feed.py`, `repo_inventory.py`, `model_discovery.py`, `model_routing.py`, `prompt_library/` | `feed`, `repos`, `models`, `providers` | Read-only radar of GitHub repos & candidate models (metadata only, zero cloning). |
+| **RF-02** | **Isolate** | `repobox.py`, `target_workspace.py`, `sandbox.py` | `box import`, `box list` | Isolate workspace (or sparse-clone only target dirs) and create `repoforge/repair/<task>` without touching `main`. |
+| **RF-03** | **Reverse-Engineer** | `rea.py`, `blacksmith.py`, `graph.py`, `dictionary.py`, `megazord.py` | `rea`, `blacksmith`, `megazords` | X-ray entry points, CLI/HTTP/native interfaces, env vars, dependency hubs, untested core files, and sparse-clone plans. |
+| **RF-04** | **Classify & Guard** | `repoband.py`, `policy.py`, `security/`, `validator.py`, `plan_digest.py`, `discipline.py` | `band`, `validate` | Classify `RepoClass`, enforce surgical budgets (`nail`/`splinter`/`fracture`/`amputation`), block protected files & unsafe calls. |
+| **RF-05** | **Surgical Patch** | `forge.py`, `action_runner.py`, `scaffolder.py`, `upgrades.py`, `laser.py` | `forge`, `generate`, `create` | Propose minimal changes on the repair branch after plan digest and `RepoBand` pass. |
+| **RF-06** | **Verify** | `testing.py` | `test` | Discover and verify target tests (fail-closed until isolated container sandbox runs). |
+| **RF-07** | **Log & Upgrade** | `repologs.py`, `random_audit.py`, `memory.py`, `reviewer_store.py`, `resource_governor.py` | `logs` | Record redacted local JSONL events and surface recurring failures as RepoForge upgrade items. |
+| **RF-08** | **Bridge ↔ ARK** | `integrations/ark-x-repoforge/`, `truthstream_bridge.py` | *(contract bridge)* | Share the Prompt Intelligence Library & model metadata with ARK; consume ARK's measured safety verdicts. |
+
+### Adding New Features or Ideas (Sub-Serial Rule)
+
+Keep the 8 top-level stages (`RF-01`–`RF-08`) fixed. Every new capability plugs into its parent stage using a decimal sub-serial (for example, `RF-06.1` for a Docker `TestForge` runner or `RF-02.1` for automated sparse-checkout execution):
+
+1. **Assign a stage first:** Pick its exact home (`RF-01`–`RF-08`). Unscoped ideas belong in `ideas/`, never as stray top-level `src/` modules.
+2. **Extend before splitting:** Strengthen an existing stage module unless the new code has an independent trust boundary or contract.
+3. **Require a measurable delta:** Promote an `ideas/` proposal into `src/repoforge/` only when it improves a verifiable metric (localization, fail→pass rate, safety block accuracy, or runtime).
+
 ## Core engine
 
 - **Blacksmith:** bounded repository inspection, engineering-signal ranking and safe repair previews; `--apply` is opt-in.
@@ -75,12 +104,16 @@ repoforge credentials list
 | Command | Purpose |
 |---|---|
 | `repoforge --help` / `repoforge version` | Discover commands / show package version. |
-| `repoforge box import|list|inspect|create|plan|diff|apply|rollback|graph|verify|export` | RepoBox: manage isolated repositories, SHA-256 plan approvals, verified rollback, knowledge graph & impact analysis, checkpoint verification, and clean exports. |
-| `repoforge create <name> --template <T>` | Scaffold a clean, validated `python-lib`, `fastapi-api`, or `cli-tool` repository. |
-| `repoforge blacksmith .` | Inspect and preview; `--apply` is explicit. |
-| `repoforge test .` | Discover test commands; `--execute` requires `--sandbox docker` (host execution fails closed). |
-| `repoforge validate .` | Static validation; `--run-tests` requires `--sandbox docker` (host execution fails closed). |
-| `repoforge forge . "..."` | Read-only plan by default; provider and apply options are explicit. |
+| `repoforge feed [QUERY] [--category C] [--refresh]` | **RF-01:** Browse or refresh the categorized GitHub RepoFeed (`data/repo_feed.json` + `docs/repo-feed.md`). |
+| `repoforge box import|list|inspect|create|plan|diff|apply|rollback|graph|verify|export` | **RF-02:** RepoBox — manage isolated repositories, SHA-256 plan approvals, verified rollback, knowledge graph & impact analysis, checkpoint verification, and clean exports. |
+| `repoforge rea <path> [--sparse-url URL] [--focus DIR]` | **RF-03:** Defensive reverse engineering (entry points, interfaces, env vars, core hubs) + Git blobless sparse-clone plan. |
+| `repoforge blacksmith .` | **RF-03:** Inspect and preview; `--apply` is explicit. |
+| `repoforge band <path> [--tier nail\|splinter\|fracture]` | **RF-04:** Classify `RepoClass`, enforce proportional RepoBand diff budgets, and block protected-file rewrites. |
+| `repoforge validate .` | **RF-04:** Static validation; `--run-tests` requires `--sandbox docker` (host execution fails closed). |
+| `repoforge create <name> --template <T>` | **RF-05:** Scaffold a clean, validated `python-lib`, `fastapi-api`, or `cli-tool` repository. |
+| `repoforge forge . "..."` | **RF-05:** Read-only plan by default; provider and apply options are explicit. |
+| `repoforge test .` | **RF-06:** Discover test commands; `--execute` requires `--sandbox docker` (host execution fails closed). |
+| `repoforge logs [--status ok\|error\|blocked]` | **RF-07:** Inspect redacted local RepoLogs and view data-backed RepoForge upgrade recommendations. |
 | `repoforge providers` / `repoforge generate "..." --provider sarvam` | List provider readiness / explicitly select a provider. |
 | `repoforge credentials set|list|remove <provider>` | Manage OS-keyring credentials (requires `.[vault]`). |
 
@@ -96,7 +129,7 @@ ruff format --check .
 
 ## Engineering navigation
 
-- [Architecture mind map](docs/ARCHITECTURE_MIND_MAP.md) · [Example catalogue](docs/EXAMPLE_CATALOGUE.md).
+- [Live RepoFeed catalogue](docs/repo-feed.md) · [Architecture mind map](docs/ARCHITECTURE_MIND_MAP.md) · [Example catalogue](docs/EXAMPLE_CATALOGUE.md).
 - [Extensions and integrations](docs/EXTENSIONS_AND_INTEGRATIONS.md) distinguishes installable extras from proposals.
 - [Benchmark evidence](docs/REPOFORGE_BENCHMARKS.md) · [RepoBox localization & graph benchmarks](docs/REPOBOX_BENCHMARKS.md).
 - [Project status](PROJECT_STATUS.md) · [Contributor guide](START_HERE.md) · [Demos](docs/DEMOS.md).
