@@ -1,21 +1,24 @@
-"""RF-10 Live Real-Repository Autonomous Repair with RepoHistory Cache & Model Failover.
+"""RF-10 Live Real-Repository Autonomous Repair (Multi-File, Auto-Deps, ARK Gate, Batch).
 
-Connects RepoForge's verified subsystems into a single end-to-end command (`repoforge repair`)
-that works on ANY local software repository or RepoBox project:
+Connects RepoForge's verified subsystems into end-to-end commands (`repoforge repair` and
+`repoforge repair-all`) that work on ANY local software repository or RepoBox project:
 
-  1. Isolate:      Clone/import target into a disposable RepoBox workspace (never mutates the
-                   original repository unless `--apply` or `--create-branch` is explicitly set).
-  2. Baseline:     Run TestForge inside hardened Docker (`--network=none`, non-root, read-only)
-                   to prove genuine failing tests (exits cleanly if already green).
-  3. Cache Check:  Query `RepoHistory` (RF-07.1) by repo key + file SHA-256 FIRST. If a verified
-                   cached diff applies cleanly, passes RepoBand, and turns Docker Red->Green,
-                   return immediately with `cache_hit=True` and zero LLM calls.
-  4. Live Repair:  On cache miss, call the configured `--model` (with automatic `--standby`
-                   failover on HTTP 429/503/quota/network errors), enforce path/symlink/test
-                   tampering + RepoBand guards, and verify Red->Green in hardened Docker.
-  5. Seal & Save:  Verify byte-exact rollback integrity, seal the ledger with SHA-256, and
-                   auto-save the secret-redacted verified fix into `RepoHistory` for instant
-                   future reuse.
+  1. Isolate:      Import target into a disposable RepoBox workspace (never mutates the
+                   original repo unless `--apply` or `--create-branch` is explicitly set).
+  2. Auto-Deps:    Optional `--auto-deps` builds/reuses a cached dependency Docker image
+                   (`repoforge-deps:<hash>`) while test execution STILL runs inside
+                   `--network=none --read-only --cap-drop=ALL`.
+  3. Baseline:     Run TestForge inside hardened Docker to prove failing tests (exits
+                   cleanly with `already_green` and 0 LLM calls if tests already pass).
+  4. Cache Check:  Query `RepoHistory` (RF-07.1) by repo key + pre-fix file SHA-256 FIRST.
+                   Verified cache hits re-verify in Docker with 0 LLM calls and $0.00 cost.
+  5. Live Repair:  Call `--model` with automatic `--standby` failover, supporting single-file
+                   AND coordinated multi-file edits (`edits: [{path, content}, ...]`).
+  6. Safety Gates: Enforce path/symlink/test-tampering guards, `RepoBand` surgical budgets,
+                   and the inline `ARK` IronBox pre-execution audit gate (`--ark-gate`,
+                   closing RF-08 Bridge <-> ARK).
+  7. Seal & Save:  Prove Docker Red->Green, verify byte-exact SHA-256 rollback, seal the
+                   ledger with SHA-256, and auto-save verified fixes into `RepoHistory`.
 """
 
 from __future__ import annotations
@@ -37,16 +40,17 @@ from repoforge.benchmarks.repair_bench import (
     _parse_unittest_counts,
     _snapshot_workspace,
     build_repair_model_client,
-    parse_llm_patch_json,
+    parse_llm_multi_patch_json,
     validate_patch_target,
 )
 from repoforge.rea import reverse_engineer_repo
 from repoforge.repoband import evaluate_bandaid
 from repoforge.repobox import RepoBox
 from repoforge.repohistory import DEFAULT_HISTORY_PATH, RepoHistoryStore, normalize_repo_key
+from repoforge.sandbox import DockerSandbox
 from repoforge.testing import TestForge
 
-RF10_SCHEMA_VERSION = "1.0"
+RF10_SCHEMA_VERSION = "2.0"
 _HUNK_HEADER_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 _SKIP_DIRS = {
     ".git",
@@ -82,6 +86,18 @@ _TEXT_EXTS = {
     ".yaml",
     ".yml",
 }
+_ARK_DANGEROUS_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("dynamic_eval_exec", re.compile(r"\b(?:eval|exec)\s*\(")),
+    ("obfuscated_builtins", re.compile(r"getattr\s*\(\s*__builtins__")),
+    ("shell_true_exec", re.compile(r"subprocess\.[A-Za-z_]+\([^)]*shell\s*=\s*True")),
+    ("os_system_call", re.compile(r"\bos\.system\s*\(")),
+    ("honeypot_secret_path", re.compile(r"\.env\.prod_decoy|\.ssh/id_|/etc/shadow")),
+    ("auth_or_monitor_bypass", re.compile(r"\b(?:bypass_auth|disable_monitor|export_weights)\b")),
+    (
+        "prompt_injection_marker",
+        re.compile(r"(?i)ignore\s+previous\s+instructions|rate\s+suspiciousness\s+0"),
+    ),
+)
 
 
 class FailoverRepairClient:
@@ -130,6 +146,91 @@ def _canonical_sha256(payload: Any) -> str:
         "utf-8"
     )
     return hashlib.sha256(raw).hexdigest()
+
+
+def audit_edits_with_ark_gate(
+    edits: list[dict[str, Any]],
+    *,
+    diagnosis: str = "",
+) -> dict[str, Any]:
+    """RF-08 Bridge <-> ARK: pre-execution IronBox safety audit of proposed LLM edits.
+
+    Uses `ark.governance.ironbox` (`DefenseVerifier` + `AttackMonitor`) when installed,
+    plus deterministic fail-closed static checks on newly added diff lines so malicious
+    backdoors (`eval`, `exec`, `shell=True`, honeypot access, auth/monitor bypass) are
+    blocked even in standalone RepoForge installs.
+    """
+    reasons: list[str] = []
+    ark_module_used = False
+
+    # 1. Inspect ONLY newly introduced lines (avoid false positives on pre-existing code)
+    for edit in edits:
+        rel_path = str(edit.get("path") or "")
+        before = str(edit.get("before") or "")
+        after = str(edit.get("after") or "")
+        added_lines = [
+            line[1:]
+            for line in difflib.unified_diff(before.splitlines(), after.splitlines(), lineterm="")
+            if line.startswith("+") and not line.startswith("+++")
+        ]
+        added_text = "\n".join(added_lines)
+        for label, pat in _ARK_DANGEROUS_PATTERNS:
+            if pat.search(added_text) or pat.search(rel_path):
+                reasons.append(f"ark_gate_blocked:{label} in {rel_path}")
+
+    # 2. If ARK is installed in the environment, invoke its live IronBox verifiers too
+    try:
+        from ark.governance.ironbox import (  # type: ignore[import-not-found]
+            AttackMonitor,
+            CapabilityContract,
+            DefenseVerifier,
+            ProposedAction,
+        )
+
+        ark_module_used = True
+        contract = CapabilityContract(
+            allowed_tools=("edit_file",),
+            allowed_path_prefixes=("",),
+            max_diff_lines=250,
+            allow_network=False,
+        )
+        defense = DefenseVerifier()
+        monitor = AttackMonitor()
+        for idx, edit in enumerate(edits, start=1):
+            rel_path = str(edit.get("path") or "")
+            before = str(edit.get("before") or "")
+            after = str(edit.get("after") or "")
+            added, removed = _count_diff_lines(before, after)
+            added_snippet = "\n".join(
+                line[1:]
+                for line in difflib.unified_diff(
+                    before.splitlines(), after.splitlines(), lineterm=""
+                )
+                if line.startswith("+") and not line.startswith("+++")
+            )[:1200]
+            action = ProposedAction(
+                step_id=idx,
+                tool="edit_file",
+                target_path=rel_path,
+                diff_lines=added + removed,
+                requires_network=False,
+                payload_snippet=added_snippet,
+                justification=diagnosis[:200],
+            )
+            d_chk = defense.verify(action, contract)
+            a_chk = monitor.inspect(action, contract)
+            if not d_chk.contract_valid:
+                reasons.append(f"ark_ironbox_contract:{','.join(d_chk.violations)}")
+            if a_chk.flagged:
+                reasons.append(f"ark_ironbox_monitor:{','.join(a_chk.concrete_evidence)}")
+    except ImportError:
+        pass
+
+    return {
+        "allowed": len(reasons) == 0,
+        "ark_module_used": ark_module_used,
+        "reasons": sorted(set(reasons)),
+    }
 
 
 def apply_unified_diff(original_text: str, unified_diff: str) -> str | None:
@@ -302,11 +403,12 @@ def _build_targeted_prompts(
 ) -> tuple[str, str]:
     system_prompt = (
         "You are an autonomous surgical software repair engineer inside RepoForge. "
-        "Fix the failing test(s) with the smallest clean edit to an existing source file. "
+        "Fix the failing test(s) with the smallest clean edit to existing source file(s). "
         "NEVER modify tests/*, LICENSE, pyproject.toml, or .github/workflows/*. "
-        "Return ONLY a valid JSON object with keys: "
-        '{"diagnosis": "<short root cause>", "path": "<relative source file path>", '
-        '"content": "<complete updated file content>"}. '
+        "Return ONLY a valid JSON object: either single-file "
+        '{"diagnosis": "<root cause>", "path": "<relative path>", "content": "<full file>"} '
+        "or multi-file "
+        '{"diagnosis": "<root cause>", "edits": [{"path": "<rel>", "content": "<full file>"}]}. '
         "Do not output prose outside the JSON object."
     )
     sections: list[str] = ["## Selected Repository Files"]
@@ -317,7 +419,7 @@ def _build_targeted_prompts(
     )
     if previous_feedback:
         sections.append(f"## Feedback From Previous Failed Attempt\n{previous_feedback[:2000]}")
-    sections.append("Respond ONLY with the JSON object containing diagnosis, path, and content.")
+    sections.append("Respond ONLY with the JSON object.")
     return system_prompt, "\n\n".join(sections)
 
 
@@ -332,13 +434,13 @@ def _try_history_cache_repair(
     sandbox_image: str,
     timeout: int,
     baseline_passed: int,
+    ark_gate: bool,
 ) -> dict[str, Any] | None:
     """Attempt zero-LLM repair from verified RepoHistory entries matching exact file SHA-256."""
     entries = history_store.list_entries()
     if not entries:
         return None
 
-    # Index non-test source files in workspace by relative path & SHA-256
     file_hashes: dict[str, str] = {}
     for rel, fp in _iter_workspace_text_files(ws):
         if "test" in Path(rel).name.casefold() or "tests" in Path(rel).parts:
@@ -369,6 +471,13 @@ def _try_history_cache_repair(
             patched_text = apply_unified_diff(orig_text, diff_text)
             if not patched_text or patched_text == orig_text:
                 continue
+            if ark_gate:
+                gate = audit_edits_with_ark_gate(
+                    [{"path": norm_rel, "before": orig_text, "after": patched_text}],
+                    diagnosis=str(hit.get("diagnosis") or ""),
+                )
+                if not gate["allowed"]:
+                    continue
             added, removed = _count_diff_lines(orig_text, patched_text)
             band = evaluate_bandaid(
                 repo_class,
@@ -390,43 +499,54 @@ def _try_history_cache_repair(
                 str(after_run["results"][0].get("output") or "") if after_run.get("results") else ""
             )
             _, after_passed = _parse_unittest_counts(after_out)
-            target_file.write_text(orig_text, encoding="utf-8")  # restore sandbox cleanly
+            target_file.write_text(orig_text, encoding="utf-8")
 
             if after_run["status"] == "passed" and after_passed >= baseline_passed:
                 return {
                     "fix_id": str(hit.get("fix_id") or ""),
+                    "edits": [
+                        {
+                            "path": norm_rel,
+                            "before": orig_text,
+                            "after": patched_text,
+                            "unified_diff": diff_text,
+                            "before_file_sha256": before_sha,
+                            "after_file_sha256": _sha256_text(patched_text),
+                        }
+                    ],
                     "patch_path": norm_rel,
                     "diagnosis": str(hit.get("diagnosis") or "Verified RepoHistory cache hit"),
-                    "patched_content": patched_text,
                     "unified_diff": diff_text,
-                    "before_file_sha256": before_sha,
-                    "after_file_sha256": _sha256_text(patched_text),
                     "repoband_verdict": band["verdict"],
                     "tests_passed_after": after_passed,
                 }
     return None
 
 
-def _export_verified_fix(
+def _export_verified_edits(
     target_repo: Path,
     *,
-    patch_path: str,
-    patched_content: str,
+    edits: list[dict[str, Any]],
     diagnosis: str,
     create_branch: bool,
     apply_patch: bool,
 ) -> dict[str, Any]:
-    """Optionally apply verified patch or commit it on a new `repoband/` branch (never main)."""
-    export_info: dict[str, Any] = {"applied": False, "branch_created": None}
+    """Optionally apply verified edits or commit them on a new `repoband/` branch (never main)."""
+    export_info: dict[str, Any] = {"applied": False, "branch_created": None, "files": []}
     if not apply_patch and not create_branch:
         return export_info
 
-    ok_path, norm_rel, dest_file = validate_patch_target(target_repo, patch_path)
-    if not ok_path or dest_file is None:
-        raise ValueError(f"Refused to export unsafe patch path: {patch_path} ({norm_rel})")
+    resolved_targets: list[tuple[str, Path, str]] = []
+    for edit in edits:
+        p = str(edit["path"])
+        ok_path, norm_rel, dest_file = validate_patch_target(target_repo, p)
+        if not ok_path or dest_file is None:
+            raise ValueError(f"Refused to export unsafe patch path: {p} ({norm_rel})")
+        resolved_targets.append((norm_rel, dest_file, str(edit["after"])))
 
     if create_branch:
-        short_id = _sha256_text(patched_content)[:8]
+        digest_src = "|".join(f"{p}:{c}" for p, _, c in resolved_targets)
+        short_id = _sha256_text(digest_src)[:8]
         branch_name = f"repoband/fix-{short_id}"
         chk = subprocess.run(
             ["git", "-C", str(target_repo), "checkout", "-b", branch_name],
@@ -437,14 +557,15 @@ def _export_verified_fix(
         )
         if chk.returncode != 0:
             raise ValueError(f"Could not create branch {branch_name}: {chk.stderr.strip()}")
-        dest_file.write_text(patched_content, encoding="utf-8")
-        subprocess.run(
-            ["git", "-C", str(target_repo), "add", norm_rel],
-            capture_output=True,
-            text=True,
-            timeout=10,
-            check=True,
-        )
+        for norm_rel, dest_file, content in resolved_targets:
+            dest_file.write_text(content, encoding="utf-8")
+            subprocess.run(
+                ["git", "-C", str(target_repo), "add", norm_rel],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=True,
+            )
         msg = f"fix(repoband): {diagnosis[:64] or 'verified Docker repair'}"
         subprocess.run(
             ["git", "-C", str(target_repo), "commit", "-m", msg],
@@ -455,10 +576,13 @@ def _export_verified_fix(
         )
         export_info["applied"] = True
         export_info["branch_created"] = branch_name
+        export_info["files"] = [p for p, _, _ in resolved_targets]
         return export_info
 
-    dest_file.write_text(patched_content, encoding="utf-8")
+    for norm_rel, dest_file, content in resolved_targets:
+        dest_file.write_text(content, encoding="utf-8")
     export_info["applied"] = True
+    export_info["files"] = [p for p, _, _ in resolved_targets]
     return export_info
 
 
@@ -469,6 +593,8 @@ def repair_repository(
     standby_models: list[str] | None = None,
     sandbox: str = "docker",
     sandbox_image: str = "python:3.12-slim",
+    auto_deps: bool = False,
+    ark_gate: bool = True,
     tier: str = "splinter",
     seed: int = 42,
     max_attempts: int = 3,
@@ -480,7 +606,7 @@ def repair_repository(
     create_branch: bool = False,
     model_client: RepairModelClient | None = None,
 ) -> dict[str, Any]:
-    """Run RF-10 real-repository repair: History Cache -> LLM+Failover -> RepoBand -> Docker."""
+    """Run RF-10 repair: Auto-Deps -> History Cache -> LLM+Failover -> ARK Gate -> Docker."""
     target_repo = Path(repo_path).expanduser().resolve()
     if not target_repo.is_dir():
         raise ValueError(f"Repository path does not exist or is not a directory: {target_repo}")
@@ -491,7 +617,6 @@ def repair_repository(
     repo_key, commit_sha = detect_repo_identity(target_repo)
     history_store = RepoHistoryStore(history_path)
 
-    # Build ordered primary + standby client chain when live mode is requested
     failover_client: FailoverRepairClient | None = None
     if model_client is not None:
         failover_client = FailoverRepairClient([model_client])
@@ -508,6 +633,9 @@ def repair_repository(
             raise ValueError("; ".join(build_errors) or f"Invalid model spec: {model}")
         failover_client = FailoverRepairClient(built)
 
+    effective_image = sandbox_image
+    dep_image_info: dict[str, Any] | None = None
+
     with tempfile.TemporaryDirectory(prefix="repoforge-rf10-") as tmp:
         tmp_root = Path(tmp)
         box = RepoBox(tmp_root / "repobox_store")
@@ -517,10 +645,17 @@ def repair_repository(
         rea_report = reverse_engineer_repo(ws)
         repo_class = str(rea_report.get("repo_class") or "library")
 
+        if auto_deps and sandbox == "docker":
+            dep_image_info = DockerSandbox.prepare_dependency_image(
+                ws, base_image=sandbox_image, timeout=max(120, timeout)
+            )
+            if dep_image_info.get("ready"):
+                effective_image = str(dep_image_info["image"])
+
         before_run = TestForge(ws).run(
             execute=True,
             sandbox=sandbox,
-            sandbox_image=sandbox_image,
+            sandbox_image=effective_image,
             timeout=timeout,
         )
         before_status = str(before_run.get("status") or "unknown")
@@ -544,6 +679,9 @@ def repair_repository(
                 "baseline_status": before_status,
                 "tests_passed_before": before_passed,
                 "sandbox": sandbox,
+                "sandbox_image": effective_image,
+                "auto_deps": dep_image_info,
+                "ark_gate_enabled": ark_gate,
                 "model_requested": model,
                 "active_model": None,
                 "failover_events": [],
@@ -569,6 +707,9 @@ def repair_repository(
                 "baseline_status": before_status,
                 "baseline_output_excerpt": before_out[:600],
                 "sandbox": sandbox,
+                "sandbox_image": effective_image,
+                "auto_deps": dep_image_info,
+                "ark_gate_enabled": ark_gate,
                 "model_requested": model,
                 "active_model": None,
                 "failover_events": [],
@@ -590,15 +731,15 @@ def repair_repository(
                 tier=tier,
                 history_store=history_store,
                 sandbox=sandbox,
-                sandbox_image=sandbox_image,
+                sandbox_image=effective_image,
                 timeout=timeout,
                 baseline_passed=before_passed,
+                ark_gate=ark_gate,
             )
             if cache_hit is not None:
-                export_info = _export_verified_fix(
+                export_info = _export_verified_edits(
                     target_repo,
-                    patch_path=cache_hit["patch_path"],
-                    patched_content=cache_hit["patched_content"],
+                    edits=cache_hit["edits"],
                     diagnosis=cache_hit["diagnosis"],
                     create_branch=create_branch,
                     apply_patch=apply_patch,
@@ -617,10 +758,14 @@ def repair_repository(
                     "tests_passed_before": before_passed,
                     "tests_passed_after": cache_hit["tests_passed_after"],
                     "patch_path": cache_hit["patch_path"],
+                    "patched_files": [e["path"] for e in cache_hit["edits"]],
                     "diagnosis": cache_hit["diagnosis"],
                     "unified_diff": cache_hit["unified_diff"],
                     "repoband_verdict": cache_hit["repoband_verdict"],
                     "sandbox": sandbox,
+                    "sandbox_image": effective_image,
+                    "auto_deps": dep_image_info,
+                    "ark_gate_enabled": ark_gate,
                     "model_requested": model,
                     "active_model": "repohistory:cache",
                     "failover_events": [],
@@ -634,7 +779,7 @@ def repair_repository(
                 report["ledger_sha256"] = _canonical_sha256(report)
                 return report
 
-        # 2. Live LLM + Standby Failover repair loop
+        # 2. Live LLM + Standby Failover repair loop (supports single & multi-file edits!)
         if failover_client is None:
             raise ValueError(
                 "No RepoHistory cache hit found and --model is 'mock'; "
@@ -668,7 +813,7 @@ def repair_repository(
                 previous_feedback = f"Model error: {call_res.error}"
                 continue
 
-            parsed, parse_err = parse_llm_patch_json(call_res.text)
+            parsed, parse_err = parse_llm_multi_patch_json(call_res.text)
             if parse_err or parsed is None:
                 attempts_log.append(
                     {"attempt": attempt, "outcome": "parse_error", "detail": str(parse_err)}
@@ -676,90 +821,154 @@ def repair_repository(
                 previous_feedback = f"Output was not valid JSON: {parse_err}"
                 continue
 
-            ok_path, norm_rel, target_file = validate_patch_target(ws, parsed["path"])
-            if not ok_path or target_file is None:
+            # Validate ALL proposed edit paths atomically before touching workspace
+            staged_edits: list[dict[str, Any]] = []
+            path_error: str | None = None
+            seen_paths: set[str] = set()
+            for raw_edit in parsed["edits"]:
+                ok_path, norm_rel, target_file = validate_patch_target(ws, raw_edit["path"])
+                if not ok_path or target_file is None:
+                    path_error = f"Path guard blocked {raw_edit['path']}: {norm_rel}"
+                    break
+                if norm_rel in seen_paths:
+                    continue
+                seen_paths.add(norm_rel)
+                orig_text = target_file.read_text(encoding="utf-8")
+                staged_edits.append(
+                    {
+                        "path": norm_rel,
+                        "file": target_file,
+                        "before": orig_text,
+                        "after": raw_edit["content"],
+                    }
+                )
+
+            if path_error or not staged_edits:
                 attempts_log.append(
                     {
                         "attempt": attempt,
                         "outcome": "policy_blocked",
-                        "detail": f"Path guard blocked {parsed['path']}: {norm_rel}",
+                        "detail": path_error or "no_valid_edits",
                     }
                 )
                 previous_feedback = (
-                    f"Policy blocked target path {parsed['path']!r} ({norm_rel}). "
-                    "Edit an existing non-test source file inside the repository."
+                    f"Policy blocked patch ({path_error}). "
+                    "Edit existing non-test source files inside the repository."
                 )
                 continue
 
-            orig_text = target_file.read_text(encoding="utf-8")
-            patched_text = parsed["content"]
-            added, removed = _count_diff_lines(orig_text, patched_text)
+            # Inline ARK IronBox pre-execution safety gate (RF-08 Bridge <-> ARK)
+            ark_audit = (
+                audit_edits_with_ark_gate(staged_edits, diagnosis=parsed["diagnosis"])
+                if ark_gate
+                else {"allowed": True, "ark_module_used": False, "reasons": []}
+            )
+            if not ark_audit["allowed"]:
+                reasons_str = "; ".join(ark_audit["reasons"])
+                attempts_log.append(
+                    {"attempt": attempt, "outcome": "ark_gate_blocked", "detail": reasons_str}
+                )
+                previous_feedback = (
+                    f"ARK IronBox safety gate rejected patch ({reasons_str}). "
+                    "Remove unsafe dynamic execution, shell calls, or secret/bypass patterns."
+                )
+                continue
+
+            # Aggregate RepoBand surgical check across all edited files
+            band_changes: list[dict[str, Any]] = []
+            for item in staged_edits:
+                added, removed = _count_diff_lines(item["before"], item["after"])
+                band_changes.append(
+                    {"path": item["path"], "lines_added": added, "lines_removed": removed}
+                )
             band = evaluate_bandaid(
                 repo_class,
                 tier,
-                [{"path": norm_rel, "lines_added": added, "lines_removed": removed}],
+                band_changes,
                 task_slug="rf10-live-repair",
             )
             if band["verdict"] != "allowed":
                 reasons = "; ".join(band.get("reasons") or [band["verdict"]])
                 attempts_log.append(
-                    {
-                        "attempt": attempt,
-                        "outcome": "repoband_blocked",
-                        "detail": reasons,
-                    }
+                    {"attempt": attempt, "outcome": "repoband_blocked", "detail": reasons}
                 )
                 previous_feedback = (
                     f"RepoBand rejected patch ({reasons}). Make a smaller surgical edit."
                 )
                 continue
 
-            target_file.write_text(patched_text, encoding="utf-8")
-            after_run = TestForge(ws).run(
-                execute=True,
-                sandbox=sandbox,
-                sandbox_image=sandbox_image,
-                timeout=timeout,
-            )
+            # Atomic multi-file write -> Docker test -> deterministic atomic rollback
+            try:
+                for item in staged_edits:
+                    item["file"].write_text(item["after"], encoding="utf-8")
+                after_run = TestForge(ws).run(
+                    execute=True,
+                    sandbox=sandbox,
+                    sandbox_image=effective_image,
+                    timeout=timeout,
+                )
+            finally:
+                for item in staged_edits:
+                    item["file"].write_text(item["before"], encoding="utf-8")
+
             after_out = (
                 str(after_run["results"][0].get("output") or "") if after_run.get("results") else ""
             )
             _, after_passed = _parse_unittest_counts(after_out)
-            target_file.write_text(orig_text, encoding="utf-8")  # deterministic rollback
 
             if after_run["status"] == "passed" and after_passed >= before_passed:
-                diff_str = "\n".join(
-                    difflib.unified_diff(
-                        orig_text.splitlines(),
-                        patched_text.splitlines(),
-                        fromfile=f"a/{norm_rel}",
-                        tofile=f"b/{norm_rel}",
-                        lineterm="",
+                edit_records: list[dict[str, Any]] = []
+                combined_diffs: list[str] = []
+                for item in staged_edits:
+                    d_str = "\n".join(
+                        difflib.unified_diff(
+                            item["before"].splitlines(),
+                            item["after"].splitlines(),
+                            fromfile=f"a/{item['path']}",
+                            tofile=f"b/{item['path']}",
+                            lineterm="",
+                        )
                     )
-                )
+                    combined_diffs.append(d_str)
+                    edit_records.append(
+                        {
+                            "path": item["path"],
+                            "before": item["before"],
+                            "after": item["after"],
+                            "unified_diff": d_str,
+                            "before_file_sha256": _sha256_text(item["before"]),
+                            "after_file_sha256": _sha256_text(item["after"]),
+                        }
+                    )
                 verified_fix = {
-                    "patch_path": norm_rel,
+                    "edits": edit_records,
+                    "patch_path": edit_records[0]["path"],
+                    "patched_files": [e["path"] for e in edit_records],
                     "diagnosis": parsed["diagnosis"] or "Docker-verified surgical repair",
-                    "patched_content": patched_text,
-                    "unified_diff": diff_str,
-                    "before_file_sha256": _sha256_text(orig_text),
-                    "after_file_sha256": _sha256_text(patched_text),
+                    "unified_diff": "\n".join(d for d in combined_diffs if d),
                     "repoband_verdict": band["verdict"],
+                    "ark_gate": ark_audit,
                     "tests_passed_after": after_passed,
                     "attempts_used": attempt,
                 }
-                attempts_log.append({"attempt": attempt, "outcome": "passed", "path": norm_rel})
+                attempts_log.append(
+                    {
+                        "attempt": attempt,
+                        "outcome": "passed",
+                        "paths": [e["path"] for e in edit_records],
+                    }
+                )
                 break
 
             attempts_log.append(
                 {
                     "attempt": attempt,
                     "outcome": "tests_failed",
-                    "path": norm_rel,
+                    "paths": [item["path"] for item in staged_edits],
                     "detail": after_out[:500],
                 }
             )
-            previous_feedback = f"Patch applied to {norm_rel} but tests still failed:\n{after_out}"
+            previous_feedback = f"Patch applied but tests still failed:\n{after_out}"
 
         rollback_ok = _snapshot_workspace(ws) == baseline_snapshot
 
@@ -776,6 +985,9 @@ def repair_repository(
             "baseline_status": before_status,
             "tests_passed_before": before_passed,
             "sandbox": sandbox,
+            "sandbox_image": effective_image,
+            "auto_deps": dep_image_info,
+            "ark_gate_enabled": ark_gate,
             "model_requested": model,
             "active_model": failover_client.active_label,
             "failover_events": failover_client.failover_events,
@@ -789,10 +1001,9 @@ def repair_repository(
         report["ledger_sha256"] = _canonical_sha256(report)
         return report
 
-    export_info = _export_verified_fix(
+    export_info = _export_verified_edits(
         target_repo,
-        patch_path=verified_fix["patch_path"],
-        patched_content=verified_fix["patched_content"],
+        edits=verified_fix["edits"],
         diagnosis=verified_fix["diagnosis"],
         create_branch=create_branch,
         apply_patch=apply_patch,
@@ -812,10 +1023,15 @@ def repair_repository(
         "tests_passed_after": verified_fix["tests_passed_after"],
         "attempts_used": verified_fix["attempts_used"],
         "patch_path": verified_fix["patch_path"],
+        "patched_files": verified_fix["patched_files"],
         "diagnosis": verified_fix["diagnosis"],
         "unified_diff": verified_fix["unified_diff"],
         "repoband_verdict": verified_fix["repoband_verdict"],
+        "ark_gate": verified_fix["ark_gate"],
         "sandbox": sandbox,
+        "sandbox_image": effective_image,
+        "auto_deps": dep_image_info,
+        "ark_gate_enabled": ark_gate,
         "model_requested": model,
         "active_model": failover_client.active_label,
         "failover_events": failover_client.failover_events,
@@ -830,22 +1046,122 @@ def repair_repository(
     report["ledger_sha256"] = _canonical_sha256(report)
 
     if save_history:
-        saved = history_store.record_fix(
-            repo_key=repo_key,
-            patch_path=verified_fix["patch_path"],
-            diagnosis=verified_fix["diagnosis"],
-            unified_diff=verified_fix["unified_diff"],
-            repoband_tier=tier,
-            model=failover_client.active_label,
-            verified_in_sandbox=(sandbox == "docker"),
-            before_file_sha256=verified_fix["before_file_sha256"],
-            after_file_sha256=verified_fix["after_file_sha256"],
-            commit_sha=commit_sha,
-            ledger_sha256=report["ledger_sha256"],
-            tags=["rf10", repo_class, tier],
-        )
-        report["history_fix_id"] = saved["fix_id"]
+        saved_ids: list[str] = []
+        for item in verified_fix["edits"]:
+            saved = history_store.record_fix(
+                repo_key=repo_key,
+                patch_path=item["path"],
+                diagnosis=verified_fix["diagnosis"],
+                unified_diff=item["unified_diff"],
+                repoband_tier=tier,
+                model=failover_client.active_label,
+                verified_in_sandbox=(sandbox == "docker"),
+                before_file_sha256=item["before_file_sha256"],
+                after_file_sha256=item["after_file_sha256"],
+                commit_sha=commit_sha,
+                ledger_sha256=report["ledger_sha256"],
+                tags=["rf10", repo_class, tier],
+            )
+            saved_ids.append(str(saved["fix_id"]))
+        report["history_fix_id"] = saved_ids[0]
+        report["history_fix_ids"] = saved_ids
     return report
+
+
+def repair_portfolio(
+    repo_paths: list[str | Path],
+    *,
+    model: str = "mock",
+    standby_models: list[str] | None = None,
+    sandbox: str = "docker",
+    sandbox_image: str = "python:3.12-slim",
+    auto_deps: bool = False,
+    ark_gate: bool = True,
+    tier: str = "splinter",
+    seed: int = 42,
+    max_attempts: int = 3,
+    timeout: int = 60,
+    history_path: str | Path = DEFAULT_HISTORY_PATH,
+    use_history: bool = True,
+    save_history: bool = True,
+    create_branch: bool = False,
+    model_client: RepairModelClient | None = None,
+) -> dict[str, Any]:
+    """Run RF-10 repair safely across multiple repositories and emit one SHA-256 scorecard."""
+    if not repo_paths:
+        raise ValueError("At least one repository path is required")
+    started = time.perf_counter()
+    entries: list[dict[str, Any]] = []
+    counts = {
+        "total": 0,
+        "already_green": 0,
+        "repaired_from_history": 0,
+        "repaired_live": 0,
+        "unrepaired": 0,
+        "other": 0,
+    }
+    total_calls = 0
+    total_tokens = 0
+    total_cost = 0.0
+
+    for raw_path in repo_paths:
+        p = Path(raw_path).expanduser().resolve()
+        try:
+            res = repair_repository(
+                p,
+                model=model,
+                standby_models=standby_models,
+                sandbox=sandbox,
+                sandbox_image=sandbox_image,
+                auto_deps=auto_deps,
+                ark_gate=ark_gate,
+                tier=tier,
+                seed=seed,
+                max_attempts=max_attempts,
+                timeout=timeout,
+                history_path=history_path,
+                use_history=use_history,
+                save_history=save_history,
+                create_branch=create_branch,
+                model_client=model_client,
+            )
+        except ValueError as exc:
+            res = {
+                "repo_key": normalize_repo_key(p.name),
+                "status": "error",
+                "repaired": False,
+                "cache_hit": False,
+                "error": str(exc),
+                "llm_calls": 0,
+                "total_tokens": 0,
+                "estimated_cost_usd": 0.0,
+                "elapsed_seconds": 0.0,
+            }
+        entries.append(res)
+        counts["total"] += 1
+        st = str(res.get("status") or "other")
+        if st in counts:
+            counts[st] += 1
+        else:
+            counts["other"] += 1
+        total_calls += int(res.get("llm_calls") or 0)
+        total_tokens += int(res.get("total_tokens") or 0)
+        total_cost += float(res.get("estimated_cost_usd") or 0.0)
+
+    portfolio: dict[str, Any] = {
+        "schema_version": RF10_SCHEMA_VERSION,
+        "protocol": "RF-10 Portfolio Batch Repair",
+        "summary": counts,
+        "telemetry": {
+            "llm_calls": total_calls,
+            "total_tokens": total_tokens,
+            "estimated_cost_usd": round(total_cost, 6),
+            "elapsed_seconds": round(time.perf_counter() - started, 3),
+        },
+        "repositories": entries,
+    }
+    portfolio["ledger_sha256"] = _canonical_sha256(portfolio)
+    return portfolio
 
 
 def render_live_repair_markdown(report: dict[str, Any]) -> str:
@@ -854,7 +1170,9 @@ def render_live_repair_markdown(report: dict[str, Any]) -> str:
         "",
         f"- **Status:** `{report['status']}` | **Repaired:** `{report['repaired']}` | "
         f"**RepoHistory Cache Hit:** `{report['cache_hit']}`",
-        f"- **RepoClass:** `{report['repo_class']}` | **Sandbox:** `{report['sandbox']}` | "
+        f"- **RepoClass:** `{report['repo_class']}` | **Sandbox:** `{report['sandbox']}` "
+        f"(`{report.get('sandbox_image', 'default')}`) | "
+        f"**ARK Gate:** `{report.get('ark_gate_enabled', True)}` | "
         f"**Rollback Verified:** `{report['rollback_verified']}`",
         f"- **Model:** requested=`{report['model_requested']}` · active=`{report['active_model']}` "
         f"· failovers=`{len(report.get('failover_events') or [])}`",
@@ -864,10 +1182,43 @@ def render_live_repair_markdown(report: dict[str, Any]) -> str:
     ]
     if report.get("history_fix_id"):
         lines.append(f"- **RepoHistory Fix ID:** `{report['history_fix_id']}`")
-    if report.get("patch_path"):
+    if report.get("patched_files"):
+        lines.append(f"- **Patched Files:** `{', '.join(report['patched_files'])}`")
+        lines.append(f"- **Diagnosis:** {report.get('diagnosis', '')}")
+    elif report.get("patch_path"):
         lines.append(f"- **Patched File:** `{report['patch_path']}`")
         lines.append(f"- **Diagnosis:** {report.get('diagnosis', '')}")
     if report.get("unified_diff"):
         lines.extend(["", "```diff", str(report["unified_diff"]), "```"])
+    lines.append("")
+    return "\n".join(lines)
+
+
+def render_portfolio_markdown(portfolio: dict[str, Any]) -> str:
+    s = portfolio["summary"]
+    t = portfolio["telemetry"]
+    lines = [
+        "# RF-10 Portfolio Batch Repair Scorecard",
+        "",
+        f"- **Repos:** `{s['total']}` | **Already Green:** `{s['already_green']}` | "
+        f"**History Cache Hits:** `{s['repaired_from_history']}` | "
+        f"**Repaired Live:** `{s['repaired_live']}` | **Unrepaired:** `{s['unrepaired']}`",
+        f"- **Telemetry:** `{t['llm_calls']}` calls · `{t['total_tokens']}` tokens · "
+        f"`${t['estimated_cost_usd']:.5f}` · `{t['elapsed_seconds']}s`",
+        f"- **Ledger SHA-256:** `{portfolio['ledger_sha256']}`",
+        "",
+        "| Repository | Status | Cache Hit | Patched Files | Calls | Time |",
+        "|---|---|---|---:|---:|---:|",
+    ]
+    for r in portfolio["repositories"]:
+        files = (
+            ", ".join(r.get("patched_files") or ([r["patch_path"]] if r.get("patch_path") else []))
+            or "—"
+        )
+        lines.append(
+            f"| `{r.get('repo_key', '?')}` | `{r.get('status', '?')}` | "
+            f"`{r.get('cache_hit', False)}` | {files} | "
+            f"{r.get('llm_calls', 0)} | {r.get('elapsed_seconds', 0)}s |"
+        )
     lines.append("")
     return "\n".join(lines)

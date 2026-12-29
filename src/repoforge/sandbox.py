@@ -218,3 +218,107 @@ class DockerSandbox:
                 "reason": f"Failed to invoke Docker: {exc}",
                 "command": command,
             }
+
+    @staticmethod
+    def prepare_dependency_image(
+        repo_path: str | Path,
+        *,
+        base_image: str = "python:3.12-slim",
+        timeout: int = 180,
+    ) -> dict[str, Any]:
+        """Build or reuse a cached local Docker image with the repo's Python deps preinstalled.
+
+        Test execution STILL runs inside `--network=none --read-only --cap-drop=ALL` using
+        the resulting tag; network access happens only during this explicit opt-in build step.
+        """
+        if not _IMAGE_RE.match(base_image):
+            raise ValueError(f"Invalid base_image: {base_image!r}")
+        resolved = Path(repo_path).expanduser().resolve()
+        if not resolved.is_dir():
+            raise ValueError(f"repo_path must be an existing directory: {repo_path}")
+
+        available, detail = DockerSandbox.is_available()
+        if not available:
+            return {"ready": False, "image": base_image, "cached": False, "detail": detail}
+
+        manifest_names = ("pyproject.toml", "requirements.txt", "requirements-dev.txt")
+        present: list[tuple[str, bytes]] = []
+        for name in manifest_names:
+            fp = resolved / name
+            if fp.is_file() and not fp.is_symlink():
+                present.append((name, fp.read_bytes()))
+        if not present:
+            return {
+                "ready": True,
+                "image": base_image,
+                "cached": True,
+                "detail": "no_dependency_manifests_using_base_image",
+            }
+
+        import hashlib
+        import tempfile
+
+        hasher = hashlib.sha256(base_image.encode("utf-8"))
+        for name, data in present:
+            hasher.update(name.encode("utf-8"))
+            hasher.update(b"\x00")
+            hasher.update(data)
+        tag = f"repoforge-deps:{hasher.hexdigest()[:12]}"
+
+        probe = subprocess.run(
+            ["docker", "image", "inspect", tag],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        if probe.returncode == 0:
+            return {"ready": True, "image": tag, "cached": True, "detail": "reused_cached_image"}
+
+        with tempfile.TemporaryDirectory(prefix="repoforge-depimg-") as tmp:
+            ctx = Path(tmp)
+            lines = [
+                f"FROM {base_image}",
+                "WORKDIR /deps",
+                "RUN pip install --no-cache-dir pytest",
+            ]
+            for name, data in present:
+                (ctx / name).write_bytes(data)
+                lines.append(f"COPY {name} /deps/{name}")
+            if any(name == "requirements.txt" for name, _ in present):
+                lines.append("RUN pip install --no-cache-dir -r /deps/requirements.txt")
+            if any(name == "requirements-dev.txt" for name, _ in present):
+                lines.append("RUN pip install --no-cache-dir -r /deps/requirements-dev.txt")
+            if any(name == "pyproject.toml" for name, _ in present):
+                lines.append(
+                    'RUN python -c "import pathlib,subprocess,sys,tomllib;'
+                    "d=tomllib.loads(pathlib.Path('/deps/pyproject.toml').read_text());"
+                    "p=d.get('project',{});"
+                    "deps=list(p.get('dependencies',[]))"
+                    "+list(p.get('optional-dependencies',{}).get('dev',[]));"
+                    "deps=[x for x in deps if isinstance(x,str) and x.strip()];"
+                    "subprocess.check_call([sys.executable,'-m','pip','install',"
+                    "'--no-cache-dir',*deps]) if deps else None\""
+                )
+            (ctx / "Dockerfile").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+            try:
+                build = subprocess.run(
+                    ["docker", "build", "-q", "-t", tag, str(ctx)],
+                    capture_output=True,
+                    text=True,
+                    timeout=timeout,
+                    check=False,
+                )
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                return {
+                    "ready": False,
+                    "image": base_image,
+                    "cached": False,
+                    "detail": f"docker build failed: {type(exc).__name__}",
+                }
+            if build.returncode != 0:
+                err = (build.stderr or build.stdout or "docker build failed").strip()[:400]
+                return {"ready": False, "image": base_image, "cached": False, "detail": err}
+
+        return {"ready": True, "image": tag, "cached": False, "detail": "built_dependency_image"}

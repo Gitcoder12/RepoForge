@@ -809,8 +809,10 @@ def validate_patch_target(ws: Path, rel_path: str) -> tuple[bool, str, Path | No
     return True, norm_rel, candidate
 
 
-def parse_llm_patch_json(raw_text: str) -> tuple[dict[str, str] | None, str | None]:
-    """Extract strict JSON `{diagnosis, path, content}` from raw LLM text."""
+def parse_llm_multi_patch_json(
+    raw_text: str,
+) -> tuple[dict[str, Any] | None, str | None]:
+    """Extract JSON `{diagnosis, edits: [{path, content}]}` or single-file `{path, content}`."""
     text = re.sub(r"<think>.*?</think>", "", raw_text, flags=re.DOTALL | re.IGNORECASE).strip()
     if not text:
         return None, "empty_llm_response"
@@ -828,17 +830,44 @@ def parse_llm_patch_json(raw_text: str) -> tuple[dict[str, str] | None, str | No
             obj = json.loads(cand)
         except json.JSONDecodeError:
             continue
-        if (
-            isinstance(obj, dict)
-            and isinstance(obj.get("path"), str)
-            and isinstance(obj.get("content"), str)
-        ):
+        if not isinstance(obj, dict):
+            continue
+        diagnosis = str(obj.get("diagnosis") or "").strip()
+        if isinstance(obj.get("edits"), list) and obj["edits"]:
+            edits: list[dict[str, str]] = []
+            valid = True
+            for item in obj["edits"]:
+                if (
+                    isinstance(item, dict)
+                    and isinstance(item.get("path"), str)
+                    and isinstance(item.get("content"), str)
+                    and item["path"].strip()
+                ):
+                    edits.append({"path": item["path"].strip(), "content": item["content"]})
+                else:
+                    valid = False
+                    break
+            if valid and edits:
+                return {"diagnosis": diagnosis, "edits": edits}, None
+        if isinstance(obj.get("path"), str) and isinstance(obj.get("content"), str):
             return {
-                "diagnosis": str(obj.get("diagnosis") or "").strip(),
-                "path": obj["path"].strip(),
-                "content": obj["content"],
+                "diagnosis": diagnosis,
+                "edits": [{"path": obj["path"].strip(), "content": obj["content"]}],
             }, None
     return None, "malformed_patch_json"
+
+
+def parse_llm_patch_json(raw_text: str) -> tuple[dict[str, str] | None, str | None]:
+    """Extract strict JSON `{diagnosis, path, content}` from raw LLM text."""
+    multi, err = parse_llm_multi_patch_json(raw_text)
+    if err or multi is None:
+        return None, err
+    first = multi["edits"][0]
+    return {
+        "diagnosis": multi["diagnosis"],
+        "path": first["path"],
+        "content": first["content"],
+    }, None
 
 
 def _build_live_repair_prompts(
