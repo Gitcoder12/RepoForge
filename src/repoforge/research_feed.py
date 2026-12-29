@@ -12,7 +12,7 @@ import re
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -269,7 +269,7 @@ def refresh_feed(*, feed_path: Path = FEED_PATH,
         raise RuntimeError("No research records were discovered. " + "; ".join(errors[:6]))
     payload = {
         "schema_version": 1,
-        "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "sources": ["arXiv", "OpenAlex", "Crossref"],
         "records": sorted(collected.values(), key=lambda item: (item["published"], item["title"]), reverse=True),
         "provider_errors": errors,
