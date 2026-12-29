@@ -1499,6 +1499,99 @@ def repos_command(
     typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
 
 
+@app.command("feed")
+def feed_command(
+    query: str = typer.Argument("", help="Optional name/description/topic search filter."),
+    category: str | None = typer.Option(
+        None, "--category", help="Filter repositories by category name."
+    ),
+    owner: list[str] | None = typer.Option(
+        None,
+        "--owner",
+        help="GitHub owner(s) to index when --refresh is set (default: Gitcoder12).",
+    ),
+    include_public: bool = typer.Option(
+        True,
+        "--include-public/--no-public",
+        help="Include bounded public GitHub category discovery when --refresh is set.",
+    ),
+    refresh: bool = typer.Option(
+        False,
+        "--refresh",
+        help="Refresh from GitHub APIs; offline read from --json-out unless --refresh is set.",
+    ),
+    json_out: Path = typer.Option(
+        Path("data/repo_feed.json"),
+        "--json-out",
+        help="RepoFeed JSON path.",
+    ),
+    md_out: Path = typer.Option(
+        Path("docs/repo-feed.md"),
+        "--md-out",
+        help="Categorized Markdown catalogue path written on --refresh.",
+    ),
+    token: str | None = typer.Option(
+        None,
+        "--token",
+        envvar="GITHUB_TOKEN",
+        help="Optional GitHub token; never written to disk.",
+    ),
+    timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
+) -> None:
+    """Browse or refresh the categorized RepoFeed repository catalogue."""
+    from repoforge.repo_feed import (
+        DEFAULT_PUBLIC_QUERIES,
+        collect_repo_feed,
+        load_repo_feed,
+        save_repo_feed,
+    )
+
+    try:
+        if refresh:
+            target_owners = owner if owner else ["Gitcoder12"]
+            public_queries = DEFAULT_PUBLIC_QUERIES if include_public else ()
+            payload = collect_repo_feed(
+                owners=target_owners,
+                public_queries=public_queries,
+                token=token,
+                public_max_pages=1,
+                public_per_page=15,
+                timeout=timeout,
+            )
+            save_repo_feed(json_out, md_out, payload)
+        else:
+            payload = load_repo_feed(json_out)
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"RepoFeed operation failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    rows = payload.get("repositories", [])
+    if category:
+        needle_cat = category.strip().casefold()
+        rows = [r for r in rows if needle_cat in str(r.get("category", "")).casefold()]
+    if query.strip():
+        needle = query.strip().casefold()
+        rows = [
+            r
+            for r in rows
+            if needle in str(r.get("full_name", "")).casefold()
+            or needle in str(r.get("description", "")).casefold()
+            or needle in " ".join(r.get("topics") or []).casefold()
+            or needle in str(r.get("language") or "").casefold()
+        ]
+
+    report = {
+        "generated_at": payload.get("generated_at"),
+        "total_in_feed": payload.get("total_repositories", len(payload.get("repositories", []))),
+        "matched_count": len(rows),
+        "partial": payload.get("partial", False),
+        "category_counts": payload.get("category_counts", {}),
+        "json_out": str(json_out.expanduser()),
+        "repositories": rows,
+    }
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
 @app.command("models")
 def models_command(
     query: str = typer.Argument("", help="Optional model ID/name search text."),

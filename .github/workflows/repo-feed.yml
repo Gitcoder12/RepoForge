@@ -1,0 +1,93 @@
+name: Refresh RepoForge RepoFeed
+
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: repoforge-repo-feed
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch and categorize GitHub repositories
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/update_repo_feed.py --owner Gitcoder12
+      - name: Validate generated RepoFeed
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          data_path = Path("data/repo_feed.json")
+          md_path = Path("docs/repo-feed.md")
+          if not data_path.is_file() or not md_path.is_file():
+              raise SystemExit("RepoFeed outputs are missing")
+
+          payload = json.loads(data_path.read_text(encoding="utf-8"))
+          repos = payload.get("repositories")
+          if not isinstance(repos, list) or not repos:
+              raise SystemExit("RepoFeed must contain at least one repository")
+
+          seen = set()
+          for idx, repo in enumerate(repos):
+              key = repo.get("key")
+              url = repo.get("html_url", "")
+              cat = repo.get("category", "")
+              if not key or key in seen:
+                  raise SystemExit(f"Invalid or duplicate repo key at index {idx}: {key}")
+              seen.add(key)
+              if not url.startswith("https://"):
+                  raise SystemExit(f"Repo {key} URL must use HTTPS: {url}")
+              if not cat:
+                  raise SystemExit(f"Repo {key} is missing a category")
+              if "token" in repo:
+                  raise SystemExit(f"Repo {key} leaked a token field")
+
+          if not md_path.read_text(encoding="utf-8").strip():
+              raise SystemExit("RepoFeed Markdown catalogue is empty")
+          print(f"Validated {len(repos)} unique categorized repositories")
+          PY
+      - name: Upload validated RepoFeed artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: repoforge-repo-feed
+          path: |
+            data/repo_feed.json
+            docs/repo-feed.md
+          if-no-files-found: error
+      - name: Propose updated feed for review
+        if: ${{ vars.ENABLE_AUTOMATED_PRS == 'true' }}
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: "chore(feed): refresh categorized RepoFeed catalogue"
+          title: "chore(feed): refresh categorized RepoFeed catalogue"
+          body: |
+            Automated refresh of RepoForge's categorized GitHub RepoFeed.
+
+            Discovery is read-only metadata only; no listed repository is cloned or mutated.
+            Review the diff before merging.
+          branch: automation/repo-feed-refresh
+          delete-branch: true
+          add-paths: |
+            data/repo_feed.json
+            docs/repo-feed.md
+      - name: Record artifact-only status when automated PRs are not enabled
+        if: ${{ vars.ENABLE_AUTOMATED_PRS != 'true' }}
+        run: |
+          echo "Validated RepoFeed uploaded as artifact. Set repository variable ENABLE_AUTOMATED_PRS=true to also open review PRs." >> "$GITHUB_STEP_SUMMARY"
