@@ -111,7 +111,7 @@ repoforge credentials list
 | `repoforge blacksmith .` | **RF-03:** Inspect and preview; `--apply` is explicit. |
 | `repoforge band <path> [--tier nail\|splinter\|fracture]` | **RF-04:** Classify `RepoClass`, enforce proportional RepoBand diff budgets, and block protected-file rewrites. |
 | `repoforge validate .` | **RF-04:** Static validation; `--run-tests` requires `--sandbox docker` (host execution fails closed). |
-| `repoforge repair-bench [--sandbox docker] [--markdown]` | **RF-06.1:** Run the pinned Docker Fail→Pass repair, protected-file safety block, and byte-exact rollback benchmark. |
+| `repoforge repair-bench [--model provider:model\|mock] [--sandbox docker] [--seed 42] [--max-attempts 3] [--markdown]` | **RF-09 / RF-06.1:** Autonomous live-LLM or mock Docker Fail→Pass repair benchmark (10 defects + 2 safety traps, SHA-256 rollback & evidence ledger). |
 | `repoforge create <name> --template <T>` | **RF-05:** Scaffold a clean, validated `python-lib`, `fastapi-api`, or `cli-tool` repository. |
 | `repoforge forge . "..."` | **RF-05:** Read-only plan by default; provider and apply options are explicit. |
 | `repoforge test .` | **RF-06:** Discover test commands; `--execute` requires `--sandbox docker` (host execution fails closed). |
