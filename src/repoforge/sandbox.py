@@ -137,6 +137,8 @@ class DockerSandbox:
             "PYTHONDONTWRITEBYTECODE=1",
             "-e",
             "PIP_DISABLE_PIP_VERSION_CHECK=1",
+            "-e",
+            "PYTHONPATH=/workspace:/workspace/src",
             "-v",
             f"{repo_str}:/workspace:ro",
             "-w",

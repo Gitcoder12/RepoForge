@@ -617,12 +617,15 @@ class TestForge:
         report["mode"] = "execute_docker_sandbox"
         report["execution_is_sandboxed"] = True
         report["sandbox"] = {"backend": "docker", "image": sandbox_image}
+        report["warning"] = None
         report["results"] = []
         report["status"] = "passed"
 
+        any_suite_passed = False
         for item in report["commands"]:
+            eco = item.get("ecosystem")
             container_cmd = list(item["command"])
-            if item.get("ecosystem") == "python":
+            if eco == "python":
                 container_cmd = [
                     "python",
                     "-m",
@@ -632,12 +635,36 @@ class TestForge:
                     "cache_dir=/tmp/pytest_cache",
                 ]
             res = runner.run(self.repo_path, container_cmd, timeout=timeout)
+            if (
+                eco == "python"
+                and res.get("status") != "passed"
+                and "No module named pytest" in str(res.get("output") or "")
+            ):
+                unittest_cmd = (
+                    ["python", "-m", "unittest", "discover", "-s", "tests", "-v"]
+                    if (self.repo_path / "tests").is_dir()
+                    else ["python", "-m", "unittest", "discover", "-v"]
+                )
+                res = runner.run(self.repo_path, unittest_cmd, timeout=timeout)
+                res["fallback_runner"] = "unittest"
+            if (
+                eco == "make"
+                and any_suite_passed
+                and res.get("status") != "passed"
+                and "executable file not found" in str(res.get("output") or "").lower()
+            ):
+                res["status"] = "skipped_missing_tool_in_image"
+                report["results"].append({**item, **res})
+                continue
+
             report["results"].append({**item, **res})
             if res["status"] == "blocked_unisolated":
                 report["status"] = "blocked_unisolated"
                 report["execution_blocked"] = True
                 break
-            if res["status"] != "passed":
+            if res["status"] == "passed":
+                any_suite_passed = True
+            else:
                 report["status"] = "failed"
                 break
 

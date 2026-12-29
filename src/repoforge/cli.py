@@ -1069,6 +1069,58 @@ def reponet_command(
     typer.echo(rendered)
 
 
+@app.command("repair-bench")
+def repair_bench_command(
+    sandbox: str = typer.Option(
+        "docker",
+        "--sandbox",
+        help="Isolation backend: 'docker' (real Fail->Pass) or 'none' (fail-closed check).",
+    ),
+    sandbox_image: str = typer.Option(
+        "python:3.12-slim",
+        "--sandbox-image",
+        help="Container image used when --sandbox docker is enabled.",
+    ),
+    timeout: int = typer.Option(60, "--timeout", min=5, max=600),
+    markdown: bool = typer.Option(
+        False,
+        "--markdown",
+        help="Print a human-readable Markdown scorecard instead of JSON.",
+    ),
+    output: Path | None = typer.Option(
+        None,
+        "--output",
+        help="Optional file path to write the benchmark report.",
+    ),
+) -> None:
+    """RF-06.1: Run the pinned Docker Fail->Pass repair, RepoBand safety, and rollback benchmark."""
+    from repoforge.benchmarks.repair_bench import (
+        render_repair_benchmark_markdown,
+        run_repair_benchmark,
+    )
+
+    try:
+        report = run_repair_benchmark(
+            sandbox=sandbox,
+            sandbox_image=sandbox_image,
+            timeout=timeout,
+        )
+    except ValueError as exc:
+        typer.echo(f"Repair benchmark error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    rendered = (
+        render_repair_benchmark_markdown(report)
+        if markdown
+        else json.dumps(report, indent=2, ensure_ascii=False)
+    )
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(rendered + "\n", encoding="utf-8")
+        typer.echo(f"Benchmark report written to {output}", err=True)
+    typer.echo(rendered)
+
+
 @app.command("test")
 def test_command(
     repo_path: str = typer.Argument(
