@@ -16,8 +16,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-FEED_PATH = Path(__file__).with_name("research_feed.json")
-FEED_MARKDOWN_PATH = Path(__file__).resolve().parents[2] / "docs" / "research-feed.md"
+PACKAGE_FEED_PATH = Path(__file__).with_name("research_feed.json")
+FEED_PATH = Path(os.environ.get("REPOFORGE_RESEARCH_FEED", "~/.repoforge/research_feed.json")).expanduser()
+FEED_MARKDOWN_PATH = Path(os.environ.get("REPOFORGE_RESEARCH_MARKDOWN", "~/.repoforge/research-feed.md")).expanduser()
 ATOM = "{http://www.w3.org/2005/Atom}"
 MAX_PER_CATEGORY = max(1, min(30, int(os.environ.get("REPOFORGE_RESEARCH_MAX_PER_CATEGORY", "10"))))
 USER_AGENT = "RepoForge-ResearchFeed/1.0 (https://github.com/Gitcoder12/RepoForge)"
@@ -282,10 +283,11 @@ def refresh_feed(*, feed_path: Path = FEED_PATH,
     return payload
 
 
-def load_feed(path: Path = FEED_PATH) -> dict[str, Any]:
-    if not path.is_file():
+def load_feed(path: Path | None = None) -> dict[str, Any]:
+    selected = path or (FEED_PATH if FEED_PATH.is_file() else PACKAGE_FEED_PATH)
+    if not selected.is_file():
         return {"schema_version": 1, "generated_at": "", "sources": [], "records": [], "provider_errors": []}
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload = json.loads(selected.read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or not isinstance(payload.get("records"), list):
-        raise ValueError(f"Invalid RepoForge research feed: {path}")
+        raise ValueError(f"Invalid RepoForge research feed: {selected}")
     return payload
