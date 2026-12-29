@@ -1592,6 +1592,41 @@ def feed_command(
     typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
 
 
+@app.command("rea")
+def rea_command(
+    target: str = typer.Argument(
+        ".", help="Local repository path (or box:<id>) to reverse-engineer."
+    ),
+    sparse_url: str | None = typer.Option(
+        None,
+        "--sparse-url",
+        help="Optional https:// repo URL to generate a storage-saving sparse-clone plan.",
+    ),
+    focus: list[str] | None = typer.Option(
+        None,
+        "--focus",
+        help="Specific relative directory/file(s) to target in the sparse-clone plan.",
+    ),
+    max_files: int = typer.Option(2000, "--max-files", min=1, max=20000),
+) -> None:
+    """Reverse-engineer a repository's architecture, interfaces, hubs, and sparse-clone plan."""
+    from repoforge.rea import reverse_engineer_repo
+
+    resolved = _resolve_target_repo(target)
+    try:
+        report = reverse_engineer_repo(
+            resolved,
+            max_files=max_files,
+            sparse_url=sparse_url,
+            focus_paths=focus,
+        )
+    except (OSError, ValueError, RuntimeError) as exc:
+        typer.echo(f"REA analysis failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
 @app.command("models")
 def models_command(
     query: str = typer.Argument("", help="Optional model ID/name search text."),
