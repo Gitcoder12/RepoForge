@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from repoforge.research_feed import refresh_feed
+from repoforge.research_feed import refresh_feed  # noqa: E402
 
 
 if __name__ == "__main__":
