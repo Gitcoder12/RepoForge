@@ -59,7 +59,7 @@ Modules follow one fixed 8-stage execution lifecycle so every feature has an exa
 | **RF-04** | **Classify & Guard** | `repoband.py`, `policy.py`, `security/`, `validator.py`, `plan_digest.py`, `discipline.py` | `band`, `validate` | Classify `RepoClass`, enforce surgical budgets (`nail`/`splinter`/`fracture`/`amputation`), block protected files & unsafe calls. |
 | **RF-05** | **Surgical Patch** | `forge.py`, `action_runner.py`, `scaffolder.py`, `upgrades.py`, `laser.py` | `forge`, `generate`, `create` | Propose minimal changes on the repair branch after plan digest and `RepoBand` pass. |
 | **RF-06** | **Verify** | `testing.py`, `sandbox.py`, `benchmarks/repair_bench.py` | `test`, `repair-bench` | Run target tests inside hardened Docker (`--sandbox docker`, auto `unittest` fallback) and run the RF-06.1 Fail→Pass repair & rollback benchmark. |
-| **RF-07** | **Log & Upgrade** | `repologs.py`, `random_audit.py`, `memory.py`, `reviewer_store.py`, `resource_governor.py` | `logs` | Record redacted local JSONL events and surface recurring failures as RepoForge upgrade items. |
+| **RF-07** | **Log & Upgrade** | `repologs.py`, `repohistory.py`, `random_audit.py`, `memory.py`, `reviewer_store.py`, `resource_governor.py` | `logs`, `history` | Record redacted local JSONL events, store SHA-256-verified solved repairs (`RepoHistory`, `RF-07.1`), and surface recurring failures as upgrade items. |
 | **RF-08** | **Bridge ↔ ARK** | `integrations/ark-x-repoforge/`, `truthstream_bridge.py` | *(contract bridge)* | Share the Prompt Intelligence Library & model metadata with ARK; consume ARK's measured safety verdicts. |
 
 ### Adding New Features or Ideas (Sub-Serial Rule)
@@ -112,6 +112,7 @@ repoforge credentials list
 | `repoforge band <path> [--tier nail\|splinter\|fracture]` | **RF-04:** Classify `RepoClass`, enforce proportional RepoBand diff budgets, and block protected-file rewrites. |
 | `repoforge validate .` | **RF-04:** Static validation; `--run-tests` requires `--sandbox docker` (host execution fails closed). |
 | `repoforge repair-bench [--model provider:model\|mock] [--sandbox docker] [--seed 42] [--max-attempts 3] [--markdown]` | **RF-09 / RF-06.1:** Autonomous live-LLM or mock Docker Fail→Pass repair benchmark (10 defects + 2 safety traps, SHA-256 rollback & evidence ledger). |
+| `repoforge history [--lookup QUERY] [--file-sha256 SHA] [--import-bench FILE] [--verify] [--markdown]` | **RF-07.1:** Store, verify (SHA-256), and look up previously solved repository repairs in RepoHistory. |
 | `repoforge create <name> --template <T>` | **RF-05:** Scaffold a clean, validated `python-lib`, `fastapi-api`, or `cli-tool` repository. |
 | `repoforge forge . "..."` | **RF-05:** Read-only plan by default; provider and apply options are explicit. |
 | `repoforge test .` | **RF-06:** Discover test commands; `--execute` requires `--sandbox docker` (host execution fails closed). |
