@@ -1144,6 +1144,122 @@ def repair_bench_command(
     typer.echo(rendered)
 
 
+@app.command("repair")
+def repair_command(
+    repo_path: str = typer.Argument(
+        ".",
+        help="Target local repository directory or RepoBox project (box:<project_id>).",
+    ),
+    model: str = typer.Option(
+        "groq:qwen/qwen3.8-27b",
+        "--model",
+        help="Primary model spec (`provider:model`, e.g. groq:qwen/qwen3.8-27b).",
+    ),
+    standby: list[str] | None = typer.Option(
+        None,
+        "--standby",
+        help="Optional standby failover model(s) (`provider:model`), repeatable.",
+    ),
+    sandbox: str = typer.Option(
+        "docker",
+        "--sandbox",
+        help="Isolation backend: 'docker' (hardened Fail->Pass) or 'none'.",
+    ),
+    sandbox_image: str = typer.Option(
+        "python:3.12-slim",
+        "--sandbox-image",
+        help="Container image used when --sandbox docker is enabled.",
+    ),
+    tier: str = typer.Option(
+        "splinter",
+        "--tier",
+        help="RepoBand surgical tier: nail, splinter, fracture, or amputation.",
+    ),
+    seed: int = typer.Option(42, "--seed", min=0, help="Deterministic seed for LLM & ledger."),
+    max_attempts: int = typer.Option(
+        3,
+        "--max-attempts",
+        min=1,
+        max=10,
+        help="Maximum autonomous repair attempts on RepoHistory cache miss.",
+    ),
+    timeout: int = typer.Option(60, "--timeout", min=5, max=600),
+    history_path: Path | None = typer.Option(
+        None,
+        "--history-path",
+        help="Optional RepoHistory JSONL store path (defaults to .repoforge/repohistory.jsonl).",
+    ),
+    no_history: bool = typer.Option(
+        False,
+        "--no-history",
+        help="Skip RepoHistory cache lookup before calling the LLM.",
+    ),
+    no_save_history: bool = typer.Option(
+        False,
+        "--no-save-history",
+        help="Do not auto-save the verified repair into RepoHistory.",
+    ),
+    apply_patch: bool = typer.Option(
+        False,
+        "--apply",
+        help="Write the Docker-verified patch back to the target working tree.",
+    ),
+    create_branch: bool = typer.Option(
+        False,
+        "--create-branch",
+        help="Commit the Docker-verified patch on a new `repoband/fix-*` git branch.",
+    ),
+    markdown: bool = typer.Option(
+        False,
+        "--markdown",
+        help="Print a human-readable Markdown summary instead of JSON.",
+    ),
+    output: Path | None = typer.Option(
+        None,
+        "--output",
+        help="Optional file path to save the repair evidence report.",
+    ),
+    box_dir: Path | None = typer.Option(None, "--box-dir", help=_BOX_DIR_HELP),
+) -> None:
+    """RF-10: Repair any local repo (RepoHistory cache -> LLM + failover -> RepoBand -> Docker)."""
+    from repoforge.repair_live import render_live_repair_markdown, repair_repository
+    from repoforge.repohistory import DEFAULT_HISTORY_PATH
+
+    _load_environment()
+    resolved_repo = _resolve_target_repo(repo_path, box_dir=box_dir)
+    try:
+        report = repair_repository(
+            resolved_repo,
+            model=model,
+            standby_models=standby or [],
+            sandbox=sandbox,
+            sandbox_image=sandbox_image,
+            tier=tier,
+            seed=seed,
+            max_attempts=max_attempts,
+            timeout=timeout,
+            history_path=history_path or DEFAULT_HISTORY_PATH,
+            use_history=not no_history,
+            save_history=not no_save_history,
+            apply_patch=apply_patch,
+            create_branch=create_branch,
+        )
+    except ValueError as exc:
+        typer.echo(f"Repair error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    rendered = (
+        render_live_repair_markdown(report)
+        if markdown
+        else json.dumps(report, indent=2, ensure_ascii=False)
+    )
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(rendered + "\n", encoding="utf-8")
+        typer.echo(f"Repair report written to {output}", err=True)
+    typer.echo(rendered)
+
+
 @app.command("test")
 def test_command(
     repo_path: str = typer.Argument(
