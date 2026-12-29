@@ -1847,6 +1847,104 @@ def logs_command(
     typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
 
 
+@app.command("history")
+def history_command(
+    lookup: str | None = typer.Option(
+        None,
+        "--lookup",
+        help="Search solved repairs by repo name/URL or bug keyword.",
+    ),
+    file_sha256: str | None = typer.Option(
+        None,
+        "--file-sha256",
+        help="Optional pre-fix file SHA-256 to verify exact hash match on lookup.",
+    ),
+    import_bench: Path | None = typer.Option(
+        None,
+        "--import-bench",
+        exists=True,
+        dir_okay=False,
+        readable=True,
+        help="Import passing Fail->Pass repairs from an RF-09 repair-bench JSON report.",
+    ),
+    verify: bool = typer.Option(
+        False,
+        "--verify",
+        help="Verify SHA-256 integrity of every stored RepoHistory record.",
+    ),
+    verified_only: bool = typer.Option(
+        False,
+        "--verified-only",
+        help="Restrict lookup results to sandbox-verified repairs only.",
+    ),
+    limit: int = typer.Option(25, "--limit", min=1, max=500),
+    store: Path = typer.Option(
+        Path(".repoforge/repohistory.jsonl"),
+        "--store",
+        help="Path to the RepoHistory JSONL registry.",
+    ),
+    markdown: bool = typer.Option(False, "--markdown", help="Render human-readable Markdown."),
+) -> None:
+    """RF-07.1: Store, verify, and look up solved repository repairs in RepoHistory."""
+    from repoforge.repohistory import RepoHistoryStore, render_history_markdown
+
+    hist = RepoHistoryStore(store)
+
+    if import_bench is not None:
+        try:
+            payload = json.loads(import_bench.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            typer.echo(f"RepoHistory import error: {exc}", err=True)
+            raise typer.Exit(code=2) from exc
+        imported = hist.import_benchmark_report(payload)
+        typer.echo(
+            json.dumps(
+                {
+                    "store_path": str(hist.store_path),
+                    "imported_fixes": len(imported),
+                    "fix_ids": [r["fix_id"] for r in imported],
+                },
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+        return
+
+    if verify:
+        res = hist.verify_integrity()
+        typer.echo(json.dumps(res, indent=2, ensure_ascii=False))
+        if not res["verified"]:
+            raise typer.Exit(code=2)
+        return
+
+    if lookup is not None:
+        res = hist.lookup(
+            lookup,
+            file_sha256=file_sha256,
+            verified_only=verified_only,
+            limit=limit,
+        )
+        if markdown:
+            typer.echo(
+                render_history_markdown(res["matches"], title=f"RepoHistory Lookup: {lookup}")
+            )
+        else:
+            typer.echo(json.dumps(res, indent=2, ensure_ascii=False))
+        return
+
+    entries = hist.list_entries(limit=limit)
+    if markdown:
+        typer.echo(render_history_markdown(entries))
+    else:
+        typer.echo(
+            json.dumps(
+                {"stats": hist.stats(), "entries": entries},
+                indent=2,
+                ensure_ascii=False,
+            )
+        )
+
+
 @app.command("models")
 def models_command(
     query: str = typer.Argument("", help="Optional model ID/name search text."),
