@@ -528,8 +528,7 @@ class RepoNetEngine:
             donors = members[1:]
 
             cluster_sims = [
-                pair_map[(a["name"], b["name"])]["similarity"]
-                for a, b in combinations(members, 2)
+                pair_map[(a["name"], b["name"])]["similarity"] for a, b in combinations(members, 2)
             ]
             avg_sim = round(sum(cluster_sims) / max(1, len(cluster_sims)), 4)
 
