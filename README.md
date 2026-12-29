@@ -55,7 +55,7 @@ Modules follow one fixed 8-stage execution lifecycle so every feature has an exa
 |---|---|---|---|---|
 | **RF-01** | **Discover** | `repo_feed.py`, `repo_inventory.py`, `model_discovery.py`, `model_routing.py`, `prompt_library/` | `feed`, `repos`, `models`, `providers` | Read-only radar of GitHub repos & candidate models (metadata only, zero cloning). |
 | **RF-02** | **Isolate** | `repobox.py`, `target_workspace.py`, `sandbox.py` | `box import`, `box list` | Isolate workspace (or sparse-clone only target dirs) and create `repoforge/repair/<task>` without touching `main`. |
-| **RF-03** | **Reverse-Engineer** | `rea.py`, `blacksmith.py`, `graph.py`, `dictionary.py`, `megazord.py` | `rea`, `blacksmith`, `megazords` | X-ray entry points, CLI/HTTP/native interfaces, env vars, dependency hubs, untested core files, and sparse-clone plans. |
+| **RF-03** | **Reverse-Engineer** | `rea.py`, `blacksmith.py`, `graph.py`, `dictionary.py`, `megazord.py`, `reponet.py` | `rea`, `blacksmith`, `megazords`, `reponet` | X-ray entry points, CLI/HTTP/C++/CUDA interfaces, dependency hubs, sparse-clone plans, complementary pairings (`megazords`), and similar-repo strengthening clusters (`reponet`, `RF-03.1`). |
 | **RF-04** | **Classify & Guard** | `repoband.py`, `policy.py`, `security/`, `validator.py`, `plan_digest.py`, `discipline.py` | `band`, `validate` | Classify `RepoClass`, enforce surgical budgets (`nail`/`splinter`/`fracture`/`amputation`), block protected files & unsafe calls. |
 | **RF-05** | **Surgical Patch** | `forge.py`, `action_runner.py`, `scaffolder.py`, `upgrades.py`, `laser.py` | `forge`, `generate`, `create` | Propose minimal changes on the repair branch after plan digest and `RepoBand` pass. |
 | **RF-06** | **Verify** | `testing.py` | `test` | Discover and verify target tests (fail-closed until isolated container sandbox runs). |
@@ -107,6 +107,7 @@ repoforge credentials list
 | `repoforge feed [QUERY] [--category C] [--refresh]` | **RF-01:** Browse or refresh the categorized GitHub RepoFeed (`data/repo_feed.json` + `docs/repo-feed.md`). |
 | `repoforge box import|list|inspect|create|plan|diff|apply|rollback|graph|verify|export` | **RF-02:** RepoBox — manage isolated repositories, SHA-256 plan approvals, verified rollback, knowledge graph & impact analysis, checkpoint verification, and clean exports. |
 | `repoforge rea <path> [--sparse-url URL] [--focus DIR]` | **RF-03:** Defensive reverse engineering (entry points, interfaces, env vars, core hubs) + Git blobless sparse-clone plan. |
+| `repoforge reponet <repo1> <repo2> [...] [--min-similarity 0.55] [--markdown]` | **RF-03.1:** Cluster similar repositories, run fail-closed license checks, rank canonical bases, and generate dry-run strengthening plans. |
 | `repoforge blacksmith .` | **RF-03:** Inspect and preview; `--apply` is explicit. |
 | `repoforge band <path> [--tier nail\|splinter\|fracture]` | **RF-04:** Classify `RepoClass`, enforce proportional RepoBand diff budgets, and block protected-file rewrites. |
 | `repoforge validate .` | **RF-04:** Static validation; `--run-tests` requires `--sandbox docker` (host execution fails closed). |
