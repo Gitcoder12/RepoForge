@@ -82,7 +82,8 @@ repoforge credentials list
 | `repoforge validate .` | Static validation; `--run-tests` requires `--sandbox docker` (host execution fails closed). |
 | `repoforge forge . "..."` | Read-only plan by default; provider and apply options are explicit. |
 | `repoforge providers` / `repoforge generate "..." --provider sarvam` | List provider readiness / explicitly select a provider. |
-| `repoforge credentials set|list|remove <provider>` | Manage OS-keyring credentials (requires `.[vault]`). |\n| `repoforge research list|show|refresh` | Search the engineering research feed; records stay unreviewed until manually checked. |
+| `repoforge credentials set|list|remove <provider>` | Manage OS-keyring credentials (requires `.[vault]`). |
+| `repoforge research list|show|refresh` | Search the engineering research feed; records stay unreviewed until manually checked. |
 
 Built-in provider IDs: `deepseek`, `openai`, `openrouter`, `groq`, `sarvam` and local `ollama`. Custom remote providers require dedicated credential slots.
 
@@ -134,7 +135,11 @@ Sarvam Token Factory setup, secure OS-keyring storage, and paid-route controls a
 - `repoforge credentials list` reports readiness only; it never prints token values.
 - If a secure OS keyring backend is unavailable, credential storage fails closed rather than falling back to plaintext.
 
-## Engineering Research Feed\n\nRepoForge includes a separate discovery feed for repository-scale engineering, automated repair, code intelligence, testing, agent benchmarks and secure execution. Refresh with `repoforge research refresh`; browse with `repoforge research list` and inspect an entry with `repoforge research show <record-id>`. Discovered records remain unreviewed and are never automatically promoted into prompts or used to modify code. See [docs/research-feed.md](docs/research-feed.md).\n\n## Prompt Intelligence Library (Shared Single Source of Truth)
+## Engineering Research Feed
+
+RepoForge includes a separate discovery feed for repository-scale engineering, automated repair, code intelligence, testing, agent benchmarks and secure execution. Refresh with `repoforge research refresh`; browse with `repoforge research list` and inspect an entry with `repoforge research show <record-id>`. Discovered records remain unreviewed and are never automatically promoted into prompts or used to modify code. See [docs/research-feed.md](docs/research-feed.md).
+
+## Prompt Intelligence Library (Shared Single Source of Truth)
 
 RepoForge owns the central clean-room, MIT-licensed **Prompt Intelligence Library** (`src/repoforge/prompt_library/`): versioned, SHA-256 integrity-hashed prompt templates with strict variable validation and paired evaluation probes.
 
