@@ -1610,8 +1610,12 @@ def rea_command(
     max_files: int = typer.Option(2000, "--max-files", min=1, max=20000),
 ) -> None:
     """Reverse-engineer a repository's architecture, interfaces, hubs, and sparse-clone plan."""
-    from repoforge.rea import reverse_engineer_repo
+    import time
 
+    from repoforge.rea import reverse_engineer_repo
+    from repoforge.repologs import record_event
+
+    started = time.perf_counter()
     resolved = _resolve_target_repo(target)
     try:
         report = reverse_engineer_repo(
@@ -1621,9 +1625,102 @@ def rea_command(
             focus_paths=focus,
         )
     except (OSError, ValueError, RuntimeError) as exc:
+        record_event(
+            "rea",
+            status="error",
+            repo_name=resolved.name,
+            duration_ms=(time.perf_counter() - started) * 1000.0,
+            error_type=type(exc).__name__,
+            error_message=str(exc),
+        )
         typer.echo(f"REA analysis failed safely: {exc}", err=True)
         raise typer.Exit(code=2) from exc
 
+    record_event(
+        "rea",
+        status="ok",
+        repo_name=report.get("repository"),
+        repo_class=report.get("repo_class"),
+        duration_ms=(time.perf_counter() - started) * 1000.0,
+        metadata={"source_files": report["surfaces"]["source_files_scanned"]},
+    )
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
+@app.command("band")
+def band_command(
+    target: str = typer.Argument(
+        ".", help="Local repository path (or box:<id>) to classify and evaluate under RepoBand."
+    ),
+    tier: str = typer.Option(
+        "nail",
+        "--tier",
+        help="Intended surgical repair tier: nail, splinter, fracture, or amputation.",
+    ),
+    base_ref: str = typer.Option("HEAD", "--base-ref", help="Git ref to diff against."),
+    task: str = typer.Option("bandaid-fix", "--task", help="Task slug for repoforge/repair/*."),
+) -> None:
+    """Evaluate a repository's RepoClass and enforce proportional RepoBand surgical budgets."""
+    import time
+
+    from repoforge.repoband import inspect_repo_band
+    from repoforge.repologs import record_event
+
+    started = time.perf_counter()
+    resolved = _resolve_target_repo(target)
+    try:
+        report = inspect_repo_band(resolved, intended_tier=tier, base_ref=base_ref, task_slug=task)
+    except (OSError, ValueError, RuntimeError) as exc:
+        record_event(
+            "band",
+            status="error",
+            repo_name=resolved.name,
+            duration_ms=(time.perf_counter() - started) * 1000.0,
+            error_type=type(exc).__name__,
+            error_message=str(exc),
+        )
+        typer.echo(f"RepoBand check failed safely: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    verdict = report["evaluation"]["verdict"]
+    log_status = "ok" if verdict == "allowed" else "blocked"
+    record_event(
+        "band",
+        status=log_status,
+        repo_name=report["repository"],
+        repo_class=report["repo_class"],
+        duration_ms=(time.perf_counter() - started) * 1000.0,
+        error_type=None if log_status == "ok" else verdict,
+        metadata={
+            "intended_tier": tier,
+            "actual_tier": report["evaluation"]["actual_tier"],
+            "changed_lines": report["evaluation"]["total_changed_lines"],
+        },
+    )
+    typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
+
+
+@app.command("logs")
+def logs_command(
+    limit: int = typer.Option(50, "--limit", min=1, max=1000, help="Max recent events to load."),
+    status: str | None = typer.Option(
+        None, "--status", help="Filter events by status: ok, error, or blocked."
+    ),
+    log_file: Path | None = typer.Option(
+        None, "--log-file", help="Optional custom RepoLogs JSONL file path."
+    ),
+) -> None:
+    """Inspect local RepoLogs and show data-backed RepoForge upgrade recommendations."""
+    from repoforge.repologs import load_events, summarize_logs_for_upgrades
+
+    loaded = load_events(log_file, limit=limit, status_filter=status)
+    summary = summarize_logs_for_upgrades(loaded["events"])
+    report = {
+        "log_path": loaded["log_path"],
+        "malformed_lines": loaded["malformed_lines"],
+        "summary": summary,
+        "recent_events": loaded["events"][-10:],
+    }
     typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
 
 
