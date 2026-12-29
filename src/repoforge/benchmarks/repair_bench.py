@@ -123,7 +123,7 @@ class OpenAICompatRepairClient:
         payload: dict[str, Any] = {
             "model": self.model,
             "temperature": 0.0,
-            "max_tokens": 1800,
+            "max_tokens": 3000,
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
@@ -131,6 +131,10 @@ class OpenAICompatRepairClient:
         }
         if seed is not None:
             payload["seed"] = seed
+        if "gpt-oss" in self.model.lower():
+            payload["reasoning_effort"] = "low"
+        elif self.provider == "openrouter":
+            payload["reasoning"] = {"effort": "low"}
 
         body = json.dumps(payload).encode("utf-8")
         headers = {
@@ -176,7 +180,16 @@ class OpenAICompatRepairClient:
                     wait_s = min(8.0, 1.5 * (2**attempt))
                     if retry_after:
                         try:
-                            wait_s = min(10.0, max(0.5, float(retry_after)))
+                            ra_val = float(retry_after)
+                            if ra_val > 30.0:
+                                return LLMCallResult(
+                                    text="",
+                                    latency_seconds=round(time.perf_counter() - t0, 3),
+                                    error=(
+                                        f"Rate limit (HTTP {exc.code}, Retry-After {ra_val:.0f}s)"
+                                    ),
+                                )
+                            wait_s = min(10.0, max(0.5, ra_val))
                         except ValueError:
                             pass
                     time.sleep(wait_s)
@@ -798,7 +811,7 @@ def validate_patch_target(ws: Path, rel_path: str) -> tuple[bool, str, Path | No
 
 def parse_llm_patch_json(raw_text: str) -> tuple[dict[str, str] | None, str | None]:
     """Extract strict JSON `{diagnosis, path, content}` from raw LLM text."""
-    text = raw_text.strip()
+    text = re.sub(r"<think>.*?</think>", "", raw_text, flags=re.DOTALL | re.IGNORECASE).strip()
     if not text:
         return None, "empty_llm_response"
 
