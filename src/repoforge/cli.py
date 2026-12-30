@@ -1219,6 +1219,11 @@ def repair_command(
         "--create-branch",
         help="Commit the Docker-verified patch on a new `repoband/fix-*` git branch.",
     ),
+    open_pr: bool = typer.Option(
+        False,
+        "--open-pr",
+        help="Push the `repoband/fix-*` branch and open a draft PR (requires --create-branch).",
+    ),
     markdown: bool = typer.Option(
         False,
         "--markdown",
@@ -1255,6 +1260,7 @@ def repair_command(
             save_history=not no_save_history,
             apply_patch=apply_patch,
             create_branch=create_branch,
+            open_pr=open_pr,
         )
     except ValueError as exc:
         typer.echo(f"Repair error: {exc}", err=True)
@@ -2079,6 +2085,19 @@ def history_command(
         readable=True,
         help="Import passing Fail->Pass repairs from an RF-09 repair-bench JSON report.",
     ),
+    merge_from: Path | None = typer.Option(
+        None,
+        "--merge-from",
+        exists=True,
+        dir_okay=False,
+        readable=True,
+        help="Merge a shared RepoHistory JSONL bundle (SHA-256 verified, deduplicated).",
+    ),
+    export_to: Path | None = typer.Option(
+        None,
+        "--export",
+        help="Export tamper-verified RepoHistory entries to a shareable JSONL file.",
+    ),
     verify: bool = typer.Option(
         False,
         "--verify",
@@ -2087,7 +2106,7 @@ def history_command(
     verified_only: bool = typer.Option(
         False,
         "--verified-only",
-        help="Restrict lookup results to sandbox-verified repairs only.",
+        help="Restrict lookup/export results to sandbox-verified repairs only.",
     ),
     limit: int = typer.Option(25, "--limit", min=1, max=500),
     store: Path = typer.Option(
@@ -2097,10 +2116,24 @@ def history_command(
     ),
     markdown: bool = typer.Option(False, "--markdown", help="Render human-readable Markdown."),
 ) -> None:
-    """RF-07.1: Store, verify, and look up solved repository repairs in RepoHistory."""
+    """RF-07.1: Store, verify, sync, and look up solved repository repairs in RepoHistory."""
     from repoforge.repohistory import RepoHistoryStore, render_history_markdown
 
     hist = RepoHistoryStore(store)
+
+    if merge_from is not None:
+        try:
+            res = hist.merge_from(merge_from)
+        except ValueError as exc:
+            typer.echo(f"RepoHistory merge error: {exc}", err=True)
+            raise typer.Exit(code=2) from exc
+        typer.echo(json.dumps(res, indent=2, ensure_ascii=False))
+        return
+
+    if export_to is not None:
+        res = hist.export_bundle(export_to, verified_only=verified_only)
+        typer.echo(json.dumps(res, indent=2, ensure_ascii=False))
+        return
 
     if import_bench is not None:
         try:

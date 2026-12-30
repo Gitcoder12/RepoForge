@@ -118,3 +118,45 @@ def test_repohistory_import_benchmark_and_cli(tmp_path: Path) -> None:
 
     md = render_history_markdown(RepoHistoryStore(store_path).list_entries())
     assert "RepoHistory" in md
+
+
+def test_repohistory_export_and_merge_rejects_tampered_and_deduplicates(tmp_path: Path) -> None:
+    store_a = RepoHistoryStore(tmp_path / "a.jsonl")
+    store_b = RepoHistoryStore(tmp_path / "b.jsonl")
+
+    store_a.record_fix(
+        repo_key="Gitcoder12/DeepMap",
+        patch_path="geo_engine.py",
+        diagnosis="Fix ceil -> floor",
+        unified_diff="--- a/geo_engine.py\n+++ b/geo_engine.py\n",
+        repoband_tier="nail",
+        model="openrouter:openrouter/free",
+        verified_in_sandbox=True,
+    )
+    store_a.record_fix(
+        repo_key="Gitcoder12/DeepMap",
+        patch_path="storage.py",
+        diagnosis="Unverified draft",
+        unified_diff="--- a/storage.py\n+++ b/storage.py\n",
+        repoband_tier="nail",
+        model="mock",
+        verified_in_sandbox=False,
+    )
+
+    bundle = tmp_path / "shared_bundle.jsonl"
+    exp = store_a.export_bundle(bundle, verified_only=True)
+    assert exp["exported_entries"] == 1
+
+    # Append a tampered line into the bundle — merge_from MUST reject it!
+    with bundle.open("a", encoding="utf-8") as handle:
+        handle.write('{"fix_id":"fix-bad","repo_key":"evil/repo","entry_sha256":"0000"}\n')
+
+    m1 = store_b.merge_from(bundle)
+    assert m1["added"] == 1
+    assert m1["rejected_tampered"] == 1
+    assert store_b.verify_integrity()["verified"] is True
+
+    # Re-merging identical bundle must deduplicate cleanly
+    m2 = store_b.merge_from(bundle)
+    assert m2["added"] == 0
+    assert m2["duplicates_skipped"] == 1

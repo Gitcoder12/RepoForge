@@ -604,9 +604,11 @@ class TestForge:
         if not report["commands"]:
             return report
 
-        from repoforge.sandbox import DockerSandbox, DockerSandboxConfig
+        from repoforge.sandbox import DockerSandbox, DockerSandboxConfig, resolve_ecosystem_image
 
-        runner = DockerSandbox(DockerSandboxConfig(image=sandbox_image, timeout_seconds=timeout))
+        first_eco = report["commands"][0].get("ecosystem") if report["commands"] else "python"
+        initial_image = resolve_ecosystem_image(first_eco, sandbox_image)
+        runner = DockerSandbox(DockerSandboxConfig(image=initial_image, timeout_seconds=timeout))
         available, detail = runner.is_available()
         if not available:
             report["status"] = "blocked_unisolated"
@@ -616,7 +618,7 @@ class TestForge:
 
         report["mode"] = "execute_docker_sandbox"
         report["execution_is_sandboxed"] = True
-        report["sandbox"] = {"backend": "docker", "image": sandbox_image}
+        report["sandbox"] = {"backend": "docker", "image": initial_image}
         report["warning"] = None
         report["results"] = []
         report["status"] = "passed"
@@ -624,6 +626,12 @@ class TestForge:
         any_suite_passed = False
         for item in report["commands"]:
             eco = item.get("ecosystem")
+            item_image = resolve_ecosystem_image(eco, sandbox_image)
+            item_runner = (
+                runner
+                if item_image == runner.config.image
+                else DockerSandbox(DockerSandboxConfig(image=item_image, timeout_seconds=timeout))
+            )
             container_cmd = list(item["command"])
             if eco == "python":
                 container_cmd = [
@@ -634,7 +642,7 @@ class TestForge:
                     "-o",
                     "cache_dir=/tmp/pytest_cache",
                 ]
-            res = runner.run(self.repo_path, container_cmd, timeout=timeout)
+            res = item_runner.run(self.repo_path, container_cmd, timeout=timeout)
             if (
                 eco == "python"
                 and res.get("status") != "passed"
@@ -645,7 +653,7 @@ class TestForge:
                     if (self.repo_path / "tests").is_dir()
                     else ["python", "-m", "unittest", "discover", "-v"]
                 )
-                res = runner.run(self.repo_path, unittest_cmd, timeout=timeout)
+                res = item_runner.run(self.repo_path, unittest_cmd, timeout=timeout)
                 res["fallback_runner"] = "unittest"
             if (
                 eco == "make"

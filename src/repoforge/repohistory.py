@@ -267,6 +267,85 @@ class RepoHistoryStore:
             imported.append(rec)
         return imported
 
+    def export_bundle(
+        self, output_path: str | Path, *, verified_only: bool = True
+    ) -> dict[str, Any]:
+        """Export tamper-verified RepoHistory entries to a shareable JSONL file."""
+        dest = Path(output_path).expanduser().resolve()
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        exported: list[dict[str, Any]] = []
+        skipped_tampered = 0
+        for item in reversed(self.list_entries()):
+            if verified_only and not item.get("verified_in_sandbox"):
+                continue
+            stored_hash = str(item.get("entry_sha256") or "")
+            body = {k: v for k, v in item.items() if k not in {"fix_id", "entry_sha256"}}
+            if not stored_hash or stored_hash != _canonical_sha256(body):
+                skipped_tampered += 1
+                continue
+            exported.append(item)
+        with dest.open("w", encoding="utf-8") as handle:
+            for item in exported:
+                handle.write(json.dumps(item, sort_keys=True, ensure_ascii=False) + "\n")
+        return {
+            "output_path": str(dest),
+            "exported_entries": len(exported),
+            "skipped_tampered": skipped_tampered,
+            "verified_only": verified_only,
+        }
+
+    def merge_from(self, source_path: str | Path) -> dict[str, Any]:
+        """Merge a shared RepoHistory JSONL file, rejecting tampered entries and deduplicating."""
+        src = Path(source_path).expanduser().resolve()
+        if not src.is_file():
+            raise ValueError(f"RepoHistory merge source not found: {src}")
+
+        existing_hashes = {
+            str(e.get("entry_sha256") or "") for e in self.list_entries() if e.get("entry_sha256")
+        }
+        added = 0
+        duplicates = 0
+        rejected_tampered = 0
+        to_append: list[dict[str, Any]] = []
+
+        for line in src.read_text(encoding="utf-8").splitlines():
+            cleaned = line.strip()
+            if not cleaned:
+                continue
+            try:
+                item = json.loads(cleaned)
+            except json.JSONDecodeError:
+                rejected_tampered += 1
+                continue
+            if not isinstance(item, dict):
+                rejected_tampered += 1
+                continue
+            stored_hash = str(item.get("entry_sha256") or "")
+            body = {k: v for k, v in item.items() if k not in {"fix_id", "entry_sha256"}}
+            if not stored_hash or stored_hash != _canonical_sha256(body):
+                rejected_tampered += 1
+                continue
+            if stored_hash in existing_hashes:
+                duplicates += 1
+                continue
+            existing_hashes.add(stored_hash)
+            to_append.append(item)
+            added += 1
+
+        if to_append:
+            self.store_path.parent.mkdir(parents=True, exist_ok=True)
+            with self.store_path.open("a", encoding="utf-8") as handle:
+                for item in to_append:
+                    handle.write(json.dumps(item, sort_keys=True, ensure_ascii=False) + "\n")
+
+        return {
+            "store_path": str(self.store_path),
+            "source_path": str(src),
+            "added": added,
+            "duplicates_skipped": duplicates,
+            "rejected_tampered": rejected_tampered,
+        }
+
     def stats(self) -> dict[str, Any]:
         entries = self.list_entries()
         unique_repos = sorted({str(e.get("repo_key") or "") for e in entries if e.get("repo_key")})

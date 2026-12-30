@@ -530,9 +530,17 @@ def _export_verified_edits(
     diagnosis: str,
     create_branch: bool,
     apply_patch: bool,
+    open_pr: bool = False,
 ) -> dict[str, Any]:
-    """Optionally apply verified edits or commit them on a new `repoband/` branch (never main)."""
-    export_info: dict[str, Any] = {"applied": False, "branch_created": None, "files": []}
+    """Optionally apply verified edits, commit on `repoband/`, and open a draft PR."""
+    export_info: dict[str, Any] = {
+        "applied": False,
+        "branch_created": None,
+        "pr_url": None,
+        "files": [],
+    }
+    if open_pr and not create_branch:
+        raise ValueError("--open-pr requires --create-branch (never pushes directly to main)")
     if not apply_patch and not create_branch:
         return export_info
 
@@ -577,6 +585,44 @@ def _export_verified_edits(
         export_info["applied"] = True
         export_info["branch_created"] = branch_name
         export_info["files"] = [p for p, _, _ in resolved_targets]
+        if open_pr:
+            push = subprocess.run(
+                ["git", "-C", str(target_repo), "push", "-u", "origin", branch_name],
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            if push.returncode != 0:
+                export_info["pr_error"] = f"git push failed: {push.stderr.strip()[:200]}"
+                return export_info
+            pr = subprocess.run(
+                [
+                    "gh",
+                    "pr",
+                    "create",
+                    "--draft",
+                    "--head",
+                    branch_name,
+                    "--title",
+                    msg,
+                    "--body",
+                    (
+                        "Automated surgical repair verified inside hardened Docker by RepoForge "
+                        f"RF-10.\n\n- **Diagnosis:** {diagnosis[:300]}\n"
+                        f"- **Files:** {', '.join(export_info['files'])}"
+                    ),
+                ],
+                cwd=str(target_repo),
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            if pr.returncode == 0:
+                export_info["pr_url"] = pr.stdout.strip().splitlines()[-1]
+            else:
+                export_info["pr_error"] = f"gh pr create failed: {pr.stderr.strip()[:200]}"
         return export_info
 
     for norm_rel, dest_file, content in resolved_targets:
@@ -604,6 +650,7 @@ def repair_repository(
     save_history: bool = True,
     apply_patch: bool = False,
     create_branch: bool = False,
+    open_pr: bool = False,
     model_client: RepairModelClient | None = None,
 ) -> dict[str, Any]:
     """Run RF-10 repair: Auto-Deps -> History Cache -> LLM+Failover -> ARK Gate -> Docker."""
@@ -612,6 +659,8 @@ def repair_repository(
         raise ValueError(f"Repository path does not exist or is not a directory: {target_repo}")
     if max_attempts < 1 or max_attempts > 10:
         raise ValueError("max_attempts must be between 1 and 10")
+    if open_pr and not create_branch:
+        raise ValueError("--open-pr requires --create-branch (never pushes directly to main)")
 
     started = time.perf_counter()
     repo_key, commit_sha = detect_repo_identity(target_repo)
@@ -743,6 +792,7 @@ def repair_repository(
                     diagnosis=cache_hit["diagnosis"],
                     create_branch=create_branch,
                     apply_patch=apply_patch,
+                    open_pr=open_pr,
                 )
                 report = {
                     "schema_version": RF10_SCHEMA_VERSION,
@@ -1007,6 +1057,7 @@ def repair_repository(
         diagnosis=verified_fix["diagnosis"],
         create_branch=create_branch,
         apply_patch=apply_patch,
+        open_pr=open_pr,
     )
 
     report = {
