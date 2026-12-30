@@ -28,6 +28,25 @@ from typing import Any
 MAX_SANDBOX_OUTPUT_BYTES = 8_000
 _IMAGE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,127}$")
 _RESOURCE_RE = re.compile(r"^[0-9]+(?:\.[0-9]+)?[kmgKMG]?$")
+ECOSYSTEM_DEFAULT_IMAGES: dict[str, str] = {
+    "python": "python:3.12-slim",
+    "javascript": "node:22-slim",
+    "go": "golang:1.22-alpine",
+    "rust": "rust:1.80-slim",
+    "cpp": "gcc:13",
+}
+
+
+def resolve_ecosystem_image(ecosystem: str | None, requested_image: str) -> str:
+    """Resolve 'auto' or default Python image to the matching ecosystem container image."""
+    eco = (ecosystem or "python").strip().lower()
+    if requested_image in {"auto", ""} or (
+        requested_image == "python:3.12-slim"
+        and eco != "python"
+        and eco in ECOSYSTEM_DEFAULT_IMAGES
+    ):
+        return ECOSYSTEM_DEFAULT_IMAGES.get(eco, "python:3.12-slim")
+    return requested_image
 
 
 @dataclass(frozen=True)
@@ -137,6 +156,18 @@ class DockerSandbox:
             "PYTHONDONTWRITEBYTECODE=1",
             "-e",
             "PIP_DISABLE_PIP_VERSION_CHECK=1",
+            "-e",
+            "COVERAGE_FILE=/tmp/.coverage",
+            "-e",
+            "RUFF_CACHE_DIR=/tmp/.ruff_cache",
+            "-e",
+            "MYPY_CACHE_DIR=/tmp/.mypy_cache",
+            "-e",
+            "NPM_CONFIG_CACHE=/tmp/.npm",
+            "-e",
+            "CARGO_TARGET_DIR=/tmp/cargo-target",
+            "-e",
+            "GOCACHE=/tmp/gocache",
             "-e",
             "PYTHONPATH=/workspace:/workspace/src",
             "-v",

@@ -336,3 +336,20 @@ def test_rf10_multifile_edits_ark_gate_block_and_portfolio_batch(
     md = render_portfolio_markdown(portfolio)
     assert "Portfolio Batch Repair Scorecard" in md
     assert "src/a.py, src/b.py" in md
+
+
+def test_multilang_docker_env_and_open_pr_requires_branch(tmp_path: Path) -> None:
+    from repoforge.sandbox import DockerSandbox, resolve_ecosystem_image
+
+    assert resolve_ecosystem_image("javascript", "python:3.12-slim") == "node:22-slim"
+    assert resolve_ecosystem_image("rust", "auto") == "rust:1.80-slim"
+    assert resolve_ecosystem_image("go", "auto") == "golang:1.22-alpine"
+    assert resolve_ecosystem_image("python", "repoforge-deps:abc123") == "repoforge-deps:abc123"
+
+    cmd = DockerSandbox().build_command(tmp_path, ["python", "-m", "pytest"])
+    assert "COVERAGE_FILE=/tmp/.coverage" in cmd
+    assert "NPM_CONFIG_CACHE=/tmp/.npm" in cmd
+    assert "CARGO_TARGET_DIR=/tmp/cargo-target" in cmd
+
+    with pytest.raises(ValueError, match="requires --create-branch"):
+        repair_repository(tmp_path, model="mock", open_pr=True, create_branch=False)
