@@ -4182,7 +4182,7 @@
       "total_count_reported": 608931
     },
     {
-      "category": "Security & Defense",
+      "category": "Security & Privacy",
       "kind": "public-search",
       "pages_fetched": 1,
       "partial": true,
@@ -4200,7 +4200,7 @@
       "total_count_reported": 9631
     },
     {
-      "category": "DevTools, CLI & Infrastructure",
+      "category": "Developer Tools & Infrastructure",
       "kind": "public-search",
       "pages_fetched": 1,
       "partial": true,
@@ -4209,7 +4209,7 @@
       "total_count_reported": 30400
     },
     {
-      "category": "Systems, Hardware & Robotics",
+      "category": "Robotics & Hardware",
       "kind": "public-search",
       "pages_fetched": 1,
       "partial": true,
@@ -4218,7 +4218,7 @@
       "total_count_reported": 34749
     },
     {
-      "category": "Web, Apps & Visualization",
+      "category": "Web Development",
       "kind": "public-search",
       "pages_fetched": 1,
       "partial": true,
