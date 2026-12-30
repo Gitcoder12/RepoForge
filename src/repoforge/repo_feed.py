@@ -456,7 +456,7 @@ def render_repo_feed_markdown(payload: dict[str, Any]) -> str:
         "# RepoForge Global GitHub RepoFeed",
         "",
         f"_Generated at `{generated_at}` | Total unique repositories: **{len(repos)}** "
-        f"(Owner repos: **{owner_count}**, Public discovery sample: **{public_count}**)_",
+        f"(Public repositories: **{public_count}**, optional public-owner additions: **{owner_count}**)_",
         "",
         "## Coverage & Provenance Note",
         "",
@@ -469,9 +469,10 @@ def render_repo_feed_markdown(payload: dict[str, Any]) -> str:
         )
     if public_count > 0 or partial:
         lines.append(
-            "- **Public GitHub discovery:** Bounded read-only GitHub Search API slices across "
-            "categories (`partial: true`). GitHub hosts hundreds of millions of repositories and "
-            'caps Search API results per query; use `repoforge repos "QUERY"` for custom searches.'
+            "- **Global public discovery:** Read-only GitHub Search API slices across technology "
+            "categories. Private and archived repositories are excluded. This is a broad discovery "
+            "sample, not a complete mirror of GitHub; Search API result and rate limits apply. "
+            'Use `repoforge repos "QUERY"` for focused searches.'
         )
     lines.extend(
         [
@@ -510,7 +511,10 @@ def render_repo_feed_markdown(payload: dict[str, Any]) -> str:
         lines.append(f"| [{cat}](#{anchor}) | {len(by_category[cat])} |")
 
     for cat in ordered_cats:
-        cat_repos = by_category[cat]
+        cat_repos = sorted(
+            by_category[cat],
+            key=lambda row: str(row.get("full_name") or row.get("key") or "").casefold(),
+        )
         lines.extend(
             [
                 "",
