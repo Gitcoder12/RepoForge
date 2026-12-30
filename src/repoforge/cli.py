@@ -2376,3 +2376,44 @@ def prompts_export(
         typer.echo(f"Exported {payload['count']} prompts ({normalized}) to {output}")
     else:
         typer.echo(rendered)
+
+
+@app.command("dashboard")
+def dashboard_command(
+    inputs: list[Path] | None = typer.Option(
+        None,
+        "--input",
+        "-i",
+        help="RepoForge JSON report file(s) (RF-09 benchmark, RF-10 repair/portfolio). Repeatable.",
+    ),
+    history_store: Path | None = typer.Option(
+        None,
+        "--history-store",
+        help="Optional RepoHistory JSONL store to include in the dashboard.",
+    ),
+    output: Path = typer.Option(
+        Path("repoforge_dashboard.html"),
+        "--output",
+        "-o",
+        help="Destination self-contained HTML dashboard file.",
+    ),
+    title: str = typer.Option(
+        "RepoForge — Verified SHA-256 Evidence Dashboard",
+        "--title",
+        help="HTML dashboard title.",
+    ),
+) -> None:
+    """Build a self-contained static HTML SHA-256 evidence dashboard from RepoForge reports."""
+    from repoforge.dashboard import build_repoforge_dashboard
+
+    try:
+        meta = build_repoforge_dashboard(
+            list(inputs or []),
+            output,
+            history_store_path=history_store,
+            title=title,
+        )
+    except ValueError as exc:
+        typer.echo(f"Dashboard error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(meta, indent=2, ensure_ascii=False))

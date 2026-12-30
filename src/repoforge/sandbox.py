@@ -272,13 +272,28 @@ class DockerSandbox:
         if not available:
             return {"ready": False, "image": base_image, "cached": False, "detail": detail}
 
-        manifest_names = ("pyproject.toml", "requirements.txt", "requirements-dev.txt")
-        present: list[tuple[str, bytes]] = []
-        for name in manifest_names:
+        py_manifests = ("pyproject.toml", "requirements.txt", "requirements-dev.txt")
+        node_manifests = ("package.json", "package-lock.json")
+        py_present: list[tuple[str, bytes]] = []
+        node_present: list[tuple[str, bytes]] = []
+        for name in py_manifests:
             fp = resolved / name
             if fp.is_file() and not fp.is_symlink():
-                present.append((name, fp.read_bytes()))
-        if not present:
+                py_present.append((name, fp.read_bytes()))
+        for name in node_manifests:
+            fp = resolved / name
+            if fp.is_file() and not fp.is_symlink():
+                node_present.append((name, fp.read_bytes()))
+
+        if py_present:
+            eco = "python"
+            present = py_present
+            effective_base = base_image
+        elif node_present:
+            eco = "javascript"
+            present = node_present
+            effective_base = resolve_ecosystem_image("javascript", base_image)
+        else:
             return {
                 "ready": True,
                 "image": base_image,
@@ -289,7 +304,7 @@ class DockerSandbox:
         import hashlib
         import tempfile
 
-        hasher = hashlib.sha256(base_image.encode("utf-8"))
+        hasher = hashlib.sha256(f"{eco}:{effective_base}".encode("utf-8"))
         for name, data in present:
             hasher.update(name.encode("utf-8"))
             hasher.update(b"\x00")
@@ -304,33 +319,53 @@ class DockerSandbox:
             check=False,
         )
         if probe.returncode == 0:
-            return {"ready": True, "image": tag, "cached": True, "detail": "reused_cached_image"}
+            return {
+                "ready": True,
+                "image": tag,
+                "ecosystem": eco,
+                "cached": True,
+                "detail": "reused_cached_image",
+            }
 
         with tempfile.TemporaryDirectory(prefix="repoforge-depimg-") as tmp:
             ctx = Path(tmp)
-            lines = [
-                f"FROM {base_image}",
-                "WORKDIR /deps",
-                "RUN pip install --no-cache-dir pytest",
-            ]
-            for name, data in present:
-                (ctx / name).write_bytes(data)
-                lines.append(f"COPY {name} /deps/{name}")
-            if any(name == "requirements.txt" for name, _ in present):
-                lines.append("RUN pip install --no-cache-dir -r /deps/requirements.txt")
-            if any(name == "requirements-dev.txt" for name, _ in present):
-                lines.append("RUN pip install --no-cache-dir -r /deps/requirements-dev.txt")
-            if any(name == "pyproject.toml" for name, _ in present):
-                lines.append(
-                    'RUN python -c "import pathlib,subprocess,sys,tomllib;'
-                    "d=tomllib.loads(pathlib.Path('/deps/pyproject.toml').read_text());"
-                    "p=d.get('project',{});"
-                    "deps=list(p.get('dependencies',[]))"
-                    "+list(p.get('optional-dependencies',{}).get('dev',[]));"
-                    "deps=[x for x in deps if isinstance(x,str) and x.strip()];"
-                    "subprocess.check_call([sys.executable,'-m','pip','install',"
-                    "'--no-cache-dir',*deps]) if deps else None\""
+            if eco == "javascript":
+                lines = [f"FROM {effective_base}", "WORKDIR /deps"]
+                for name, data in present:
+                    (ctx / name).write_bytes(data)
+                    lines.append(f"COPY {name} /deps/{name}")
+                has_lock = any(name == "package-lock.json" for name, _ in present)
+                install_cmd = (
+                    "npm ci --ignore-scripts --no-audit --no-fund"
+                    if has_lock
+                    else "npm install --ignore-scripts --no-audit --no-fund"
                 )
+                lines.append(f"RUN {install_cmd}")
+                lines.append("ENV NODE_PATH=/deps/node_modules PATH=/deps/node_modules/.bin:$PATH")
+            else:
+                lines = [
+                    f"FROM {effective_base}",
+                    "WORKDIR /deps",
+                    "RUN pip install --no-cache-dir pytest",
+                ]
+                for name, data in present:
+                    (ctx / name).write_bytes(data)
+                    lines.append(f"COPY {name} /deps/{name}")
+                if any(name == "requirements.txt" for name, _ in present):
+                    lines.append("RUN pip install --no-cache-dir -r /deps/requirements.txt")
+                if any(name == "requirements-dev.txt" for name, _ in present):
+                    lines.append("RUN pip install --no-cache-dir -r /deps/requirements-dev.txt")
+                if any(name == "pyproject.toml" for name, _ in present):
+                    lines.append(
+                        'RUN python -c "import pathlib,subprocess,sys,tomllib;'
+                        "d=tomllib.loads(pathlib.Path('/deps/pyproject.toml').read_text());"
+                        "p=d.get('project',{});"
+                        "deps=list(p.get('dependencies',[]))"
+                        "+list(p.get('optional-dependencies',{}).get('dev',[]));"
+                        "deps=[x for x in deps if isinstance(x,str) and x.strip()];"
+                        "subprocess.check_call([sys.executable,'-m','pip','install',"
+                        "'--no-cache-dir',*deps]) if deps else None\""
+                    )
             (ctx / "Dockerfile").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
             try:
@@ -344,12 +379,25 @@ class DockerSandbox:
             except (OSError, subprocess.TimeoutExpired) as exc:
                 return {
                     "ready": False,
-                    "image": base_image,
+                    "image": effective_base,
+                    "ecosystem": eco,
                     "cached": False,
                     "detail": f"docker build failed: {type(exc).__name__}",
                 }
             if build.returncode != 0:
                 err = (build.stderr or build.stdout or "docker build failed").strip()[:400]
-                return {"ready": False, "image": base_image, "cached": False, "detail": err}
+                return {
+                    "ready": False,
+                    "image": effective_base,
+                    "ecosystem": eco,
+                    "cached": False,
+                    "detail": err,
+                }
 
-        return {"ready": True, "image": tag, "cached": False, "detail": "built_dependency_image"}
+        return {
+            "ready": True,
+            "image": tag,
+            "ecosystem": eco,
+            "cached": False,
+            "detail": "built_dependency_image",
+        }
