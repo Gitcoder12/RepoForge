@@ -70,7 +70,7 @@ _CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
     (
-        "Security & Defense",
+        "Security & Privacy",
         (
             "security",
             "cyber",
@@ -92,7 +92,7 @@ _CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
     (
-        "Systems, Hardware & Robotics",
+        "Robotics & Hardware",
         (
             "robot",
             "pcb",
@@ -113,7 +113,7 @@ _CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
     (
-        "Learning, Notes & Reference",
+        "Education & Learning",
         (
             "-mastery",
             "mastery",
@@ -159,7 +159,7 @@ _CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
     (
-        "DevTools, CLI & Infrastructure",
+        "Developer Tools & Infrastructure",
         (
             "repoforge",
             "cli",
@@ -183,7 +183,7 @@ _CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
     (
-        "Web, Apps & Visualization",
+        "Web Development",
         (
             "web",
             "react",
