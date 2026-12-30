@@ -105,7 +105,7 @@ def test_classify_repository_maps_expected_categories():
     )
     assert (
         classify_repository({"name": "AttackWatch", "description": "Defensive log IDS"})
-        == "Security & Defense"
+        == "Security & Privacy"
     )
     assert (
         classify_repository({"name": "ARK", "description": "Alignment for Autonomous AI"})
@@ -113,11 +113,11 @@ def test_classify_repository_maps_expected_categories():
     )
     assert (
         classify_repository({"name": "RepoForge", "description": "Dev automation CLI"})
-        == "DevTools, CLI & Infrastructure"
+        == "Developer Tools & Infrastructure"
     )
     assert (
         classify_repository({"name": "Git-Mastery", "description": "Notes and practice"})
-        == "Learning, Notes & Reference"
+        == "Education & Learning"
     )
     assert (
         classify_repository({"name": "UnknownThing", "description": ""}, category_hint=None)
@@ -215,7 +215,7 @@ def test_collect_repo_feed_dedups_owner_over_public_and_handles_errors(monkeypat
         owners=["Gitcoder12"],
         public_queries=[
             ("Emulators & Retro Systems", "topic:emulator"),
-            ("Security & Defense", "broken"),
+            ("Security & Privacy", "broken"),
         ],
     )
     assert payload["total_repositories"] == 3
