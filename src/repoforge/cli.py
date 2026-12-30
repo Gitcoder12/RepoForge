@@ -1849,7 +1849,7 @@ def feed_command(
     owner: list[str] | None = typer.Option(
         None,
         "--owner",
-        help="GitHub owner(s) to index when --refresh is set (default: Gitcoder12).",
+        help="GitHub owner(s) to index when --refresh is set (optional public owner inventory).",
     ),
     include_public: bool = typer.Option(
         True,
@@ -1889,14 +1889,14 @@ def feed_command(
 
     try:
         if refresh:
-            target_owners = owner if owner else ["Gitcoder12"]
+            target_owners = owner if owner else []
             public_queries = DEFAULT_PUBLIC_QUERIES if include_public else ()
             payload = collect_repo_feed(
                 owners=target_owners,
                 public_queries=public_queries,
                 token=token,
                 public_max_pages=1,
-                public_per_page=15,
+                public_per_page=100,
                 timeout=timeout,
             )
             save_repo_feed(json_out, md_out, payload)
