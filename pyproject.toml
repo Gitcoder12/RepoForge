@@ -40,6 +40,7 @@ include = ["repoforge*", "utils*"]
 
 [tool.setuptools.package-data]
 "repoforge.prompt_library" = ["catalog.json"]
+"repoforge" = ["research_feed.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

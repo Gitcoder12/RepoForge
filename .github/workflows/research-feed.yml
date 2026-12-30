@@ -1,0 +1,81 @@
+name: Refresh RepoForge Research Feed
+
+on:
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: repoforge-research-feed
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Refresh research discovery feed
+        run: python scripts/update_research_feed.py
+      - name: Validate generated catalogue
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path("src/repoforge/research_feed.json")
+          markdown = Path("docs/research-feed.md")
+          payload = json.loads(path.read_text(encoding="utf-8"))
+          if payload.get("schema_version") != 1 or not payload.get("records"):
+              raise SystemExit("Feed schema invalid or no records discovered")
+          seen = set()
+          required = ("id", "title", "url", "category", "review_status")
+          for item in payload["records"]:
+              if not all(isinstance(item.get(key), str) and item[key].strip() for key in required):
+                  raise SystemExit("Research record is missing required metadata")
+              if item["id"] in seen:
+                  raise SystemExit(f"Duplicate record id: {item['id']}")
+              seen.add(item["id"])
+              if not item["url"].startswith("https://"):
+                  raise SystemExit("Research record URL must use HTTPS")
+              if item["review_status"] != "unreviewed":
+                  raise SystemExit("Discovered records must remain unreviewed")
+          if not markdown.is_file() or not markdown.read_text(encoding="utf-8").strip():
+              raise SystemExit("Markdown feed missing or empty")
+          print(f"Validated {len(payload['records'])} research records")
+          PY
+      - name: Upload validated feed
+        uses: actions/upload-artifact@v4
+        with:
+          name: repoforge-research-feed
+          path: |
+            src/repoforge/research_feed.json
+            docs/research-feed.md
+          if-no-files-found: error
+      - name: Propose refresh for human review
+        if: ${{ vars.ENABLE_AUTOMATED_PRS == 'true' }}
+        uses: peter-evans/create-pull-request@v7
+        with:
+          commit-message: "chore: refresh RepoForge research feed"
+          title: "chore: refresh RepoForge research feed"
+          body: |
+            Automated discovery refresh from arXiv, OpenAlex, and Crossref.
+            Records remain unreviewed; review metadata and source links before merging.
+            No research record is promoted into the prompt library or used to modify code.
+          branch: automation/research-feed-refresh
+          delete-branch: true
+          add-paths: |
+            src/repoforge/research_feed.json
+            docs/research-feed.md
+      - name: Summarize artifact-only mode
+        if: ${{ vars.ENABLE_AUTOMATED_PRS != 'true' }}
+        run: echo "Feed validated and uploaded as an artifact. Enable ENABLE_AUTOMATED_PRS to propose a review PR." >> "$GITHUB_STEP_SUMMARY"

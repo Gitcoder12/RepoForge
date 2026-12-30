@@ -119,6 +119,7 @@ repoforge credentials list
 | `repoforge logs [--status ok\|error\|blocked]` | **RF-07:** Inspect redacted local RepoLogs and view data-backed RepoForge upgrade recommendations. |
 | `repoforge providers` / `repoforge generate "..." --provider sarvam` | List provider readiness / explicitly select a provider. |
 | `repoforge credentials set|list|remove <provider>` | Manage OS-keyring credentials (requires `.[vault]`). |
+| `repoforge research list|show|refresh` | Search the engineering research feed; records stay unreviewed until manually checked. |
 
 Built-in provider IDs: `deepseek`, `openai`, `openrouter`, `groq`, `sarvam` and local `ollama`. Custom remote providers require dedicated credential slots.
 
@@ -134,7 +135,7 @@ ruff format --check .
 
 - [Live RepoFeed catalogue](docs/repo-feed.md) · [Architecture mind map](docs/ARCHITECTURE_MIND_MAP.md) · [Example catalogue](docs/EXAMPLE_CATALOGUE.md).
 - [Extensions and integrations](docs/EXTENSIONS_AND_INTEGRATIONS.md) distinguishes installable extras from proposals.
-- [Benchmark evidence](docs/REPOFORGE_BENCHMARKS.md) · [RepoBox localization & graph benchmarks](docs/REPOBOX_BENCHMARKS.md).
+- [Benchmark evidence](docs/REPOFORGE_BENCHMARKS.md) · [RepoBox localization & graph benchmarks](docs/REPOBOX_BENCHMARKS.md) · [Engineering research feed](docs/research-feed.md).
 - [Project status](PROJECT_STATUS.md) · [Contributor guide](START_HERE.md) · [Demos](docs/DEMOS.md).
 
 ## Limits and status
@@ -169,6 +170,10 @@ Sarvam Token Factory setup, secure OS-keyring storage, and paid-route controls a
 - The `.env` allowlist is intentionally one variable wide: `REPOFORGE_PROVIDER_CONFIG`.
 - `repoforge credentials list` reports readiness only; it never prints token values.
 - If a secure OS keyring backend is unavailable, credential storage fails closed rather than falling back to plaintext.
+
+## Engineering Research Feed
+
+RepoForge includes a separate discovery feed for repository-scale engineering, automated repair, code intelligence, testing, agent benchmarks and secure execution. Refresh with `repoforge research refresh`; browse with `repoforge research list` and inspect an entry with `repoforge research show <record-id>`. Discovered records remain unreviewed and are never automatically promoted into prompts or used to modify code. See [docs/research-feed.md](docs/research-feed.md).
 
 ## Prompt Intelligence Library (Shared Single Source of Truth)
 
