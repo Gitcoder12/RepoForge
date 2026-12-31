@@ -368,6 +368,7 @@ def test_global_feed_excludes_private_archived_and_sorts_alphabetically(monkeypa
                 },
             ],
         }
+
     monkeypatch.setattr(repo_feed, "discover_github_repositories", fake_search)
     payload = repo_feed.collect_repo_feed(
         public_queries=[("General & Other", "is:public archived:false")]
