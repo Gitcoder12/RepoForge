@@ -50,9 +50,7 @@ class GVisorSandbox(DockerSandbox):
         *,
         container_name: str | None = None,
     ) -> list[str]:
-        docker_command = super().build_command(
-            repo_path, command, container_name=container_name
-        )
+        docker_command = super().build_command(repo_path, command, container_name=container_name)
         docker_command[2:2] = ["--runtime=runsc"]
         return docker_command
 
