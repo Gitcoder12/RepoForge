@@ -24,7 +24,7 @@ from repoforge.testing import TestForge
 def test_testforge_docker_does_not_fall_back_when_pytest_missing(tmp_path: Path) -> None:
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_ok.py").write_text(
-        "def test_ok():\\n    assert True\\n", encoding="utf-8"
+        "def test_ok():\n    assert True\n", encoding="utf-8"
     )
 
     calls: list[list[str]] = []
