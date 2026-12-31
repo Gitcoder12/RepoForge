@@ -139,7 +139,7 @@ ruff format --check .
 
 ## Limits and status
 
-RepoForge `0.6.0` is an active development prototype, not a certified autonomous repair platform. A subprocess timeout is not isolation. Test execution against untrusted repositories requires a verified OS-level sandbox that this release does not claim. RepoRank is a hygiene heuristic, not a semantic quality score. Repair throughput, regression rate and rollback correctness remain unmeasured.
+RepoForge Omega Base `1.0.0` is a controlled engineering release, not a certified autonomous repair platform. A subprocess timeout is not isolation. Test execution against untrusted repositories requires a verified OS-level sandbox that this release does not claim. RepoRank is a hygiene heuristic, not a semantic quality score. Repair throughput, regression rate and rollback correctness remain unmeasured.
 
 
 ## Provider contract
