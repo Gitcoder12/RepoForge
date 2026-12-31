@@ -45,8 +45,11 @@ def build_audit_record(
     if not isinstance(parse_result, dict):
         raise TypeError("parse_result must be a dictionary")
     for name, value in (
-        ("request", request), ("raw_response", raw_response),
-        ("state_before", state_before), ("state_after", state_after), ("endpoint", endpoint),
+        ("request", request),
+        ("raw_response", raw_response),
+        ("state_before", state_before),
+        ("state_after", state_after),
+        ("endpoint", endpoint),
     ):
         if not isinstance(value, str):
             raise TypeError(f"{name} must be a string")
