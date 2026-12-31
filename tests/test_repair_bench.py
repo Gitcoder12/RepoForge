@@ -54,6 +54,7 @@ def test_testforge_docker_does_not_fall_back_when_pytest_missing(tmp_path: Path)
     assert "fallback_runner" not in report["results"][0]
     assert len(calls) == 1
 
+
 def test_repair_benchmark_12_case_corpus_mock_mode() -> None:
     corpus = default_repair_corpus()
     assert len(corpus) == 12
