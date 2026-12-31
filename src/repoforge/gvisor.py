@@ -10,7 +10,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from repoforge.sandbox import DockerSandbox, DockerSandboxConfig
+from repoforge.sandbox import DockerSandbox
 
 
 class GVisorSandbox(DockerSandbox):
