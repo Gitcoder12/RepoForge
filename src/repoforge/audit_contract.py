@@ -107,7 +107,11 @@ def verify_audit_ledger(path: str | Path) -> dict[str, Any]:
                 raise ValueError("record hash mismatch")
             run_id = record.get("run_id")
             sequence = record.get("sequence")
-            if not isinstance(run_id, str) or isinstance(sequence, bool) or not isinstance(sequence, int):
+            if (
+                not isinstance(run_id, str)
+                or isinstance(sequence, bool)
+                or not isinstance(sequence, int)
+            ):
                 raise ValueError("invalid run identity or sequence")
             if sequence <= last_sequence.get(run_id, -1):
                 raise ValueError("non-monotonic run sequence")
