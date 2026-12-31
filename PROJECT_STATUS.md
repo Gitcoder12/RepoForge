@@ -1,7 +1,7 @@
 # Project Status — RepoForge Omega
 
-**Snapshot date:** 2026-12-26  
-**Package version:** `0.6.0`  
+**Snapshot date:** 2026-12-31  
+**Package version:** `1.0.0`  
 **Default branch:** `main`
 
 ## Overview

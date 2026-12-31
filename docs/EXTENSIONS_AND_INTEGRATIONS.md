@@ -1,6 +1,6 @@
 # RepoForge Optional Extensions and Integrations
 
-> Source of truth: `pyproject.toml` at package version `0.6.0`.
+> Source of truth: `pyproject.toml` at package version `1.0.0`.
 > This document separates installable extras declared by the project from integrations that need
 > separate implementation/configuration. It is not a claim that every optional component is active
 > in the main Forge workflow.
