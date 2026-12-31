@@ -168,3 +168,6 @@ The vision track turns the project claims into measurable capabilities:
 ## Post-Elite
 
 Future ideas are recorded here without adding numbered commitments to the frozen 35-item scope.
+
+- **ARK RC (Cross-Model Remote Control & Shared Memory):** Model-agnostic, permission-scoped shared memory and working-state synchronization across multiple AI providers (ChatGPT, Claude, Gemini, Grok, local models), with explicit human approval, audit provenance, and fail-closed data boundaries. Start with scoped shared memory + working-state sync before live multi-model task collaboration.
+

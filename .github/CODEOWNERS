@@ -1,0 +1,14 @@
+# Default repository ownership (ROADMAP Item 12)
+* @Gitcoder12
+
+# Integrity-critical policy, sandbox, audit, and cross-repo bridge modules
+/src/repoforge/policy.py @Gitcoder12
+/src/repoforge/plan_digest.py @Gitcoder12
+/src/repoforge/sandbox.py @Gitcoder12
+/src/repoforge/gvisor.py @Gitcoder12
+/src/repoforge/audit_contract.py @Gitcoder12
+/src/repoforge/ark_bridge.py @Gitcoder12
+/integrations/ark-x-repoforge/ @Gitcoder12
+/.github/workflows/ @Gitcoder12
+/SECURITY.md @Gitcoder12
+/ROADMAP.md @Gitcoder12

@@ -30,6 +30,14 @@ jobs:
         run: ruff check src/repoforge tests
       - name: Check formatting
         run: ruff format --check src/repoforge tests
+      - name: Type-check integrity-critical modules (mypy)
+        run: >-
+          mypy --ignore-missing-imports
+          src/repoforge/policy.py
+          src/repoforge/plan_digest.py
+          src/repoforge/audit_contract.py
+          src/repoforge/ark_bridge.py
+          src/repoforge/gvisor.py
       - name: Run unit tests
         run: |
           set -o pipefail
@@ -47,3 +55,4 @@ jobs:
           repoforge version
           repoforge providers
           repoforge generate --help
+          repoforge audit --help

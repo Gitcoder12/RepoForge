@@ -118,7 +118,11 @@ repoforge credentials list
 | `repoforge test .` | **RF-06:** Discover test commands; `--execute` requires `--sandbox docker` (host execution fails closed). |
 | `repoforge logs [--status ok\|error\|blocked]` | **RF-07:** Inspect redacted local RepoLogs and view data-backed RepoForge upgrade recommendations. |
 | `repoforge providers` / `repoforge generate "..." --provider sarvam` | List provider readiness / explicitly select a provider. |
+| `repoforge audit verify\|export\|gate <path>` | **RF-07.3 / RF-08.x:** Verify hash-chained audit ledgers, export canonical SHA-256 evidence bundles, and run the fail-closed ARK bridge gate. |
+| `repoforge-graph-mcp <repo_path>` | **RF-03.2:** Run the read-only MCP knowledge graph server (`summarize_repository`, `search_symbols`, `analyze_file_impact`, `graph_hubs`, `graph_neighbors`; requires `.[rag]`). |
 | `repoforge credentials set|list|remove <provider>` | Manage OS-keyring credentials (requires `.[vault]`). |
+
+> **Stage-serial note (ROADMAP #10):** The execution lifecycle has **8 fixed top-level stages (`RF-01`–`RF-08`)**. `RF-09` (autonomous Docker repair benchmark) and `RF-10` (live real-repo repairer) are sub-serial benchmark/application tracks housed under `RF-06.1` and `RF-05`, not separate lifecycle stages.
 
 Built-in provider IDs: `deepseek`, `openai`, `openrouter`, `groq`, `sarvam` and local `ollama`. Custom remote providers require dedicated credential slots.
 
@@ -126,12 +130,13 @@ Run verification from the repository root:
 
 ```bash
 pytest -q
-ruff check .
-ruff format --check .
+ruff check src/repoforge tests
+ruff format --check src/repoforge tests
 ```
 
-## Engineering navigation
+## Engineering & Governance Navigation
 
+- [Security Policy](SECURITY.md) · [Maintainers](MAINTAINERS.md) · [Failure & Gap Ledger](FAILURES.md) · [Prompt Library Trust Boundary](docs/PROMPT_LIBRARY_TRUST_BOUNDARY.md) · [Delivery Roadmap](ROADMAP.md).
 - [Live RepoFeed catalogue](docs/repo-feed.md) · [Architecture mind map](docs/ARCHITECTURE_MIND_MAP.md) · [Example catalogue](docs/EXAMPLE_CATALOGUE.md).
 - [Extensions and integrations](docs/EXTENSIONS_AND_INTEGRATIONS.md) distinguishes installable extras from proposals.
 - [Benchmark evidence](docs/REPOFORGE_BENCHMARKS.md) · [RepoBox localization & graph benchmarks](docs/REPOBOX_BENCHMARKS.md).
@@ -139,7 +144,7 @@ ruff format --check .
 
 ## Limits and status
 
-RepoForge Omega Base `1.0.0` is a controlled engineering release, not a certified autonomous repair platform. A subprocess timeout is not isolation. Test execution against untrusted repositories requires a verified OS-level sandbox that this release does not claim. RepoRank is a hygiene heuristic, not a semantic quality score. Repair throughput, regression rate and rollback correctness remain unmeasured.
+RepoForge Omega (`2.0.0`) is a fail-closed, inspect-first repository engineering platform — not an autonomous zero-supervision repair service. The `RF-07.2` hash-chained audit ledger, `RF-07.3` evidence bundle export, `RF-08.x` ARK bridge gate, HMAC-signed approval receipts, and `sandbox="gvisor"` fail-closed backend are implemented and unit/contract verified. Explicit limits: Docker container isolation depends on the host kernel; `gVisor` (`runsc`) is selected and flag/unit-verified locally but **not yet deployment-verified on a live `runsc` Linux runner** (`F-03` / ROADMAP #27); eBPF is not built; and multi-class real-repository solve benchmarks (`V-06`–`V-08`) remain next-stage work tracked in [FAILURES.md](FAILURES.md).
 
 
 ## Provider contract
@@ -158,8 +163,8 @@ Sarvam Token Factory setup, secure OS-keyring storage, and paid-route controls a
 - `repoforge forge` without `--apply` inspects and proposes; it does not perform the requested mutation.
 - A write-enabled Forge run requires explicit apply intent and exact approved paths.
 - `repoforge blacksmith` previews repairs; safe create-if-absent changes require `--apply`.
-- `repoforge test` discovers commands first. Add `--execute` only for repositories you trust.
-- `repoforge validate` is static by default; `--run-tests` is a separate opt-in.
+- `repoforge test` discovers commands first. Add `--execute` only with `--sandbox docker` or `--sandbox gvisor` (host execution fails closed).
+- `repoforge validate` is static by default; `--run-tests` is a separate opt-in requiring `--sandbox docker|gvisor`.
 - Neither a timeout nor a sanitized subprocess environment makes arbitrary target code sandboxed.
 
 ## Configuration boundaries
@@ -172,7 +177,7 @@ Sarvam Token Factory setup, secure OS-keyring storage, and paid-route controls a
 
 ## Prompt Intelligence Library (Shared Single Source of Truth)
 
-RepoForge owns the central clean-room, MIT-licensed **Prompt Intelligence Library** (`src/repoforge/prompt_library/`): versioned, SHA-256 integrity-hashed prompt templates with strict variable validation and paired evaluation probes.
+RepoForge owns the central clean-room, MIT-licensed **Prompt Intelligence Library** (`src/repoforge/prompt_library/`): versioned, SHA-256 integrity-hashed prompt templates with single-pass variable substitution and paired evaluation probes. See [docs/PROMPT_LIBRARY_TRUST_BOUNDARY.md](docs/PROMPT_LIBRARY_TRUST_BOUNDARY.md) for the full cross-repo trust contract.
 
 ```bash
 repoforge prompts list --consumer ARK
@@ -186,12 +191,15 @@ repoforge prompts export --format ark-suite --output ark_prompt_suite.json
 
 ## Tests & Experiments
 
-Verified locally on Python 3.12 + Rust/Cargo (`2026-12-28`):
+Verified locally on Python 3.12 + Rust/Cargo (`2026-12-31`, `v2.0.0`):
 
 | Suite | Exact Command | Verified Result |
 |---|---|---|
-| Full Python test suite | `PYTHONPATH=src pytest -q` | **461 passed, 0 failed** |
-| Rust workspace scanner tests | `cargo test --workspace` | **Passed, 0 failed** |
+| Full Python test suite | `pytest -q` | **573 passed, 0 failed** |
+| Rust workspace scanner tests | `cargo test --workspace` | **3 passed, 0 failed** |
+| Static lint & format | `ruff check src/repoforge tests && ruff format --check src/repoforge tests` | **0 errors (146 files formatted)** |
+| Integrity-critical type check | `mypy --ignore-missing-imports src/repoforge/policy.py src/repoforge/plan_digest.py src/repoforge/audit_contract.py src/repoforge/ark_bridge.py src/repoforge/gvisor.py` | **0 issues** |
+| Clean wheel build | `pip wheel . --no-deps --no-build-isolation` | **Built `repoforge-2.0.0-py3-none-any.whl`** |
 
 > All verified tests run offline without requiring live external model API keys.
 
