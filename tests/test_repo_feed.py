@@ -209,6 +209,7 @@ def test_collect_repo_feed_dedups_owner_over_public_and_handles_errors(monkeypat
                 },
             ],
         }
+
     monkeypatch.setattr(repo_feed, "discover_github_repositories", fake_search)
     payload = collect_repo_feed(
         owners=["Gitcoder12"],
