@@ -3,6 +3,7 @@
 The ledger stores sanitized request/response text and explicit state transitions.
 It is an integrity-evident local record, not a signed or tamper-proof remote log.
 """
+
 from __future__ import annotations
 
 import hashlib
