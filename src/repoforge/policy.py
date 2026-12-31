@@ -150,9 +150,9 @@ class PolicyEngine:
         windows_path = PureWindowsPath(value)
         if windows_path.is_absolute() or windows_path.drive:
             return None
-        if PurePosixPath(value).is_absolute() or "\\x00" in value:
+        if PurePosixPath(value).is_absolute() or "\x00" in value:
             return None
-        path = PurePosixPath(value.replace("\\\\", "/"))
+        path = PurePosixPath(value.replace("\\", "/"))
         # Re-check after separator normalization to reject Windows-rooted paths
         # that are not recognized as absolute by PureWindowsPath on every host.
         if path.is_absolute() or any(part in ("", ".", "..") for part in path.parts):

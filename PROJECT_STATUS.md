@@ -1,35 +1,39 @@
-# Project Status — RepoForge Omega
+# Project Status — RepoForge Omega (`v2.0.0`)
 
 **Snapshot date:** 2026-12-31  
-**Package version:** `1.0.0`  
-**Default branch:** `main`
+**Package version:** `2.0.0`  
+**Active branch:** `feat/v2-deepen-rf-1-to-9`
 
 ## Overview
 
-RepoForge Omega is a fail-closed repository intelligence, workspace management (**RepoBox**), and controlled code-engineering CLI (`src/repoforge/`). Its default stance is inspect-first with explicit SHA-256 plan-digest approval, `RF-03` repair-branch isolation, TOCTOU pre-write verification, tamper-evident checkpoint rollbacks, and opt-in Docker OS sandboxing.
+RepoForge Omega `2.0.0` hardens all 8 core execution stages (`RF-01`–`RF-08`) plus the `RF-09`/`RF-10` repair benchmark and live-repair tracks, closes critical policy/sanitizer/parser bugs, wires fail-closed `gVisor` isolation end-to-end, introduces HMAC-SHA256 Signed Approval Receipts, and closes the verifiable Evidence Loop with ARK (`RF-07.3` → `RF-08.x` → `ARK-08.x`).
 
 ## Verified Components
 
 | Component | Status | Notes |
 |---|---|---|
-| **RepoBox Workspace Manager** (`src/repoforge/repobox.py`, `repoforge box ...`) | Verified | `import`, `create`, `list`, `inspect`, `plan`, `diff`, `apply --digest`, `rollback --checkpoint`, `graph --impact`, `verify`, `export`; per-root `threading.RLock` concurrency safety; original source directory is never mutated |
-| **SHA-256 Plan Digest & Checkpoints** (`src/repoforge/plan_digest.py`) | Verified | Binds human approval to base Git SHA, normalized actions, and pre-write file hashes; fails closed on wrong digest, moved `HEAD`, TOCTOU edits, or symlink swaps; atomic `before/` snapshots enable verified rollback with empty-dir pruning |
-| **Multi-Language Knowledge Graph** (`src/repoforge/graph.py`) | Verified | Python `ast` (handles Py 3.10 null-byte `ValueError`) + Rust / TS / JS (`tree-sitter` optional with deterministic fallback); SHA-256 incremental cache (`<2s` on 500-file re-index) + cycle-safe reverse BFS impact ranking |
-| **Hardened Opt-In Docker Sandbox** (`src/repoforge/sandbox.py`, `testing.py`, `validator.py`) | Verified | Host execution stays strictly fail-closed (`blocked_unisolated`); `--sandbox docker` enforces `--network=none`, `--ipc=none`, `--read-only`, `--cap-drop=ALL`, `no-new-privileges`, `--ulimit nofile=256:256`, bounded PIDs/RAM/CPU, `/workspace:ro`, zero host secrets |
-| **Defect-Localization Benchmark** (`src/repoforge/benchmarks/localization.py`, `docs/REPOBOX_BENCHMARKS.md`) | Verified | 10-case fixture: `Recall@1 = 0.80`, `Recall@3 = 0.80`, `Recall@5 = 0.90`, `MRR = 0.835` with explicit negative results on 2-hop indirect & synonym-only queries |
-| **Legacy Archive & Security Hygiene** (`legacy/`, `src/fix/`) | Verified | 48 zero-reference legacy root `.py` scripts relocated via `git mv` into `legacy/` (**0 deletions**); `policy_engine.py`, `action_runner.py`, and `git_manager.py` preserved at root; legacy `src/fix/` scripts neutralized (0 `os.system()` calls verified by AST test) |
+| **Discovery & Prompt Library (`RF-01`)** | Verified | Single-pass template rendering (anti-injection), pinned SHA-256 verification on load, bounded no-redirect GitHub API fetches, and fail-closed `quality_gate` routing |
+| **RepoBox & Sandbox Isolation (`RF-02`)** | Verified | Cross-process `fcntl.flock` registry lock, `.git/hooks/*` quarantine + safe Git `-c` flags, pre-branch action validation, export containment, and untrusted pip manifest rejection |
+| **REA, RepoNet & MCP Graph (`RF-03`)** | Verified | `shlex.quote` sparse-clone safety, duplicate folder-basename disambiguation, GPL-2.0 vs. GPL-3.0 checks, fingerprint-cached MCP graph (`graph_hubs`, `graph_neighbors`), and `benchmark_mcp_graph()` |
+| **Policy, Guardrails & Signed Receipts (`RF-04`)** | Verified | Closed `PolicyEngine` backslash/NUL bypass, fixed `Warden` `re.IGNORECASE`, rolling-buffer `Crucible` streaming, alias-aware AST `Validator`, case-insensitive `RepoBand`, and HMAC-SHA256 Signed Approval Receipts |
+| **Surgical Patch & Forge (`RF-05`)** | Verified | Post-mutation `ledger_sha256` sealing + `verify_live_repair_ledger()`, `repoforge/repair/fix-*` branch alignment with clean-tree checks, and fail-closed `docker`/`gvisor` + `RepoBand` gate in `ForgeWorkflow` |
+| **Fail-Closed Verification & Escape Suite (`RF-06`)** | Verified (unit/flags) | `sandbox="gvisor"` wired end-to-end with zero silent fallback to `runc`, hardened `runsc` probe, and dedicated Sandbox Escape Test Suite (`tests/test_sandbox_escape.py`) |
+| **Audit Ledger, Bundle Export & ARK Bridge (`RF-07` / `RF-08`)** | Verified | Recursively sanitized hash-chained `RF-07.2` ledgers with `fcntl.flock`, `RF-07.3` `export_evidence_bundle()`, `RF-08.x` `verify_evidence_bundle_gate()`, strict `repair-manifest.schema.json` validator, shared `rollout-card.schema.json`, and 4-case joint test vector |
+| **Repair Benchmark & Rollout Cards (`RF-09`)** | Verified | Fixed `pytest` + `unittest` test-count parsing (`_parse_test_counts`), `try...finally` rollback, fail-fast on `blocked_unisolated`, diff/SHA-256 capture, and validated Rollout Cards |
+| **Phase 3 Governance & Hygiene** | Verified | `SECURITY.md`, `.github/CODEOWNERS`, `MAINTAINERS.md`, `FAILURES.md`, `docs/PROMPT_LIBRARY_TRUST_BOUNDARY.md`, and CI `mypy` added |
 
 ## Verification Record
 
 | Check | Result |
 |---|---|
-| Unit, Adversarial & Chaos Test Suite (`pytest -q`) | **442 passed, 0 failed** (live Docker integration test runs when Docker daemon is reachable and skips cleanly otherwise) |
-| Lint & Format (`ruff check` + `ruff format --check src/repoforge tests`) | Passing (0 errors, 112/112 formatted) |
-| Clean Wheel Build (`pip wheel . --no-deps --no-build-isolation`) | Passing (`Successfully built repoforge`) |
-| Cross-Platform GitHub Actions CI | **14/14 jobs PASS** (Python 3.10–3.13 + Ubuntu/macOS/Windows + mutation/path-safety regression) |
+| Full Python Test & Chaos Suite (`pytest -q`) | **573 passed, 0 failed** |
+| Rust Scanner Crate Tests (`cargo test --workspace`) | **3 passed, 0 failed** |
+| Lint & Format (`ruff check` + `ruff format --check src/repoforge tests`) | **0 errors (146 files formatted)** |
+| Integrity-Critical Type Check (`mypy`) | **0 issues in 5 source files** |
+| Clean Wheel Build (`pip wheel . --no-deps --no-build-isolation`) | **Passing (`repoforge-2.0.0-py3-none-any.whl`)** |
 
-## Honest Scope Boundaries & Limitations
+## Honest Scope Boundaries & Open Gaps
 
-- RepoForge is a verified engineering prototype, not an autonomous zero-supervision repair service.
-- Docker container isolation depends on the host kernel and container runtime; it does not claim VM-level or hardware isolation.
-- Defect-localization metrics come from a 10-case synthetic fixture; evaluation against SWE-bench or production issue trackers remains future work.
+- RepoForge is an inspect-first, human-controlled engineering platform — not an autonomous zero-supervision repair service.
+- Docker container isolation depends on the host kernel; `gVisor` (`runsc`) is flag- and unit-verified locally and is **not yet deployment-verified on a live `runsc` Linux runner** (`F-03` / ROADMAP #27).
+- Defect localization still uses a 10-case synthetic fixture; multi-class real-repository benchmarks (`V-06`–`V-08`), legacy `src/providers`/`src/utils` lint cleanup, and shared policy-as-code (`Item 25`) remain tracked in [FAILURES.md](FAILURES.md).

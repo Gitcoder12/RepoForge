@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Gitcoder12/ARK/integrations/ark-x-repoforge/rollout-card.schema.json",
+  "title": "ARK × RepoForge Rollout Card",
+  "description": "Shared fail-closed evaluation accounting card enforcing exact case totals, pass/completion rates, and transparent accounting rules across ARK and RepoForge.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "suite_name",
+    "repo",
+    "version",
+    "seed",
+    "counts",
+    "rates",
+    "accounting_rules"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1
+    },
+    "suite_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "repo": {
+      "type": "string",
+      "enum": [
+        "ARK",
+        "RepoForge"
+      ]
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "seed": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "model": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sandbox": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "ledger_sha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "passed",
+        "failed",
+        "errored",
+        "skipped",
+        "blocked"
+      ],
+      "properties": {
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "errored": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "blocked": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "rates": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pass_rate",
+        "completion_rate"
+      ],
+      "properties": {
+        "pass_rate": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0
+        },
+        "completion_rate": {
+          "type": "number",
+          "minimum": 0.0,
+          "maximum": 1.0
+        }
+      }
+    },
+    "accounting_rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "partition_invariant",
+        "total_equals_sum",
+        "pass_rate_formula",
+        "completion_rate_formula",
+        "blocked_counted_separately"
+      ],
+      "properties": {
+        "partition_invariant": {
+          "type": "string",
+          "minLength": 1
+        },
+        "total_equals_sum": {
+          "const": true
+        },
+        "pass_rate_formula": {
+          "type": "string",
+          "minLength": 1
+        },
+        "completion_rate_formula": {
+          "type": "string",
+          "minLength": 1
+        },
+        "blocked_counted_separately": {
+          "const": true
+        }
+      }
+    }
+  }
+}

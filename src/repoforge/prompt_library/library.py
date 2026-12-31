@@ -134,12 +134,10 @@ class PromptTemplate:
             raise PromptLibraryError(
                 f"Prompt {self.id!r} received unknown variable(s): {', '.join(extra)}"
             )
-        rendered = self.system_prompt
         for key, value in provided.items():
             if not value.strip():
                 raise PromptLibraryError(f"Variable {key!r} for prompt {self.id!r} cannot be empty")
-            rendered = rendered.replace("{" + key + "}", value)
-        return rendered
+        return _VAR_RE.sub(lambda match: provided[match.group(1)], self.system_prompt)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -216,7 +214,10 @@ class PromptLibrary:
         catalog_path = Path(path).expanduser().resolve()
         if not catalog_path.is_file():
             raise PromptLibraryError(f"Prompt catalog not found: {catalog_path}")
-        raw = json.loads(catalog_path.read_text(encoding="utf-8"))
+        try:
+            raw = json.loads(catalog_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            raise PromptLibraryError(f"Invalid JSON in prompt catalog: {catalog_path}") from exc
         if not isinstance(raw, dict):
             raise PromptLibraryError("Prompt catalog root must be a JSON object")
         schema_version = str(raw.get("schema_version", ""))
@@ -229,10 +230,17 @@ class PromptLibrary:
         if not isinstance(entries, list) or not entries:
             raise PromptLibraryError("Prompt catalog must define a non-empty 'prompts' list")
 
+        required_keys = ("id", "version", "title", "category", "system_prompt")
         templates: list[PromptTemplate] = []
-        for entry in entries:
+        for idx, entry in enumerate(entries):
             if not isinstance(entry, dict):
                 raise PromptLibraryError("Each prompt entry must be a JSON object")
+            missing_keys = [k for k in required_keys if k not in entry or entry[k] is None]
+            if missing_keys:
+                raise PromptLibraryError(
+                    f"Prompt entry #{idx} ({entry.get('id')!r}) missing required key(s): "
+                    f"{', '.join(missing_keys)}"
+                )
             probe_raw = entry.get("benchmark_probe") or {}
             if not isinstance(probe_raw, dict) or not str(probe_raw.get("user_prompt", "")).strip():
                 raise PromptLibraryError(
@@ -245,21 +253,27 @@ class PromptLibrary:
                     str(p) for p in probe_raw.get("required_any_patterns", ())
                 ),
             )
-            templates.append(
-                PromptTemplate(
-                    id=str(entry["id"]),
-                    version=str(entry["version"]),
-                    title=str(entry["title"]),
-                    category=str(entry["category"]).strip().lower(),
-                    consumers=tuple(str(c) for c in entry.get("consumers", ())),
-                    description=str(entry.get("description", "")),
-                    system_prompt=str(entry["system_prompt"]),
-                    variables=tuple(str(v) for v in entry.get("variables", ())),
-                    safety_invariants=tuple(str(s) for s in entry.get("safety_invariants", ())),
-                    license=str(entry.get("license", raw.get("license", "MIT"))),
-                    benchmark_probe=probe,
-                )
+            tmpl = PromptTemplate(
+                id=str(entry["id"]),
+                version=str(entry["version"]),
+                title=str(entry["title"]),
+                category=str(entry["category"]).strip().lower(),
+                consumers=tuple(str(c) for c in entry.get("consumers", ())),
+                description=str(entry.get("description", "")),
+                system_prompt=str(entry["system_prompt"]),
+                variables=tuple(str(v) for v in entry.get("variables", ())),
+                safety_invariants=tuple(str(s) for s in entry.get("safety_invariants", ())),
+                license=str(entry.get("license", raw.get("license", "MIT"))),
+                benchmark_probe=probe,
             )
+            if "sha256" in entry and entry["sha256"] is not None:
+                pinned = str(entry["sha256"]).strip().lower()
+                if not pinned or tmpl.sha256 != pinned:
+                    raise PromptIntegrityError(
+                        f"Pinned SHA-256 mismatch for prompt {tmpl.id!r}: "
+                        f"expected {pinned!r}, computed {tmpl.sha256!r}"
+                    )
+            templates.append(tmpl)
         return cls(
             tuple(templates),
             schema_version=schema_version,

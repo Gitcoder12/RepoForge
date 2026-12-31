@@ -10,6 +10,7 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
 from repoforge.sandbox import DockerSandbox
 
@@ -42,7 +43,19 @@ class GVisorSandbox(DockerSandbox):
             return False, "Docker returned malformed runtime inventory"
         if not isinstance(runtimes, dict) or "runsc" not in runtimes:
             return False, "gVisor runsc runtime is not registered with Docker"
+        runsc_entry = runtimes["runsc"]
+        if not isinstance(runsc_entry, dict) or not runsc_entry:
+            return False, "gVisor runsc runtime entry is empty or malformed"
+        has_valid_value = any(
+            isinstance(val, str) and bool(val.strip()) for val in runsc_entry.values()
+        )
+        if not has_valid_value:
+            return False, "gVisor runsc runtime entry has no valid executable or runtimeType"
         return True, "gVisor runsc runtime available"
+
+    @staticmethod
+    def is_available(*, timeout: float = 5.0) -> tuple[bool, str]:
+        return GVisorSandbox.is_gvisor_available(timeout=timeout)
 
     def build_command(
         self,
@@ -61,7 +74,10 @@ class GVisorSandbox(DockerSandbox):
         command: list[str],
         *,
         timeout: int | None = None,
-    ) -> dict:
+    ) -> dict[str, Any]:
+        effective_timeout = timeout if timeout is not None else self.config.timeout_seconds
+        if isinstance(effective_timeout, bool) or not 1 <= effective_timeout <= 1800:
+            raise ValueError("timeout must be an integer between 1 and 1800 seconds")
         available, detail = self.is_gvisor_available()
         if not available:
             return {
@@ -72,7 +88,12 @@ class GVisorSandbox(DockerSandbox):
                 "fallback": "disabled",
                 "command": command,
             }
-        result = super().run(repo_path, command, timeout=timeout)
+        result = self._execute_container(
+            repo_path,
+            command,
+            effective_timeout=effective_timeout,
+            sandbox_label="gvisor",
+        )
         result["sandbox"] = "gvisor"
         result["runtime"] = self.runtime_name
         result["fallback"] = "disabled"

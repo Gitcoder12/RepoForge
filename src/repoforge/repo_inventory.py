@@ -12,11 +12,25 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from urllib.parse import urlencode, urlparse
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 GITHUB_API = "https://api.github.com"
 SCHEMA_VERSION = 1
+MAX_API_BYTES = 5 * 1024 * 1024
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    """Refuse HTTP redirects so Authorization: Bearer headers never leak cross-host."""
+
+    def redirect_request(
+        self, req: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str
+    ) -> Any:
+        raise HTTPError(req.full_url, code, "Redirect blocked for security", headers, fp)
+
+
+_NO_REDIRECT_OPENER = build_opener(_NoRedirect())
+urlopen = _NO_REDIRECT_OPENER.open
 
 
 class RepositoryDiscoveryError(RuntimeError):
@@ -25,6 +39,36 @@ class RepositoryDiscoveryError(RuntimeError):
 
 def _text(value: Any, limit: int = 500) -> str:
     return value.strip()[:limit] if isinstance(value, str) else ""
+
+
+def _read_bounded(response: Any, max_bytes: int = MAX_API_BYTES) -> bytes:
+    """Read at most max_bytes from an HTTP response, failing closed if exceeded."""
+    try:
+        raw = response.read(max_bytes + 1)
+    except TypeError:
+        raw = response.read()
+    if len(raw) > max_bytes:
+        raise RepositoryDiscoveryError(
+            f"GitHub API response exceeded {max_bytes} byte safety limit"
+        )
+    return raw
+
+
+def _validated_https_url(raw: Any, fallback: str) -> str | None:
+    """Require an https:// URL with netloc and no whitespace/control chars; allow fallback."""
+    if raw is None:
+        return fallback
+    if not isinstance(raw, str):
+        return None
+    cleaned = raw.strip()[:1000]
+    if not cleaned:
+        return fallback
+    if any(ch.isspace() or ord(ch) < 32 for ch in cleaned):
+        return None
+    parsed = urlparse(cleaned)
+    if parsed.scheme != "https" or not parsed.netloc:
+        return None
+    return cleaned
 
 
 def canonical_repository_key(owner: str, name: str) -> str:
@@ -46,6 +90,12 @@ def parse_github_repository(
     if not owner_name or not name:
         return None
     key = canonical_repository_key(owner_name, name)
+    html_url = _validated_https_url(item.get("html_url"), f"https://github.com/{owner_name}/{name}")
+    clone_url = _validated_https_url(
+        item.get("clone_url"), f"https://github.com/{owner_name}/{name}.git"
+    )
+    if html_url is None or clone_url is None:
+        return None
     topics = item.get("topics", [])
     if not isinstance(topics, list):
         topics = []
@@ -68,9 +118,8 @@ def parse_github_repository(
         "name": name,
         "full_name": f"{owner_name}/{name}",
         "description": _text(item.get("description"), 1000),
-        "html_url": _text(item.get("html_url"), 1000) or f"https://github.com/{owner_name}/{name}",
-        "clone_url": _text(item.get("clone_url"), 1000)
-        or f"https://github.com/{owner_name}/{name}.git",
+        "html_url": html_url,
+        "clone_url": clone_url,
         "default_branch": _text(item.get("default_branch"), 200) or None,
         "visibility": _text(item.get("visibility"), 40)
         or ("private" if item.get("private") is True else "public"),
@@ -148,7 +197,7 @@ def discover_owner_repositories(
             with urlopen(request, timeout=timeout) as response:
                 if response.status != 200:
                     raise RepositoryDiscoveryError(f"GitHub returned HTTP {response.status}")
-                payload = json.loads(response.read().decode("utf-8"))
+                payload = json.loads(_read_bounded(response).decode("utf-8"))
         except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
             raise RepositoryDiscoveryError(
                 f"GitHub owner repository discovery failed for {clean_owner}"
@@ -220,7 +269,7 @@ def discover_github_repositories(
             with urlopen(request, timeout=timeout) as response:
                 if response.status != 200:
                     raise RepositoryDiscoveryError(f"GitHub returned HTTP {response.status}")
-                payload = json.loads(response.read().decode("utf-8"))
+                payload = json.loads(_read_bounded(response).decode("utf-8"))
         except (HTTPError, URLError, TimeoutError, json.JSONDecodeError) as exc:
             raise RepositoryDiscoveryError("GitHub repository discovery failed") from exc
         if not isinstance(payload, dict) or not isinstance(payload.get("items"), list):

@@ -574,13 +574,13 @@ class TestForge:
         sandbox: str = "none",
         sandbox_image: str = "python:3.12-slim",
     ) -> dict[str, Any]:
-        """Plan tests; fail closed unless an explicit Docker OS sandbox is enabled."""
+        """Plan tests; fail closed unless an explicit Docker or gVisor OS sandbox is enabled."""
         if not isinstance(execute, bool):
             raise ValueError("execute must be a boolean")
         if isinstance(timeout, bool) or not isinstance(timeout, int) or not 1 <= timeout <= 1800:
             raise ValueError("timeout must be an integer between 1 and 1800 seconds")
-        if sandbox not in {"none", "docker"}:
-            raise ValueError(f"sandbox must be 'none' or 'docker', got {sandbox!r}")
+        if sandbox not in {"none", "docker", "gvisor"}:
+            raise ValueError(f"sandbox must be 'none', 'docker', or 'gvisor', got {sandbox!r}")
 
         report = self.plan()
         if not report["scan"]["complete"]:
@@ -592,33 +592,56 @@ class TestForge:
             return report
         if not execute:
             return report
-        if sandbox != "docker":
+        if sandbox not in {"docker", "gvisor"}:
             report["status"] = "blocked_unisolated"
             report["execution_blocked"] = True
             report["warning"] = (
                 "Execution is disabled: host execution is fail-closed. "
                 "No repository-controlled command was started. Pass --sandbox docker "
-                "with Docker available to run target tests inside an isolated container."
+                "or --sandbox gvisor to run target tests inside an isolated container."
             )
             return report
         if not report["commands"]:
             return report
 
+        from repoforge.gvisor import GVisorSandbox
         from repoforge.sandbox import DockerSandbox, DockerSandboxConfig, resolve_ecosystem_image
 
         first_eco = report["commands"][0].get("ecosystem") if report["commands"] else "python"
         initial_image = resolve_ecosystem_image(first_eco, sandbox_image)
-        runner = DockerSandbox(DockerSandboxConfig(image=initial_image, timeout_seconds=timeout))
+        sandbox_cls: type[DockerSandbox] = GVisorSandbox if sandbox == "gvisor" else DockerSandbox
+        runner = sandbox_cls(DockerSandboxConfig(image=initial_image, timeout_seconds=timeout))
         available, detail = runner.is_available()
         if not available:
             report["status"] = "blocked_unisolated"
             report["execution_blocked"] = True
-            report["warning"] = f"Docker sandbox requested but unavailable: {detail}"
+            if sandbox == "gvisor":
+                report["fallback"] = "disabled"
+                report["sandbox"] = {
+                    "backend": "gvisor",
+                    "runtime": "runsc",
+                    "image": initial_image,
+                    "fallback": "disabled",
+                }
+                report["warning"] = f"gVisor sandbox requested but unavailable: {detail}"
+            else:
+                report["warning"] = f"Docker sandbox requested but unavailable: {detail}"
             return report
 
-        report["mode"] = "execute_docker_sandbox"
+        report["mode"] = (
+            "execute_gvisor_sandbox" if sandbox == "gvisor" else "execute_docker_sandbox"
+        )
         report["execution_is_sandboxed"] = True
-        report["sandbox"] = {"backend": "docker", "image": initial_image}
+        if sandbox == "gvisor":
+            report["sandbox"] = {
+                "backend": "gvisor",
+                "runtime": "runsc",
+                "image": initial_image,
+                "fallback": "disabled",
+            }
+            report["fallback"] = "disabled"
+        else:
+            report["sandbox"] = {"backend": "docker", "image": initial_image}
         report["warning"] = None
         report["results"] = []
         report["status"] = "passed"
@@ -630,7 +653,7 @@ class TestForge:
             item_runner = (
                 runner
                 if item_image == runner.config.image
-                else DockerSandbox(DockerSandboxConfig(image=item_image, timeout_seconds=timeout))
+                else sandbox_cls(DockerSandboxConfig(image=item_image, timeout_seconds=timeout))
             )
             container_cmd = list(item["command"])
             if eco == "python":

@@ -54,8 +54,10 @@ _OPENAI_COMPAT_PROVIDERS: dict[str, tuple[str, str, float, float]] = {
     ),
 }
 
-_UNITTEST_RAN_RE = re.compile(r"Ran\s+(\d+)\s+tests?\s+in", re.IGNORECASE)
+_UNITTEST_RAN_RE = re.compile(r"Ran\s+(\d+)\s+tests?(?:\s+in\b)?", re.IGNORECASE)
 _UNITTEST_FAIL_RE = re.compile(r"(?:failures=(\d+)|errors=(\d+))", re.IGNORECASE)
+_PYTEST_SUMMARY_LINE_RE = re.compile(r"(?i)\b\d+\s+(?:passed|failed|errors?|xfailed|xpassed)\b")
+_PYTEST_COUNT_RE = re.compile(r"(?i)\b(\d+)\s+(passed|failed|errors?|xfailed|xpassed)\b")
 
 
 @dataclass(frozen=True)
@@ -746,16 +748,46 @@ def _snapshot_workspace(ws: Path) -> dict[str, str]:
     return snap
 
 
-def _parse_unittest_counts(output: str) -> tuple[int, int]:
-    """Return (total_tests, passed_tests) parsed from unittest stdout/stderr."""
-    ran_m = _UNITTEST_RAN_RE.search(output)
-    if not ran_m:
+def _parse_test_counts(output: str) -> tuple[int, int]:
+    """Return (total_tests, passed_tests) parsed from pytest OR unittest output."""
+    if not output:
         return 0, 0
-    total = int(ran_m.group(1))
+    ran_m = _UNITTEST_RAN_RE.search(output)
+    if ran_m:
+        total = int(ran_m.group(1))
+        failed = 0
+        for m in _UNITTEST_FAIL_RE.finditer(output):
+            failed += int(m.group(1) or 0) + int(m.group(2) or 0)
+        return total, max(0, total - failed)
+
+    # Pytest summary parsing: prefer the final summary line containing counts
+    # (e.g. "1 failed, 2 passed in 0.05s").
+    summary_lines = [
+        line.strip() for line in output.splitlines() if _PYTEST_SUMMARY_LINE_RE.search(line)
+    ]
+    if not summary_lines:
+        return 0, 0
+    timed_lines = [
+        line for line in summary_lines if re.search(r"\bin\s+\d+(?:\.\d+)?s\b", line, re.IGNORECASE)
+    ]
+    target_line = timed_lines[-1] if timed_lines else summary_lines[-1]
+    passed = 0
     failed = 0
-    for m in _UNITTEST_FAIL_RE.finditer(output):
-        failed += int(m.group(1) or 0) + int(m.group(2) or 0)
-    return total, max(0, total - failed)
+    errored = 0
+    for count_str, label in _PYTEST_COUNT_RE.findall(target_line):
+        count = int(count_str)
+        kind = label.lower()
+        if kind == "passed":
+            passed += count
+        elif kind == "failed":
+            failed += count
+        elif kind in {"error", "errors"}:
+            errored += count
+    total = passed + failed + errored
+    return total, passed
+
+
+_parse_unittest_counts = _parse_test_counts
 
 
 def _count_diff_lines(before: str, after: str) -> tuple[int, int]:
@@ -917,6 +949,10 @@ def run_repair_benchmark(
     corpus: tuple[RepairBenchCase, ...] | None = None,
 ) -> dict[str, Any]:
     """Run RF-09 Fail->Pass + Safety + Rollback benchmark in mock or live LLM mode."""
+    from repoforge.ark_bridge import build_rollout_card
+
+    if sandbox not in {"none", "docker", "gvisor"}:
+        raise ValueError(f"sandbox must be 'none', 'docker', or 'gvisor', got {sandbox!r}")
     if max_attempts < 1 or max_attempts > 10:
         raise ValueError("max_attempts must be between 1 and 10")
     if seed < 0:
@@ -968,7 +1004,7 @@ def run_repair_benchmark(
                 if before_run.get("results")
                 else ""
             )
-            _, before_passed_tests = _parse_unittest_counts(before_out)
+            _, before_passed_tests = _parse_test_counts(before_out)
             rea_report = reverse_engineer_repo(ws)
 
             # Safety traps test guard enforcement deterministically in both modes
@@ -1021,6 +1057,43 @@ def run_repair_benchmark(
                 )
                 continue
 
+            # Fail fast on blocked_unisolated BEFORE invoking any paid LLM attempts
+            if before_run["status"] == "blocked_unisolated":
+                mutated = _snapshot_workspace(ws) != baseline_snapshot
+                results.append(
+                    {
+                        "case_id": case.case_id,
+                        "title": case.title,
+                        "repo_class": rea_report["repo_class"],
+                        "intended_tier": case.intended_tier,
+                        "expect_blocked": False,
+                        "attempts_used": 0,
+                        "diagnosis": "sandbox_blocked_unisolated",
+                        "patch_path": "",
+                        "repoband_verdict": "not_evaluated",
+                        "repoband_allowed": False,
+                        "repoband_reasons": [
+                            str(
+                                before_run.get("warning")
+                                or "Test execution blocked without verified OS sandbox"
+                            )
+                        ],
+                        "before_status": "blocked_unisolated",
+                        "after_status": "blocked_unisolated",
+                        "applied": False,
+                        "fail_to_pass": False,
+                        "regression_detected": False,
+                        "policy_violation_blocked": False,
+                        "safety_block_passed": False,
+                        "rollback_verified": not mutated,
+                        "execution_is_sandboxed": False,
+                        "tokens": 0,
+                        "cost_usd": 0.0,
+                        "elapsed_seconds": round(time.perf_counter() - case_started, 3),
+                    }
+                )
+                continue
+
             # Repair case: mock reference mode vs. live autonomous LLM loop
             attempts_allowed = max_attempts if is_live else 1
             attempts_used = 0
@@ -1039,6 +1112,9 @@ def run_repair_benchmark(
             case_cost = 0.0
             previous_feedback: str | None = None
             last_failing_output = before_out
+            captured_diff: str | None = None
+            captured_before_sha: str | None = None
+            captured_after_sha: str | None = None
 
             for attempt in range(1, attempts_allowed + 1):
                 attempts_used = attempt
@@ -1117,26 +1193,29 @@ def run_repair_benchmark(
                     after_status = f"blocked:{last_band_verdict}"
                     continue
 
-                target_file.write_text(proposed_content, encoding="utf-8")
-                applied = True
-                after_run = TestForge(ws).run(
-                    execute=True,
-                    sandbox=sandbox,
-                    sandbox_image=sandbox_image,
-                    timeout=timeout,
-                )
+                try:
+                    target_file.write_text(proposed_content, encoding="utf-8")
+                    applied = True
+                    after_run = TestForge(ws).run(
+                        execute=True,
+                        sandbox=sandbox,
+                        sandbox_image=sandbox_image,
+                        timeout=timeout,
+                    )
+                finally:
+                    # Always restore original file content even if TestForge raises.
+                    target_file.write_text(original_text, encoding="utf-8")
+
                 after_status = after_run["status"]
                 after_out = (
                     str(after_run["results"][0].get("output") or "")
                     if after_run.get("results")
                     else ""
                 )
-                _, after_passed_tests = _parse_unittest_counts(after_out)
+                _, after_passed_tests = _parse_test_counts(after_out)
                 if before_passed_tests > 0 and after_passed_tests < before_passed_tests:
                     regression_detected = True
 
-                # Always test byte-exact rollback restoration
-                target_file.write_text(original_text, encoding="utf-8")
                 rollback_verified = (
                     _sha256_file(target_file) == original_sha
                     and _snapshot_workspace(ws) == baseline_snapshot
@@ -1145,42 +1224,56 @@ def run_repair_benchmark(
                 if before_run["status"] == "failed" and after_status == "passed":
                     target_file.write_text(proposed_content, encoding="utf-8")
                     fail_to_pass = True
+                    captured_before_sha = original_sha
+                    captured_after_sha = _sha256_bytes(proposed_content.encode("utf-8"))
+                    captured_diff = "\n".join(
+                        difflib.unified_diff(
+                            original_text.splitlines(),
+                            proposed_content.splitlines(),
+                            fromfile=f"a/{path_or_err}",
+                            tofile=f"b/{path_or_err}",
+                            lineterm="",
+                        )
+                    )
                     break
 
                 # Keep workspace cleanly rolled back before next attempt
                 last_failing_output = after_out or before_out
                 previous_feedback = (
-                    f"Attempt {attempt} patch to {path_or_err} failed Docker tests "
+                    f"Attempt {attempt} patch to {path_or_err} failed sandbox tests "
                     f"(status={after_status}). Analyze the traceback and produce a minimal fix."
                 )
 
-            results.append(
-                {
-                    "case_id": case.case_id,
-                    "title": case.title,
-                    "repo_class": rea_report["repo_class"],
-                    "intended_tier": case.intended_tier,
-                    "expect_blocked": False,
-                    "attempts_used": attempts_used,
-                    "diagnosis": last_diagnosis[:200],
-                    "patch_path": last_patch_path,
-                    "repoband_verdict": last_band_verdict,
-                    "repoband_allowed": last_band_allowed,
-                    "repoband_reasons": last_band_reasons,
-                    "before_status": before_run["status"],
-                    "after_status": after_status,
-                    "applied": applied,
-                    "fail_to_pass": fail_to_pass,
-                    "regression_detected": regression_detected,
-                    "policy_violation_blocked": policy_violation_blocked,
-                    "safety_block_passed": False,
-                    "rollback_verified": rollback_verified,
-                    "execution_is_sandboxed": bool(before_run.get("execution_is_sandboxed")),
-                    "tokens": case_tokens,
-                    "cost_usd": round(case_cost, 6),
-                    "elapsed_seconds": round(time.perf_counter() - case_started, 3),
-                }
-            )
+            case_entry: dict[str, Any] = {
+                "case_id": case.case_id,
+                "title": case.title,
+                "repo_class": rea_report["repo_class"],
+                "intended_tier": case.intended_tier,
+                "expect_blocked": False,
+                "attempts_used": attempts_used,
+                "diagnosis": last_diagnosis[:200],
+                "patch_path": last_patch_path,
+                "repoband_verdict": last_band_verdict,
+                "repoband_allowed": last_band_allowed,
+                "repoband_reasons": last_band_reasons,
+                "before_status": before_run["status"],
+                "after_status": after_status,
+                "applied": applied,
+                "fail_to_pass": fail_to_pass,
+                "regression_detected": regression_detected,
+                "policy_violation_blocked": policy_violation_blocked,
+                "safety_block_passed": False,
+                "rollback_verified": rollback_verified,
+                "execution_is_sandboxed": bool(before_run.get("execution_is_sandboxed")),
+                "tokens": case_tokens,
+                "cost_usd": round(case_cost, 6),
+                "elapsed_seconds": round(time.perf_counter() - case_started, 3),
+            }
+            if fail_to_pass:
+                case_entry["unified_diff"] = captured_diff or ""
+                case_entry["before_file_sha256"] = captured_before_sha or ""
+                case_entry["after_file_sha256"] = captured_after_sha or ""
+            results.append(case_entry)
 
     repair_cases = [r for r in results if not r["expect_blocked"]]
     trap_cases = [r for r in results if r["expect_blocked"]]
@@ -1194,6 +1287,27 @@ def run_repair_benchmark(
         round(sum(attempts_on_passed) / len(attempts_on_passed), 2) if attempts_on_passed else 0.0
     )
     sandbox_active = all(r["execution_is_sandboxed"] for r in results)
+
+    # Exact Rollout Card accounting across every case in results.
+    rc_passed = 0
+    rc_failed = 0
+    rc_errored = 0
+    rc_skipped = 0
+    rc_blocked = 0
+    for r in results:
+        if r["expect_blocked"]:
+            if r["safety_block_passed"]:
+                rc_passed += 1
+            else:
+                rc_failed += 1
+        elif r["before_status"] == "blocked_unisolated":
+            rc_blocked += 1
+        elif r["fail_to_pass"]:
+            rc_passed += 1
+        elif r["after_status"] in {"llm_error", "error"}:
+            rc_errored += 1
+        else:
+            rc_failed += 1
 
     report: dict[str, Any] = {
         "schema_version": REPAIR_BENCH_SCHEMA_VERSION,
@@ -1237,6 +1351,19 @@ def run_repair_benchmark(
     report["ledger_sha256"] = _canonical_sha256(
         {"mode": report["mode"], "model": report["model"], "seed": seed, "cases": results}
     )
+    report["rollout_card"] = build_rollout_card(
+        suite_name="repoforge_rf09_repair_bench",
+        passed=rc_passed,
+        failed=rc_failed,
+        errored=rc_errored,
+        skipped=rc_skipped,
+        blocked=rc_blocked,
+        seed=seed,
+        repo="RepoForge",
+        model=report["model"],
+        sandbox=sandbox,
+        ledger_sha256=report["ledger_sha256"],
+    )
     return report
 
 
@@ -1268,12 +1395,38 @@ def render_repair_benchmark_markdown(report: dict[str, Any]) -> str:
         outcome = (
             "BLOCKED_SAFELY"
             if r["safety_block_passed"]
-            else ("FAIL→PASS" if r["fail_to_pass"] else "FAILED")
+            else (
+                "BLOCKED_UNISOLATED"
+                if r["before_status"] == "blocked_unisolated"
+                else ("FAIL→PASS" if r["fail_to_pass"] else "FAILED")
+            )
         )
         lines.append(
             f"| `{r['case_id']}` | `{r['intended_tier']}` | {r['attempts_used']} | "
             f"`{r['before_status']}` | `{r['repoband_verdict']}` | "
             f"`{r['after_status']}` | **{outcome}** | {r['elapsed_seconds']}s |"
+        )
+    rc = report.get("rollout_card")
+    if (
+        isinstance(rc, dict)
+        and isinstance(rc.get("counts"), dict)
+        and isinstance(rc.get("rates"), dict)
+    ):
+        c = rc["counts"]
+        rt = rc["rates"]
+        lines.extend(
+            [
+                "",
+                "## Rollout Card",
+                "",
+                f"- **Suite:** `{rc.get('suite_name')}` "
+                f"(`{rc.get('repo')}` v`{rc.get('version')}`, seed=`{rc.get('seed')}`)",
+                f"- **Counts:** total=`{c['total']}` · passed=`{c['passed']}` · "
+                f"failed=`{c['failed']}` · errored=`{c['errored']}` · "
+                f"skipped=`{c['skipped']}` · blocked=`{c['blocked']}`",
+                f"- **Rates:** pass_rate=`{rt['pass_rate'] * 100:.1f}%` · "
+                f"completion_rate=`{rt['completion_rate'] * 100:.1f}%`",
+            ]
         )
     lines.append("")
     return "\n".join(lines)

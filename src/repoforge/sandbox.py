@@ -75,6 +75,150 @@ class DockerSandboxConfig:
             raise ValueError("timeout_seconds must be between 1 and 1800")
 
 
+_DANGEROUS_PIP_FLAG_RE = re.compile(
+    r"(?:^|\s)(?:-i|-f|-e|-r|-c|--index-url|--extra-index-url|--find-links|--editable|"
+    r"--trusted-host|--requirement|--constraint|--config-settings|--global-option|"
+    r"--install-option)(?:=|\s|$)",
+    re.IGNORECASE,
+)
+_DANGEROUS_DEP_URI_RE = re.compile(
+    r"(?i)(?:^|\s|@)\s*(?:https?://|file://|ssh://|(?:git|hg|svn|bzr)\+)"
+)
+
+
+def _check_requirement_spec(spec: str, source: str) -> str | None:
+    """Return an error reason if a requirement line/spec contains dangerous directives or URIs."""
+    cleaned = spec.strip()
+    if not cleaned:
+        return None
+    if cleaned.startswith("-"):
+        return f"{source}: pip option/directive not allowed ({cleaned[:80]!r})"
+    if _DANGEROUS_PIP_FLAG_RE.search(cleaned):
+        return f"{source}: dangerous pip flag not allowed ({cleaned[:80]!r})"
+    if _DANGEROUS_DEP_URI_RE.search(cleaned):
+        return f"{source}: remote/VCS/file URL dependency not allowed ({cleaned[:80]!r})"
+    if (
+        cleaned.startswith(("/", "..", "./", ".\\", "~"))
+        or re.match(r"^[A-Za-z]:[/\\]", cleaned)
+        or "://" in cleaned
+    ):
+        return f"{source}: local path or URI dependency not allowed ({cleaned[:80]!r})"
+    if "@" in cleaned:
+        rhs = cleaned.split("@", 1)[1].strip()
+        if rhs.startswith(("/", "..", "./", ".\\", "~")) or "://" in rhs:
+            return f"{source}: direct reference dependency not allowed ({cleaned[:80]!r})"
+    return None
+
+
+def _extract_pyproject_deps_fallback(text: str) -> list[str]:
+    """Minimal Python 3.10 TOML dependency extractor when tomllib/tomli is unavailable."""
+    deps: list[str] = []
+    section = ""
+    in_array = False
+    for raw_line in text.splitlines():
+        line = re.sub(r"(?<!\\)#.*$", "", raw_line).strip()
+        if not line:
+            continue
+        if line.startswith("[") and line.endswith("]") and not in_array:
+            section = line.strip("[]").strip()
+            continue
+        if section in {"project", "build-system"}:
+            if not in_array and re.match(r"^(dependencies|requires)\s*=\s*\[", line):
+                in_array = True
+                bracket_part = line.split("[", 1)[1]
+                deps.extend(re.findall(r'["\']([^"\']+)["\']', bracket_part))
+                if "]" in bracket_part:
+                    in_array = False
+            elif in_array:
+                deps.extend(re.findall(r'["\']([^"\']+)["\']', line))
+                if "]" in line:
+                    in_array = False
+        elif section == "project.optional-dependencies":
+            if not in_array and "=" in line and "[" in line:
+                in_array = True
+                bracket_part = line.split("[", 1)[1]
+                deps.extend(re.findall(r'["\']([^"\']+)["\']', bracket_part))
+                if "]" in bracket_part:
+                    in_array = False
+            elif in_array:
+                deps.extend(re.findall(r'["\']([^"\']+)["\']', line))
+                if "]" in line:
+                    in_array = False
+    return deps
+
+
+def validate_python_dependency_manifests(manifests: list[tuple[str, bytes]]) -> list[str]:
+    """Validate requirements*.txt and pyproject.toml against dangerous pip directives/URLs."""
+    toml_loader: Any = None
+    try:
+        import tomllib as _tomllib
+
+        toml_loader = _tomllib
+    except ModuleNotFoundError:
+        try:
+            import tomli as _tomli  # type: ignore[import-not-found]
+
+            toml_loader = _tomli
+        except ModuleNotFoundError:
+            toml_loader = None
+
+    violations: list[str] = []
+    for name, data in manifests:
+        try:
+            text = data.decode("utf-8")
+        except UnicodeDecodeError:
+            violations.append(f"{name}: non-UTF-8 manifest is not allowed")
+            continue
+        if name.endswith(".txt"):
+            logical_lines: list[str] = []
+            buf = ""
+            for raw_line in text.splitlines():
+                stripped = raw_line.strip()
+                if stripped.endswith("\\"):
+                    buf += stripped[:-1] + " "
+                    continue
+                logical_lines.append((buf + stripped).strip())
+                buf = ""
+            if buf.strip():
+                logical_lines.append(buf.strip())
+            for line_no, line in enumerate(logical_lines, 1):
+                no_comment = re.sub(r"(?:^|\s)#.*$", "", line).strip()
+                if not no_comment:
+                    continue
+                err = _check_requirement_spec(no_comment, f"{name}:{line_no}")
+                if err:
+                    violations.append(err)
+        elif name == "pyproject.toml":
+            deps: list[Any] = []
+            if toml_loader is not None:
+                try:
+                    parsed = toml_loader.loads(text)
+                except Exception as exc:
+                    violations.append(f"{name}: invalid TOML ({exc})")
+                    continue
+                project = parsed.get("project") if isinstance(parsed, dict) else None
+                if isinstance(project, dict):
+                    deps.extend(project.get("dependencies") or [])
+                    opt = project.get("optional-dependencies")
+                    if isinstance(opt, dict):
+                        for group_deps in opt.values():
+                            if isinstance(group_deps, list):
+                                deps.extend(group_deps)
+                build_sys = parsed.get("build-system") if isinstance(parsed, dict) else None
+                if isinstance(build_sys, dict):
+                    deps.extend(build_sys.get("requires") or [])
+            else:
+                deps = _extract_pyproject_deps_fallback(text)
+            for dep in deps:
+                if not isinstance(dep, str):
+                    violations.append(f"{name}: non-string dependency entry")
+                    continue
+                err = _check_requirement_spec(dep, name)
+                if err:
+                    violations.append(err)
+    return violations
+
+
 class DockerSandbox:
     """Execute a target command inside an ephemeral, hardened Docker container."""
 
@@ -178,6 +322,64 @@ class DockerSandbox:
             *command,
         ]
 
+    def _execute_container(
+        self,
+        repo_path: str | Path,
+        command: list[str],
+        *,
+        effective_timeout: int,
+        sandbox_label: str = "docker",
+    ) -> dict[str, Any]:
+        container_name = f"repoforge-sbx-{uuid.uuid4().hex[:12]}"
+        docker_cmd = self.build_command(repo_path, command, container_name=container_name)
+        started = time.monotonic()
+        try:
+            completed = subprocess.run(
+                docker_cmd,
+                capture_output=True,
+                text=True,
+                timeout=effective_timeout,
+                check=False,
+            )
+            combined = ((completed.stdout or "") + (completed.stderr or ""))[
+                -MAX_SANDBOX_OUTPUT_BYTES:
+            ]
+            return {
+                "status": "passed" if completed.returncode == 0 else "failed",
+                "sandbox": sandbox_label,
+                "sandbox_available": True,
+                "image": self.config.image,
+                "return_code": completed.returncode,
+                "duration_seconds": round(time.monotonic() - started, 3),
+                "output": combined,
+                "command": command,
+            }
+        except subprocess.TimeoutExpired:
+            subprocess.run(
+                ["docker", "rm", "-f", container_name],
+                capture_output=True,
+                timeout=10,
+                check=False,
+            )
+            return {
+                "status": "timed_out",
+                "sandbox": sandbox_label,
+                "sandbox_available": True,
+                "image": self.config.image,
+                "timeout_seconds": effective_timeout,
+                "duration_seconds": round(time.monotonic() - started, 3),
+                "output": "",
+                "command": command,
+            }
+        except OSError as exc:
+            return {
+                "status": "blocked_unisolated",
+                "sandbox": sandbox_label,
+                "sandbox_available": False,
+                "reason": f"Failed to invoke Docker: {exc}",
+                "command": command,
+            }
+
     def run(
         self,
         repo_path: str | Path,
@@ -199,56 +401,12 @@ class DockerSandbox:
                 "reason": f"Docker sandbox unavailable: {detail}",
                 "command": command,
             }
-
-        container_name = f"repoforge-sbx-{uuid.uuid4().hex[:12]}"
-        docker_cmd = self.build_command(repo_path, command, container_name=container_name)
-        started = time.monotonic()
-        try:
-            completed = subprocess.run(
-                docker_cmd,
-                capture_output=True,
-                text=True,
-                timeout=effective_timeout,
-                check=False,
-            )
-            combined = ((completed.stdout or "") + (completed.stderr or ""))[
-                -MAX_SANDBOX_OUTPUT_BYTES:
-            ]
-            return {
-                "status": "passed" if completed.returncode == 0 else "failed",
-                "sandbox": "docker",
-                "sandbox_available": True,
-                "image": self.config.image,
-                "return_code": completed.returncode,
-                "duration_seconds": round(time.monotonic() - started, 3),
-                "output": combined,
-                "command": command,
-            }
-        except subprocess.TimeoutExpired:
-            subprocess.run(
-                ["docker", "rm", "-f", container_name],
-                capture_output=True,
-                timeout=10,
-                check=False,
-            )
-            return {
-                "status": "timed_out",
-                "sandbox": "docker",
-                "sandbox_available": True,
-                "image": self.config.image,
-                "timeout_seconds": effective_timeout,
-                "duration_seconds": round(time.monotonic() - started, 3),
-                "output": "",
-                "command": command,
-            }
-        except OSError as exc:
-            return {
-                "status": "blocked_unisolated",
-                "sandbox": "docker",
-                "sandbox_available": False,
-                "reason": f"Failed to invoke Docker: {exc}",
-                "command": command,
-            }
+        return self._execute_container(
+            repo_path,
+            command,
+            effective_timeout=effective_timeout,
+            sandbox_label="docker",
+        )
 
     @staticmethod
     def prepare_dependency_image(
@@ -268,10 +426,6 @@ class DockerSandbox:
         if not resolved.is_dir():
             raise ValueError(f"repo_path must be an existing directory: {repo_path}")
 
-        available, detail = DockerSandbox.is_available()
-        if not available:
-            return {"ready": False, "image": base_image, "cached": False, "detail": detail}
-
         py_manifests = ("pyproject.toml", "requirements.txt", "requirements-dev.txt")
         node_manifests = ("package.json", "package-lock.json")
         py_present: list[tuple[str, bytes]] = []
@@ -284,6 +438,18 @@ class DockerSandbox:
             fp = resolved / name
             if fp.is_file() and not fp.is_symlink():
                 node_present.append((name, fp.read_bytes()))
+
+        if py_present:
+            violations = validate_python_dependency_manifests(py_present)
+            if violations:
+                raise ValueError(
+                    "Unsafe dependency manifest rejected before docker build: "
+                    + "; ".join(violations)
+                )
+
+        available, detail = DockerSandbox.is_available()
+        if not available:
+            return {"ready": False, "image": base_image, "cached": False, "detail": detail}
 
         if py_present:
             eco = "python"

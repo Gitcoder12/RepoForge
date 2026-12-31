@@ -10,10 +10,17 @@ import re
 import subprocess
 from pathlib import Path
 
+_SAFE_GIT_ARGS: tuple[str, ...] = (
+    "-c",
+    "core.fsmonitor=false",
+    "-c",
+    "core.hooksPath=/dev/null",
+)
+
 
 def _git(repo: Path, *args: str) -> str:
     result = subprocess.run(
-        ["git", *args],
+        ["git", *_SAFE_GIT_ARGS, *args],
         cwd=repo,
         capture_output=True,
         text=True,
@@ -70,7 +77,7 @@ def create_repair_branch(repo_path: str | Path, task: str, *, base_ref: str | No
 
     branch = f"repoforge/repair/{_slug(task)}"
     existing = subprocess.run(
-        ["git", "show-ref", "--verify", "--quiet", f"refs/heads/{branch}"],
+        ["git", *_SAFE_GIT_ARGS, "show-ref", "--verify", "--quiet", f"refs/heads/{branch}"],
         cwd=repo,
         capture_output=True,
         text=True,

@@ -12,7 +12,7 @@ from repoforge.providers.mock import MockProvider
 
 
 def test_package_version_and_cli_help() -> None:
-    assert __version__ == "1.0.0"
+    assert __version__ == "2.0.0"
     result = CliRunner().invoke(app, ["--help"])
     assert result.exit_code == 0
     assert "validate" in result.stdout

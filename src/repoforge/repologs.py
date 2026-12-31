@@ -10,26 +10,61 @@ real failure logs into targeted RepoForge upgrades.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import statistics
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+try:
+    import fcntl as _fcntl
+except ImportError:  # pragma: no cover - non-POSIX fallback
+    _fcntl = None  # type: ignore[assignment]
+
 REPOLOGS_SCHEMA_VERSION = 1
 
 _SECRET_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (
+        re.compile(
+            r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)"
+        ),
+        "[REDACTED_PRIVATE_KEY]",
+    ),
+    (re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"), "[REDACTED_PRIVATE_KEY]"),
     (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{10,}\b"), "[REDACTED_GH_TOKEN]"),
     (re.compile(r"\bgithub_pat_[A-Za-z0-9_]{10,}\b"), "[REDACTED_GH_PAT]"),
+    (re.compile(r"\bAIza[0-9A-Za-z_-]{20,}\b"), "[REDACTED_GOOGLE_KEY]"),
+    (re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"), "[REDACTED_SLACK_TOKEN]"),
     (re.compile(r"\b(?:sk|gsk|xai)-[A-Za-z0-9_-]{10,}\b"), "[REDACTED_API_KEY]"),
     (re.compile(r"(?i)(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}"), r"\1[REDACTED_TOKEN]"),
     (
-        re.compile(r"(?i)((?:api[_-]?key|token|secret|password)\s*[=:]\s*)[^\s,;\"']+"),
+        re.compile(
+            r"""(?i)((?:api[_-]?key|token|secret|password)\s*[=:]\s*["']?)[^\s,;"']{8,}["']?"""
+        ),
         r"\1[REDACTED]",
     ),
 )
+
+
+@contextmanager
+def _append_file_lock(target: Path) -> Iterator[None]:
+    """Acquire an exclusive cross-process lock around JSONL appends on POSIX hosts."""
+    if _fcntl is None:
+        yield
+        return
+    lock_path = target.with_name(target.name + ".lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with lock_path.open("a+", encoding="utf-8") as lock_handle:
+        _fcntl.flock(lock_handle.fileno(), _fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            _fcntl.flock(lock_handle.fileno(), _fcntl.LOCK_UN)
 
 
 def default_log_path() -> Path:
@@ -66,6 +101,12 @@ def record_event(
     """Append one sanitized operational event to the local RepoLogs JSONL file."""
     if status not in {"ok", "error", "blocked"}:
         raise ValueError("status must be one of 'ok', 'error', 'blocked'")
+    if duration_ms is not None and (
+        isinstance(duration_ms, bool)
+        or not isinstance(duration_ms, (int, float))
+        or not math.isfinite(float(duration_ms))
+    ):
+        raise ValueError("duration_ms must be a finite number or None")
     target = Path(log_path).expanduser().resolve() if log_path is not None else default_log_path()
     target.parent.mkdir(parents=True, exist_ok=True)
 
@@ -77,7 +118,11 @@ def record_event(
                 safe_meta[key] = "[REDACTED]"
             elif isinstance(v, str):
                 safe_meta[key] = sanitize_log_text(v, limit=200)
-            elif isinstance(v, (int, float, bool)) or v is None:
+            elif isinstance(v, bool) or v is None:
+                safe_meta[key] = v
+            elif isinstance(v, (int, float)):
+                if not math.isfinite(float(v)):
+                    raise ValueError(f"metadata[{key!r}] must be finite")
                 safe_meta[key] = v
             else:
                 safe_meta[key] = sanitize_log_text(str(v), limit=200)
@@ -94,8 +139,10 @@ def record_event(
         "error_message": sanitize_log_text(error_message, limit=500),
         "metadata": safe_meta,
     }
-    with target.open("a", encoding="utf-8") as handle:
-        handle.write(json.dumps(event, sort_keys=True, ensure_ascii=False) + "\n")
+    serialized = json.dumps(event, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n"
+    with _append_file_lock(target):
+        with target.open("a", encoding="utf-8") as handle:
+            handle.write(serialized)
     return event
 
 

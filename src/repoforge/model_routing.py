@@ -54,6 +54,16 @@ class TaskSpec:
             raise ValueError("quality_gate requires is_final=True")
         if self.quality_gate and self.urgency == "realtime":
             raise ValueError("quality-gated final review cannot use realtime routing")
+        if self.quality_gate and (
+            not isinstance(self.producer_provider, str)
+            or not self.producer_provider.strip()
+            or not isinstance(self.producer_model, str)
+            or not self.producer_model.strip()
+        ):
+            raise ValueError(
+                "quality_gate requires non-empty producer_provider and producer_model "
+                "to prevent self-grading"
+            )
 
 
 @dataclass(frozen=True)
@@ -125,6 +135,17 @@ class ModelBenchmark:
             or not self.measured_at.strip()
         ):
             raise ValueError("suite_version and measured_at are required")
+        if not isinstance(self.metrics, Mapping):
+            raise ValueError("metrics must be a mapping")
+        for metric_name, metric_val in self.metrics.items():
+            if not isinstance(metric_name, str) or not metric_name.strip():
+                raise ValueError("metrics keys must be non-empty strings")
+            if (
+                isinstance(metric_val, bool)
+                or not isinstance(metric_val, (int, float))
+                or not isfinite(metric_val)
+            ):
+                raise ValueError(f"metrics[{metric_name!r}] must be a finite non-bool number")
         if not isinstance(self.safety_monitor_compatible, bool):
             raise ValueError("safety_monitor_compatible must be boolean")
 
@@ -174,6 +195,16 @@ class ModelSelector:
         models: Mapping[str, ModelProfile],
         benchmarks: Mapping[tuple[str, str, str], ModelBenchmark],
     ) -> ModelSelection:
+        if task.quality_gate and (
+            not isinstance(task.producer_provider, str)
+            or not task.producer_provider.strip()
+            or not isinstance(task.producer_model, str)
+            or not task.producer_model.strip()
+        ):
+            raise ValueError(
+                "quality_gate requires non-empty producer_provider and producer_model "
+                "to prevent self-grading"
+            )
         tiers = self._allowed_tiers(task)
         candidates: list[tuple[ModelProfile, ModelBenchmark]] = []
         for tier in tiers:

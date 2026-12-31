@@ -11,14 +11,38 @@ logger = logging.getLogger("RepoForge.Validator")
 class ThreatVisitor(ast.NodeVisitor):
     """Conservative AST checks for dynamic execution and risky operations."""
 
-    def __init__(self) -> None:
-        self.threats: list[str] = []
-
-    @staticmethod
-    def _root_name(node: ast.AST) -> str | None:
-        while isinstance(node, ast.Attribute):
-            node = node.value
-        return node.id if isinstance(node, ast.Name) else None
+    _DESTRUCTIVE_ATTRS = frozenset(
+        {
+            "system",
+            "popen",
+            "call",
+            "run",
+            "check_call",
+            "check_output",
+            "execv",
+            "execve",
+            "execl",
+            "execle",
+            "execlp",
+            "execvp",
+            "execvpe",
+            "spawnl",
+            "spawnle",
+            "spawnlp",
+            "spawnlpe",
+            "spawnv",
+            "spawnve",
+            "spawnvp",
+            "spawnvpe",
+            "remove",
+            "rmtree",
+            "unlink",
+            "removedirs",
+            "rmdir",
+            "replace",
+            "move",
+        }
+    )
 
     _PURE_URL_PARSE_FUNCS = frozenset(
         {
@@ -40,6 +64,19 @@ class ThreatVisitor(ast.NodeVisitor):
         }
     )
 
+    _SAFE_YAML_LOADERS = frozenset({"SafeLoader", "CSafeLoader", "BaseLoader", "CBaseLoader"})
+
+    def __init__(self) -> None:
+        self.threats: list[str] = []
+        self._module_aliases: dict[str, str] = {}
+        self._symbol_aliases: dict[str, str] = {}
+
+    @staticmethod
+    def _root_name(node: ast.AST) -> str | None:
+        while isinstance(node, ast.Attribute):
+            node = node.value
+        return node.id if isinstance(node, ast.Name) else None
+
     @staticmethod
     def _dotted_path(node: ast.AST) -> str | None:
         parts: list[str] = []
@@ -52,18 +89,149 @@ class ThreatVisitor(ast.NodeVisitor):
             return ".".join(reversed(parts))
         return None
 
+    def visit_Import(self, node: ast.Import) -> None:
+        for alias in node.names:
+            if alias.asname:
+                self._module_aliases[alias.asname] = alias.name
+            else:
+                top = alias.name.split(".", 1)[0]
+                self._module_aliases[top] = top
+        self.generic_visit(node)
+
+    def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
+        if node.module:
+            for alias in node.names:
+                if alias.name == "*":
+                    continue
+                local = alias.asname or alias.name
+                self._symbol_aliases[local] = f"{node.module}.{alias.name}"
+        self.generic_visit(node)
+
+    def _resolve_dotted(self, node: ast.AST) -> str | None:
+        if isinstance(node, ast.Name):
+            if node.id in self._symbol_aliases:
+                return self._symbol_aliases[node.id]
+            if node.id in self._module_aliases:
+                return self._module_aliases[node.id]
+            return node.id
+        raw = self._dotted_path(node)
+        if raw is None:
+            return None
+        parts = raw.split(".")
+        head = parts[0]
+        if head in self._module_aliases:
+            return ".".join([self._module_aliases[head], *parts[1:]])
+        if head in self._symbol_aliases:
+            return ".".join([self._symbol_aliases[head], *parts[1:]])
+        return raw
+
+    def _has_safe_yaml_loader(self, node: ast.Call) -> bool:
+        loader_expr: ast.AST | None = None
+        for kw in node.keywords:
+            if kw.arg == "Loader":
+                loader_expr = kw.value
+                break
+        if loader_expr is None and len(node.args) >= 2:
+            loader_expr = node.args[1]
+        if loader_expr is None:
+            return False
+        resolved = self._resolve_dotted(loader_expr)
+        if not resolved:
+            return False
+        return resolved.split(".")[-1] in self._SAFE_YAML_LOADERS
+
     def visit_Call(self, node: ast.Call) -> None:
         function = node.func
+        resolved = self._resolve_dotted(function)
+
         if isinstance(function, ast.Name):
-            if function.id in ("eval", "exec", "__import__"):
+            if function.id in ("eval", "exec", "__import__", "compile") or resolved in (
+                "builtins.eval",
+                "builtins.exec",
+                "builtins.__import__",
+                "builtins.compile",
+            ):
+                fn_name = resolved or function.id
                 self.threats.append(
-                    f"CRITICAL: Dynamic execution '{function.id}()' at line {node.lineno}"
+                    f"CRITICAL: Dynamic execution '{fn_name}()' at line {node.lineno}"
                 )
+            elif resolved == "importlib.import_module":
+                self.threats.append(
+                    f"CRITICAL: Dynamic import 'importlib.import_module()' at line {node.lineno}"
+                )
+            elif resolved in (
+                "pickle.loads",
+                "pickle.load",
+                "_pickle.loads",
+                "_pickle.load",
+                "cPickle.loads",
+                "cPickle.load",
+            ):
+                self.threats.append(
+                    f"CRITICAL: Unsafe deserialization '{resolved}()' at line {node.lineno}"
+                )
+            elif resolved == "yaml.load":
+                if not self._has_safe_yaml_loader(node):
+                    self.threats.append(
+                        f"CRITICAL: Unsafe YAML deserialization 'yaml.load()' without SafeLoader "
+                        f"at line {node.lineno}"
+                    )
+            elif resolved and "." in resolved:
+                parts = resolved.split(".")
+                root = parts[0]
+                attribute = parts[-1]
+                is_pure_url_parse = (
+                    resolved.startswith("urllib.parse.") and attribute in self._PURE_URL_PARSE_FUNCS
+                )
+                if root in ("requests", "urllib", "socket", "http") and not is_pure_url_parse:
+                    self.threats.append(
+                        f"REVIEW: Network operation '{root}.{attribute}' at line {node.lineno}"
+                    )
+                if (
+                    root in ("os", "subprocess", "shutil")
+                    and attribute.casefold() in self._DESTRUCTIVE_ATTRS
+                ):
+                    self.threats.append(
+                        f"REVIEW: Potentially destructive operation "
+                        f"'{root}.{attribute}()' at line {node.lineno}"
+                    )
 
         elif isinstance(function, ast.Attribute):
-            root = self._root_name(function.value)
             attribute = function.attr
-            dotted = self._dotted_path(function) or ""
+            dotted = resolved or self._dotted_path(function) or ""
+            root = dotted.split(".", 1)[0] if dotted else self._root_name(function.value)
+
+            if dotted in (
+                "builtins.eval",
+                "builtins.exec",
+                "builtins.__import__",
+                "builtins.compile",
+            ):
+                self.threats.append(
+                    f"CRITICAL: Dynamic execution '{dotted}()' at line {node.lineno}"
+                )
+            elif dotted == "importlib.import_module":
+                self.threats.append(
+                    f"CRITICAL: Dynamic import 'importlib.import_module()' at line {node.lineno}"
+                )
+            elif dotted in (
+                "pickle.loads",
+                "pickle.load",
+                "_pickle.loads",
+                "_pickle.load",
+                "cPickle.loads",
+                "cPickle.load",
+            ):
+                self.threats.append(
+                    f"CRITICAL: Unsafe deserialization '{dotted}()' at line {node.lineno}"
+                )
+            elif dotted == "yaml.load":
+                if not self._has_safe_yaml_loader(node):
+                    self.threats.append(
+                        f"CRITICAL: Unsafe YAML deserialization 'yaml.load()' without SafeLoader "
+                        f"at line {node.lineno}"
+                    )
+
             is_pure_url_parse = (
                 dotted.startswith("urllib.parse.") and attribute in self._PURE_URL_PARSE_FUNCS
             )
@@ -71,35 +239,9 @@ class ThreatVisitor(ast.NodeVisitor):
                 self.threats.append(
                     f"REVIEW: Network operation '{root}.{attribute}' at line {node.lineno}"
                 )
-            if root in ("os", "subprocess", "shutil") and attribute.casefold() in (
-                "system",
-                "popen",
-                "call",
-                "run",
-                "check_call",
-                "check_output",
-                "execv",
-                "execve",
-                "execl",
-                "execle",
-                "execlp",
-                "execvp",
-                "execvpe",
-                "spawnl",
-                "spawnle",
-                "spawnlp",
-                "spawnlpe",
-                "spawnv",
-                "spawnve",
-                "spawnvp",
-                "spawnvpe",
-                "remove",
-                "rmtree",
-                "unlink",
-                "removedirs",
-                "rmdir",
-                "replace",
-                "move",
+            if (
+                root in ("os", "subprocess", "shutil")
+                and attribute.casefold() in self._DESTRUCTIVE_ATTRS
             ):
                 self.threats.append(
                     f"REVIEW: Potentially destructive operation "
@@ -194,8 +336,8 @@ class Validator:
             or test_timeout <= 0
         ):
             raise ValueError("test_timeout must be a positive number")
-        if sandbox not in {"none", "docker"}:
-            raise ValueError(f"sandbox must be 'none' or 'docker', got {sandbox!r}")
+        if sandbox not in {"none", "docker", "gvisor"}:
+            raise ValueError(f"sandbox must be 'none', 'docker', or 'gvisor', got {sandbox!r}")
 
         logger.info(
             "Validating Python files (targets=%s)",
@@ -269,7 +411,7 @@ class Validator:
                 },
             }
 
-        if sandbox != "docker":
+        if sandbox not in {"docker", "gvisor"}:
             return {
                 "passed": False,
                 "reason": "test_execution_blocked",
@@ -278,15 +420,17 @@ class Validator:
                     "status": "blocked_unisolated",
                     "reason": (
                         "Target test execution is fail-closed on host. Pass sandbox='docker' "
-                        "with Docker available to run tests inside an isolated container."
+                        "or sandbox='gvisor' to run tests inside an isolated container."
                     ),
                 },
             }
 
+        from repoforge.gvisor import GVisorSandbox
         from repoforge.sandbox import DockerSandbox, DockerSandboxConfig
 
         timeout_int = max(1, min(1800, int(test_timeout)))
-        sbx = DockerSandbox(DockerSandboxConfig(image=sandbox_image, timeout_seconds=timeout_int))
+        cfg = DockerSandboxConfig(image=sandbox_image, timeout_seconds=timeout_int)
+        sbx: DockerSandbox = GVisorSandbox(cfg) if sandbox == "gvisor" else DockerSandbox(cfg)
         sbx_res = sbx.run(
             self.repo_path,
             ["python", "-m", "pytest", "--tb=short", "-q", "-o", "cache_dir=/tmp/pytest_cache"],

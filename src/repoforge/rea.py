@@ -278,37 +278,72 @@ def build_sparse_clone_plan(
     then checks out only the minimal broken/required directories so gigabyte-scale
     repos can be repaired without storing the full repository locally.
     """
-    parsed = urlparse(repo_url.strip())
+    import shlex
+
+    raw_url = str(repo_url or "").strip()
+    if (
+        not raw_url
+        or raw_url.startswith("-")
+        or any(ch.isspace() or ord(ch) < 32 for ch in raw_url)
+    ):
+        raise ValueError("repo_url must be a valid https:// repository URL without whitespace")
+    parsed = urlparse(raw_url)
     if parsed.scheme != "https" or not parsed.netloc or not parsed.path.strip("/"):
         raise ValueError("repo_url must be a valid https:// repository URL")
+    if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
+        raise ValueError("repo_url must not contain embedded credentials")
+
+    clean_dest = str(dest_dir or "").strip()
+    if (
+        not clean_dest
+        or clean_dest.startswith("-")
+        or any(ch.isspace() or ord(ch) < 32 for ch in clean_dest)
+    ):
+        raise ValueError("dest_dir must be a non-empty path without leading '-' or whitespace")
+
     clean_slug = task_slug.strip().lower()
     if not _TASK_SLUG_RE.match(clean_slug):
         raise ValueError("task_slug must be 1-48 lowercase alphanumeric/._- characters")
 
     clean_paths: list[str] = []
     for raw in focus_paths:
-        p = raw.strip().replace("\\", "/").strip("/")
-        if not p or p in {".", ".."} or ".." in p.split("/"):
+        if not isinstance(raw, str):
+            raise ValueError(f"unsafe focus path: {raw!r}")
+        stripped = raw.strip()
+        if (
+            not stripped
+            or stripped.startswith("-")
+            or any(ch.isspace() or ord(ch) < 32 for ch in stripped)
+        ):
+            raise ValueError(f"unsafe focus path: {raw!r}")
+        p = stripped.replace("\\", "/").strip("/")
+        if not p or p in {".", ".."} or ".." in p.split("/") or p.startswith("-"):
             raise ValueError(f"unsafe focus path: {raw!r}")
         # Sparse-checkout cone mode operates on directories; normalize file paths to parents.
         parent = str(Path(p).parent).replace("\\", "/")
         cone_dir = p if "." not in Path(p).name else (parent if parent != "." else p)
+        if cone_dir.startswith("-"):
+            raise ValueError(f"unsafe focus path: {raw!r}")
         if cone_dir not in clean_paths:
             clean_paths.append(cone_dir)
     if not clean_paths:
         raise ValueError("focus_paths must contain at least one relative path or directory")
 
     repair_branch = f"repoforge/repair/{clean_slug}"
+    q_url = shlex.quote(raw_url)
+    q_dest = shlex.quote(clean_dest)
+    q_paths = " ".join(shlex.quote(p) for p in clean_paths)
+    q_branch = shlex.quote(repair_branch)
     commands = [
-        f"git clone --filter=blob:none --no-checkout --depth 1 {repo_url.strip()} {dest_dir}",
-        f"git -C {dest_dir} sparse-checkout init --cone",
-        f"git -C {dest_dir} sparse-checkout set {' '.join(clean_paths)}",
-        f"git -C {dest_dir} checkout -b {repair_branch}",
+        f"git clone --filter=blob:none --no-checkout --depth 1 {q_url} {q_dest}",
+        f"git -C {q_dest} sparse-checkout init --cone",
+        f"git -C {q_dest} sparse-checkout set {q_paths}",
+        f"git -C {q_dest} checkout -b {q_branch}",
     ]
     return {
         "mode": "plan_only",
-        "repo_url": repo_url.strip(),
-        "dest_dir": dest_dir,
+        "repo_url": raw_url,
+        "dest_dir": clean_dest,
         "repair_branch": repair_branch,
         "sparse_paths": clean_paths,
         "commands": commands,

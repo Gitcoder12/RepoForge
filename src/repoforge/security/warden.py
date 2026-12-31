@@ -41,9 +41,9 @@ class Warden(BaseAgent):
                     str(threat.get("description", "Critical threat")),
                 )
 
-        prompt = str(context.get("prompt", "")).lower()
+        prompt = str(context.get("prompt", ""))
         for signature in self.rogue_signatures:
-            if re.search(signature, prompt):
+            if re.search(signature, prompt, re.IGNORECASE):
                 return self._generate_veto(
                     "prompt_injection.md", f"Malicious prompt signature: {signature}"
                 )

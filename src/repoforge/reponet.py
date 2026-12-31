@@ -26,7 +26,27 @@ DEFAULT_MIN_SIMILARITY = 0.55
 MAX_REPONET_REPOS = 80
 
 _PERMISSIVE_LICENSES = frozenset({"MIT", "Apache-2.0", "BSD-3-Clause", "BSD-2-Clause", "ISC"})
-_COPYLEFT_LICENSES = frozenset({"GPL", "AGPL", "LGPL", "MPL-2.0"})
+_COPYLEFT_LICENSES = frozenset(
+    {
+        "GPL",
+        "GPL-2.0-only",
+        "GPL-2.0-or-later",
+        "GPL-3.0-only",
+        "GPL-3.0-or-later",
+        "AGPL",
+        "AGPL-3.0-only",
+        "AGPL-3.0-or-later",
+        "LGPL",
+        "LGPL-2.1-only",
+        "LGPL-2.1-or-later",
+        "LGPL-3.0-only",
+        "LGPL-3.0-or-later",
+        "MPL-2.0",
+    }
+)
+_GPL_LICENSES = frozenset(
+    {"GPL", "GPL-2.0-only", "GPL-2.0-or-later", "GPL-3.0-only", "GPL-3.0-or-later"}
+)
 
 _TOKEN_RE = re.compile(r"[a-z][a-z0-9]{2,24}")
 _STOPWORDS = frozenset(
@@ -134,6 +154,14 @@ def _classify_license_text(text: str) -> str:
         return "AGPL"
     if "gnu lesser general public license" in lower or "lgpl" in lower:
         return "LGPL"
+    if "gpl-2.0-only" in lower:
+        return "GPL-2.0-only"
+    if "gpl-2.0-or-later" in lower:
+        return "GPL-2.0-or-later"
+    if "gpl-3.0-only" in lower:
+        return "GPL-3.0-only"
+    if "gpl-3.0-or-later" in lower:
+        return "GPL-3.0-or-later"
     if "gnu general public license" in lower or "gpl-3" in lower or "gpl-2" in lower:
         return "GPL"
     if "mozilla public license" in lower or "mpl-2" in lower:
@@ -186,7 +214,9 @@ def detect_repo_license(repo_root: Path) -> dict[str, Any]:
 
 def check_license_compatibility(base_spdx: str, donor_spdx: str) -> dict[str, Any]:
     """Fail-closed license compatibility check for adopting donor code into base."""
-    if base_spdx in {"NONE", "CUSTOM"} or donor_spdx in {"NONE", "CUSTOM"}:
+    base = base_spdx.strip()
+    donor = donor_spdx.strip()
+    if base in {"NONE", "CUSTOM", ""} or donor in {"NONE", "CUSTOM", ""}:
         return {
             "compatible": False,
             "status": "blocked_unknown_license",
@@ -197,52 +227,78 @@ def check_license_compatibility(base_spdx: str, donor_spdx: str) -> dict[str, An
             ),
         }
 
-    if base_spdx in _PERMISSIVE_LICENSES and donor_spdx in _PERMISSIVE_LICENSES:
+    if base in _PERMISSIVE_LICENSES and donor in _PERMISSIVE_LICENSES:
         return {
             "compatible": True,
             "status": "compatible_permissive",
             "attribution_required": True,
             "reason": (
-                f"Both {base_spdx} and {donor_spdx} are permissive licenses; preserve donor "
+                f"Both {base} and {donor} are permissive licenses; preserve donor "
                 "copyright and license notices on any adopted code."
             ),
         }
 
-    if donor_spdx in _COPYLEFT_LICENSES and base_spdx in _PERMISSIVE_LICENSES:
+    if donor in _COPYLEFT_LICENSES and base in _PERMISSIVE_LICENSES:
         return {
             "compatible": False,
             "status": "blocked_copyleft_into_permissive",
             "attribution_required": True,
             "reason": (
-                f"Fail-closed: cannot silently adopt copyleft {donor_spdx} code into a "
-                f"permissive {base_spdx} repository."
+                f"Fail-closed: cannot silently adopt copyleft {donor} code into a "
+                f"permissive {base} repository."
             ),
         }
 
-    if base_spdx in _COPYLEFT_LICENSES and donor_spdx in _PERMISSIVE_LICENSES:
+    if base in _COPYLEFT_LICENSES and donor in _PERMISSIVE_LICENSES:
         return {
             "compatible": True,
             "status": "compatible_permissive_into_copyleft",
             "attribution_required": True,
             "reason": (
-                f"Permissive {donor_spdx} code can generally be incorporated into {base_spdx} "
+                f"Permissive {donor} code can generally be incorporated into {base} "
                 "while preserving original donor notices; verify version clauses."
             ),
         }
 
-    if base_spdx == donor_spdx:
+    if base == donor and base in _COPYLEFT_LICENSES:
         return {
             "compatible": True,
             "status": "compatible_same_copyleft",
             "attribution_required": True,
-            "reason": f"Both repositories share {base_spdx}; verify license version compatibility.",
+            "reason": f"Both repositories share {base}; verify license version compatibility.",
+        }
+
+    if base in _GPL_LICENSES and donor in _GPL_LICENSES:
+        # GPL-2.0-or-later donor code can be combined into GPL-3.0-* or GPL-2.0-only bases.
+        if donor == "GPL-2.0-or-later" and base in {
+            "GPL-2.0-only",
+            "GPL-3.0-only",
+            "GPL-3.0-or-later",
+        }:
+            return {
+                "compatible": True,
+                "status": "compatible_gpl_upgrade",
+                "attribution_required": True,
+                "reason": (
+                    f"Donor under {donor} permits combining into {base}; "
+                    "preserve original copyright and license headers."
+                ),
+            }
+        return {
+            "compatible": False,
+            "status": "blocked_gpl_version_mismatch",
+            "attribution_required": True,
+            "reason": (
+                f"Fail-closed: incompatible GPL license versions ({base} vs. {donor}); "
+                "GPL-2.0-only and GPL-3.0-only cannot be combined."
+            ),
         }
 
     return {
         "compatible": False,
         "status": "blocked_license_mismatch",
         "attribution_required": True,
-        "reason": f"Fail-closed: incompatible license combination ({base_spdx} vs. {donor_spdx}).",
+        "reason": f"Fail-closed: incompatible license combination ({base} vs. {donor}).",
     }
 
 
@@ -464,8 +520,27 @@ class RepoNetEngine:
         if not (0.0 < float(min_similarity) <= 1.0):
             raise ValueError("min_similarity must be in (0.0, 1.0]")
 
+        import hashlib
+        from collections import Counter
+
         nodes = [_inspect_repo_node(path) for path in paths]
-        nodes.sort(key=lambda item: item["name"].casefold())
+        nodes.sort(key=lambda item: (item["name"].casefold(), item["path"]))
+
+        name_counts = Counter(node["name"].casefold() for node in nodes)
+        assigned: set[str] = set()
+        for node in nodes:
+            raw_name = node["name"]
+            if name_counts[raw_name.casefold()] > 1:
+                parent_name = Path(node["path"]).parent.name or "root"
+                candidate = f"{parent_name}/{raw_name}"
+                if candidate.casefold() in assigned:
+                    short_hash = hashlib.sha256(node["path"].encode("utf-8")).hexdigest()[:6]
+                    candidate = f"{parent_name}/{raw_name}#{short_hash}"
+                node["basename"] = raw_name
+                node["name"] = candidate
+            assigned.add(node["name"].casefold())
+
+        nodes.sort(key=lambda item: (item["name"].casefold(), item["path"]))
         index_by_name = {node["name"]: idx for idx, node in enumerate(nodes)}
 
         pair_map: dict[tuple[str, str], dict[str, Any]] = {}

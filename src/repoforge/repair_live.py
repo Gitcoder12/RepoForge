@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import difflib
 import hashlib
+import hmac
 import json
 import re
 import subprocess
@@ -37,12 +38,13 @@ from repoforge.benchmarks.repair_bench import (
     LLMCallResult,
     RepairModelClient,
     _count_diff_lines,
-    _parse_unittest_counts,
+    _parse_test_counts,
     _snapshot_workspace,
     build_repair_model_client,
     parse_llm_multi_patch_json,
     validate_patch_target,
 )
+from repoforge.policy import PolicyEngine
 from repoforge.rea import reverse_engineer_repo
 from repoforge.repoband import evaluate_bandaid
 from repoforge.repobox import RepoBox
@@ -51,6 +53,12 @@ from repoforge.sandbox import DockerSandbox
 from repoforge.testing import TestForge
 
 RF10_SCHEMA_VERSION = "2.0"
+_SAFE_GIT_ARGS: tuple[str, ...] = (
+    "-c",
+    "core.fsmonitor=false",
+    "-c",
+    "core.hooksPath=/dev/null",
+)
 _HUNK_HEADER_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 _SKIP_DIRS = {
     ".git",
@@ -142,10 +150,32 @@ def _sha256_text(text: str) -> str:
 
 
 def _canonical_sha256(payload: Any) -> str:
-    raw = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
-        "utf-8"
-    )
+    raw = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()
+
+
+def verify_live_repair_ledger(report: dict[str, Any]) -> dict[str, Any]:
+    """Verify that a live repair report's ledger_sha256 matches its exact sealed contents."""
+    if not isinstance(report, dict):
+        return {"valid": False, "reason": "report must be a JSON object"}
+    stored = report.get("ledger_sha256")
+    if not isinstance(stored, str) or len(stored) != 64:
+        return {"valid": False, "reason": "missing or invalid ledger_sha256"}
+    body = {k: v for k, v in report.items() if k != "ledger_sha256"}
+    try:
+        expected = _canonical_sha256(body)
+    except (TypeError, ValueError) as exc:
+        return {"valid": False, "reason": f"report is not canonical JSON: {exc}"}
+    if not hmac.compare_digest(stored, expected):
+        return {
+            "valid": False,
+            "reason": "ledger_sha256 mismatch (report mutated or tampered after sealing)",
+            "expected": expected,
+            "actual": stored,
+        }
+    return {"valid": True, "reason": "ok", "ledger_sha256": expected}
 
 
 def audit_edits_with_ark_gate(
@@ -488,18 +518,20 @@ def _try_history_cache_repair(
             if band["verdict"] != "allowed":
                 continue
 
-            target_file.write_text(patched_text, encoding="utf-8")
-            after_run = TestForge(ws).run(
-                execute=True,
-                sandbox=sandbox,
-                sandbox_image=sandbox_image,
-                timeout=timeout,
-            )
+            try:
+                target_file.write_text(patched_text, encoding="utf-8")
+                after_run = TestForge(ws).run(
+                    execute=True,
+                    sandbox=sandbox,
+                    sandbox_image=sandbox_image,
+                    timeout=timeout,
+                )
+            finally:
+                target_file.write_text(orig_text, encoding="utf-8")
             after_out = (
                 str(after_run["results"][0].get("output") or "") if after_run.get("results") else ""
             )
-            _, after_passed = _parse_unittest_counts(after_out)
-            target_file.write_text(orig_text, encoding="utf-8")
+            _, after_passed = _parse_test_counts(after_out)
 
             if after_run["status"] == "passed" and after_passed >= baseline_passed:
                 return {
@@ -532,7 +564,7 @@ def _export_verified_edits(
     apply_patch: bool,
     open_pr: bool = False,
 ) -> dict[str, Any]:
-    """Optionally apply verified edits, commit on `repoband/`, and open a draft PR."""
+    """Optionally apply verified edits, commit on `repoforge/repair/`, and open a draft PR."""
     export_info: dict[str, Any] = {
         "applied": False,
         "branch_created": None,
@@ -552,12 +584,63 @@ def _export_verified_edits(
             raise ValueError(f"Refused to export unsafe patch path: {p} ({norm_rel})")
         resolved_targets.append((norm_rel, dest_file, str(edit["after"])))
 
+    if (target_repo / ".git").exists():
+        status_proc = subprocess.run(
+            [
+                "git",
+                *_SAFE_GIT_ARGS,
+                "-C",
+                str(target_repo),
+                "status",
+                "--porcelain",
+                "--untracked-files=all",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        if status_proc.returncode != 0:
+            raise ValueError(
+                f"Unable to verify target working-tree state: {status_proc.stderr.strip()}"
+            )
+        if status_proc.stdout.strip():
+            raise ValueError(
+                "Target working tree is dirty; refusing to mutate files or switch branches"
+            )
+        if apply_patch and not create_branch:
+            branch_proc = subprocess.run(
+                [
+                    "git",
+                    *_SAFE_GIT_ARGS,
+                    "-C",
+                    str(target_repo),
+                    "branch",
+                    "--show-current",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+            )
+            current_branch = branch_proc.stdout.strip() if branch_proc.returncode == 0 else ""
+            if (
+                not current_branch
+                or current_branch.lower() in PolicyEngine.PROTECTED_BRANCHES
+                or current_branch.lower().startswith("release/")
+            ):
+                raise ValueError(
+                    "Refusing to apply patch directly onto protected or detached branch "
+                    f"{current_branch!r}; use --create-branch to isolate on "
+                    f"{PolicyEngine.REPAIR_BRANCH_PREFIX}<task>"
+                )
+
     if create_branch:
         digest_src = "|".join(f"{p}:{c}" for p, _, c in resolved_targets)
         short_id = _sha256_text(digest_src)[:8]
-        branch_name = f"repoband/fix-{short_id}"
+        branch_name = f"{PolicyEngine.REPAIR_BRANCH_PREFIX}fix-{short_id}"
         chk = subprocess.run(
-            ["git", "-C", str(target_repo), "checkout", "-b", branch_name],
+            ["git", *_SAFE_GIT_ARGS, "-C", str(target_repo), "checkout", "-b", branch_name],
             capture_output=True,
             text=True,
             timeout=10,
@@ -568,15 +651,15 @@ def _export_verified_edits(
         for norm_rel, dest_file, content in resolved_targets:
             dest_file.write_text(content, encoding="utf-8")
             subprocess.run(
-                ["git", "-C", str(target_repo), "add", norm_rel],
+                ["git", *_SAFE_GIT_ARGS, "-C", str(target_repo), "add", norm_rel],
                 capture_output=True,
                 text=True,
                 timeout=10,
                 check=True,
             )
-        msg = f"fix(repoband): {diagnosis[:64] or 'verified Docker repair'}"
+        msg = f"fix(repoforge): {diagnosis[:64] or 'verified sandbox repair'}"
         subprocess.run(
-            ["git", "-C", str(target_repo), "commit", "-m", msg],
+            ["git", *_SAFE_GIT_ARGS, "-C", str(target_repo), "commit", "-m", msg],
             capture_output=True,
             text=True,
             timeout=10,
@@ -587,7 +670,16 @@ def _export_verified_edits(
         export_info["files"] = [p for p, _, _ in resolved_targets]
         if open_pr:
             push = subprocess.run(
-                ["git", "-C", str(target_repo), "push", "-u", "origin", branch_name],
+                [
+                    "git",
+                    *_SAFE_GIT_ARGS,
+                    "-C",
+                    str(target_repo),
+                    "push",
+                    "-u",
+                    "origin",
+                    branch_name,
+                ],
                 capture_output=True,
                 text=True,
                 timeout=30,
@@ -608,7 +700,7 @@ def _export_verified_edits(
                     msg,
                     "--body",
                     (
-                        "Automated surgical repair verified inside hardened Docker by RepoForge "
+                        "Automated surgical repair verified inside hardened sandbox by RepoForge "
                         f"RF-10.\n\n- **Diagnosis:** {diagnosis[:300]}\n"
                         f"- **Files:** {', '.join(export_info['files'])}"
                     ),
@@ -653,10 +745,12 @@ def repair_repository(
     open_pr: bool = False,
     model_client: RepairModelClient | None = None,
 ) -> dict[str, Any]:
-    """Run RF-10 repair: Auto-Deps -> History Cache -> LLM+Failover -> ARK Gate -> Docker."""
+    """Run RF-10 repair: Auto-Deps -> History Cache -> LLM+Failover -> ARK Gate -> Sandbox."""
     target_repo = Path(repo_path).expanduser().resolve()
     if not target_repo.is_dir():
         raise ValueError(f"Repository path does not exist or is not a directory: {target_repo}")
+    if sandbox not in {"none", "docker", "gvisor"}:
+        raise ValueError(f"sandbox must be 'none', 'docker', or 'gvisor', got {sandbox!r}")
     if max_attempts < 1 or max_attempts > 10:
         raise ValueError("max_attempts must be between 1 and 10")
     if open_pr and not create_branch:
@@ -694,7 +788,7 @@ def repair_repository(
         rea_report = reverse_engineer_repo(ws)
         repo_class = str(rea_report.get("repo_class") or "library")
 
-        if auto_deps and sandbox == "docker":
+        if auto_deps and sandbox in {"docker", "gvisor"}:
             dep_image_info = DockerSandbox.prepare_dependency_image(
                 ws, base_image=sandbox_image, timeout=max(120, timeout)
             )
@@ -713,7 +807,7 @@ def repair_repository(
             if before_run.get("results")
             else str(before_run.get("warning") or "")
         )
-        _, before_passed = _parse_unittest_counts(before_out)
+        _, before_passed = _parse_test_counts(before_out)
 
         if before_status == "passed":
             report: dict[str, Any] = {
@@ -964,7 +1058,7 @@ def repair_repository(
             after_out = (
                 str(after_run["results"][0].get("output") or "") if after_run.get("results") else ""
             )
-            _, after_passed = _parse_unittest_counts(after_out)
+            _, after_passed = _parse_test_counts(after_out)
 
             if after_run["status"] == "passed" and after_passed >= before_passed:
                 edit_records: list[dict[str, Any]] = []
@@ -1094,9 +1188,8 @@ def repair_repository(
         "export": export_info,
         "elapsed_seconds": round(time.perf_counter() - started, 3),
     }
-    report["ledger_sha256"] = _canonical_sha256(report)
-
     if save_history:
+        pre_seal_sha = _canonical_sha256(report)
         saved_ids: list[str] = []
         for item in verified_fix["edits"]:
             saved = history_store.record_fix(
@@ -1106,16 +1199,18 @@ def repair_repository(
                 unified_diff=item["unified_diff"],
                 repoband_tier=tier,
                 model=failover_client.active_label,
-                verified_in_sandbox=(sandbox == "docker"),
+                verified_in_sandbox=(sandbox in {"docker", "gvisor"}),
                 before_file_sha256=item["before_file_sha256"],
                 after_file_sha256=item["after_file_sha256"],
                 commit_sha=commit_sha,
-                ledger_sha256=report["ledger_sha256"],
+                ledger_sha256=pre_seal_sha,
                 tags=["rf10", repo_class, tier],
             )
             saved_ids.append(str(saved["fix_id"]))
         report["history_fix_id"] = saved_ids[0]
         report["history_fix_ids"] = saved_ids
+
+    report["ledger_sha256"] = _canonical_sha256(report)
     return report
 
 

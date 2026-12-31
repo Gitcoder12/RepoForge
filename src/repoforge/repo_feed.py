@@ -272,6 +272,10 @@ def classify_repository(record: dict[str, Any], *, category_hint: str | None = N
     return "General & Other"
 
 
+_UNSAFE_MD_URL_RE = re.compile(r"[\s()<>\"'`\x00-\x1f]")
+_SAFE_FULL_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$")
+
+
 def _safe_md_cell(text: str, *, limit: int = 120) -> str:
     cleaned = re.sub(r"\s+", " ", (text or "").replace("|", "/")).strip()
     if len(cleaned) > limit:
@@ -279,12 +283,23 @@ def _safe_md_cell(text: str, *, limit: int = 120) -> str:
     return cleaned
 
 
+def _safe_md_link_label(text: str, *, limit: int = 80) -> str:
+    cleaned = _safe_md_cell(text, limit=limit)
+    return cleaned.replace("[", "\\[").replace("]", "\\]")
+
+
 def _normalize_https_url(record: dict[str, Any]) -> str:
+    from urllib.parse import urlparse
+
     url = str(record.get("html_url") or "").strip()
-    if url.startswith("https://"):
-        return url
+    if url and not _UNSAFE_MD_URL_RE.search(url):
+        parsed = urlparse(url)
+        if parsed.scheme == "https" and parsed.netloc:
+            return url
     full_name = str(record.get("full_name") or record.get("key") or "").strip()
-    return f"https://github.com/{full_name}" if full_name else ""
+    if full_name and _SAFE_FULL_NAME_RE.match(full_name):
+        return f"https://github.com/{full_name}"
+    return ""
 
 
 def collect_repo_feed(
@@ -526,7 +541,9 @@ def render_repo_feed_markdown(payload: dict[str, Any]) -> str:
             ]
         )
         for row in cat_repos:
-            full_name = _safe_md_cell(str(row.get("full_name") or row.get("key") or ""), limit=80)
+            full_name = _safe_md_link_label(
+                str(row.get("full_name") or row.get("key") or ""), limit=80
+            )
             url = _normalize_https_url(row)
             repo_link = f"[{full_name}]({url})" if url else full_name
             scope = "public"

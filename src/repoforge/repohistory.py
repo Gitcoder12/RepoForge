@@ -18,9 +18,16 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+try:
+    import fcntl as _fcntl
+except ImportError:  # pragma: no cover - non-POSIX fallback
+    _fcntl = None  # type: ignore[assignment]
 
 REPOHISTORY_SCHEMA_VERSION = "1.0"
 DEFAULT_HISTORY_PATH = Path(".repoforge") / "repohistory.jsonl"
@@ -31,6 +38,22 @@ _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._-]{16,}"),
     re.compile(r"(?i)((?:api[_-]?key|token|secret|password)\s*[=:]\s*['\"]?)[^\s'\",;]{8,}"),
 )
+
+
+@contextmanager
+def _history_file_lock(store_path: Path) -> Iterator[None]:
+    """Serialize JSONL appends across processes on POSIX hosts."""
+    if _fcntl is None:
+        yield
+        return
+    lock_path = store_path.with_name(store_path.name + ".lock")
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    with lock_path.open("a+", encoding="utf-8") as lock_handle:
+        _fcntl.flock(lock_handle.fileno(), _fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            _fcntl.flock(lock_handle.fileno(), _fcntl.LOCK_UN)
 
 
 def redact_secrets(text: str) -> str:
@@ -45,9 +68,9 @@ def redact_secrets(text: str) -> str:
 
 
 def _canonical_sha256(payload: Any) -> str:
-    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
-        "utf-8"
-    )
+    encoded = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
+    ).encode("utf-8")
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -123,9 +146,11 @@ class RepoHistoryStore:
             **body,
             "entry_sha256": entry_sha,
         }
+        line = json.dumps(record, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n"
         self.store_path.parent.mkdir(parents=True, exist_ok=True)
-        with self.store_path.open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n")
+        with _history_file_lock(self.store_path):
+            with self.store_path.open("a", encoding="utf-8") as handle:
+                handle.write(line)
         return record
 
     def list_entries(self, *, limit: int | None = None) -> list[dict[str, Any]]:
@@ -146,19 +171,52 @@ class RepoHistoryStore:
         return entries[:limit] if limit is not None else entries
 
     def verify_integrity(self) -> dict[str, Any]:
-        """Re-hash every stored RepoHistory record and flag any tampered entries."""
-        entries = self.list_entries()
+        """Re-hash each raw JSONL line; flag corrupt lines, hash mismatches, or bad fix_ids."""
+        if not self.store_path.is_file():
+            return {
+                "store_path": str(self.store_path),
+                "total_entries": 0,
+                "corrupt_lines": [],
+                "verified": True,
+                "tampered_fix_ids": [],
+            }
+        total_entries = 0
         tampered: list[str] = []
-        for item in entries:
+        corrupt_lines: list[int] = []
+        for line_no, raw_line in enumerate(
+            self.store_path.read_text(encoding="utf-8").splitlines(), start=1
+        ):
+            cleaned = raw_line.strip()
+            if not cleaned:
+                continue
+            total_entries += 1
+            try:
+                item = json.loads(cleaned)
+            except json.JSONDecodeError:
+                corrupt_lines.append(line_no)
+                tampered.append(f"corrupt-line-{line_no}")
+                continue
+            if not isinstance(item, dict):
+                corrupt_lines.append(line_no)
+                tampered.append(f"corrupt-line-{line_no}")
+                continue
             stored_hash = str(item.get("entry_sha256") or "")
+            stored_fix_id = str(item.get("fix_id") or "")
             body = {k: v for k, v in item.items() if k not in {"fix_id", "entry_sha256"}}
-            expected = _canonical_sha256(body)
-            if not stored_hash or stored_hash != expected:
-                tampered.append(str(item.get("fix_id") or "unknown"))
+            try:
+                expected = _canonical_sha256(body)
+            except (TypeError, ValueError):
+                corrupt_lines.append(line_no)
+                tampered.append(stored_fix_id or f"corrupt-line-{line_no}")
+                continue
+            expected_fix_id = f"fix-{expected[:12]}"
+            if not stored_hash or stored_hash != expected or stored_fix_id != expected_fix_id:
+                tampered.append(stored_fix_id or f"line-{line_no}")
         return {
             "store_path": str(self.store_path),
-            "total_entries": len(entries),
-            "verified": len(tampered) == 0,
+            "total_entries": total_entries,
+            "corrupt_lines": corrupt_lines,
+            "verified": len(tampered) == 0 and len(corrupt_lines) == 0,
             "tampered_fix_ids": tampered,
         }
 
@@ -279,14 +337,22 @@ class RepoHistoryStore:
             if verified_only and not item.get("verified_in_sandbox"):
                 continue
             stored_hash = str(item.get("entry_sha256") or "")
+            stored_fix_id = str(item.get("fix_id") or "")
             body = {k: v for k, v in item.items() if k not in {"fix_id", "entry_sha256"}}
-            if not stored_hash or stored_hash != _canonical_sha256(body):
+            expected = _canonical_sha256(body)
+            if (
+                not stored_hash
+                or stored_hash != expected
+                or stored_fix_id != f"fix-{expected[:12]}"
+            ):
                 skipped_tampered += 1
                 continue
             exported.append(item)
         with dest.open("w", encoding="utf-8") as handle:
             for item in exported:
-                handle.write(json.dumps(item, sort_keys=True, ensure_ascii=False) + "\n")
+                handle.write(
+                    json.dumps(item, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n"
+                )
         return {
             "output_path": str(dest),
             "exported_entries": len(exported),
@@ -300,43 +366,59 @@ class RepoHistoryStore:
         if not src.is_file():
             raise ValueError(f"RepoHistory merge source not found: {src}")
 
-        existing_hashes = {
-            str(e.get("entry_sha256") or "") for e in self.list_entries() if e.get("entry_sha256")
-        }
-        added = 0
-        duplicates = 0
-        rejected_tampered = 0
-        to_append: list[dict[str, Any]] = []
+        with _history_file_lock(self.store_path):
+            existing_hashes = {
+                str(e.get("entry_sha256") or "")
+                for e in self.list_entries()
+                if e.get("entry_sha256")
+            }
+            added = 0
+            duplicates = 0
+            rejected_tampered = 0
+            to_append: list[dict[str, Any]] = []
 
-        for line in src.read_text(encoding="utf-8").splitlines():
-            cleaned = line.strip()
-            if not cleaned:
-                continue
-            try:
-                item = json.loads(cleaned)
-            except json.JSONDecodeError:
-                rejected_tampered += 1
-                continue
-            if not isinstance(item, dict):
-                rejected_tampered += 1
-                continue
-            stored_hash = str(item.get("entry_sha256") or "")
-            body = {k: v for k, v in item.items() if k not in {"fix_id", "entry_sha256"}}
-            if not stored_hash or stored_hash != _canonical_sha256(body):
-                rejected_tampered += 1
-                continue
-            if stored_hash in existing_hashes:
-                duplicates += 1
-                continue
-            existing_hashes.add(stored_hash)
-            to_append.append(item)
-            added += 1
+            for line in src.read_text(encoding="utf-8").splitlines():
+                cleaned = line.strip()
+                if not cleaned:
+                    continue
+                try:
+                    item = json.loads(cleaned)
+                except json.JSONDecodeError:
+                    rejected_tampered += 1
+                    continue
+                if not isinstance(item, dict):
+                    rejected_tampered += 1
+                    continue
+                stored_hash = str(item.get("entry_sha256") or "")
+                stored_fix_id = str(item.get("fix_id") or "")
+                body = {k: v for k, v in item.items() if k not in {"fix_id", "entry_sha256"}}
+                try:
+                    expected = _canonical_sha256(body)
+                except (TypeError, ValueError):
+                    rejected_tampered += 1
+                    continue
+                if (
+                    not stored_hash
+                    or stored_hash != expected
+                    or stored_fix_id != f"fix-{expected[:12]}"
+                ):
+                    rejected_tampered += 1
+                    continue
+                if stored_hash in existing_hashes:
+                    duplicates += 1
+                    continue
+                existing_hashes.add(stored_hash)
+                to_append.append(item)
+                added += 1
 
-        if to_append:
-            self.store_path.parent.mkdir(parents=True, exist_ok=True)
-            with self.store_path.open("a", encoding="utf-8") as handle:
-                for item in to_append:
-                    handle.write(json.dumps(item, sort_keys=True, ensure_ascii=False) + "\n")
+            if to_append:
+                self.store_path.parent.mkdir(parents=True, exist_ok=True)
+                with self.store_path.open("a", encoding="utf-8") as handle:
+                    for item in to_append:
+                        handle.write(
+                            json.dumps(item, sort_keys=True, ensure_ascii=False, allow_nan=False)
+                            + "\n"
+                        )
 
         return {
             "store_path": str(self.store_path),
