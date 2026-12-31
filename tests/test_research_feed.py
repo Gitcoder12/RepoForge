@@ -34,7 +34,9 @@ def test_reconstruct_abstract_restores_word_order():
 
 
 def test_category_query_quotes_terms():
-    assert feed.category_query(("code review", "bug localization")) == '"code review" OR "bug localization"'
+    assert feed.category_query(("code review", "bug localization")) == (
+        '"code review" OR "bug localization"'
+    )
 
 
 def test_merge_record_deduplicates_doi_and_combines_sources():
