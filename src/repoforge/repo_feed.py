@@ -456,7 +456,10 @@ def render_repo_feed_markdown(payload: dict[str, Any]) -> str:
         "# RepoForge Global GitHub RepoFeed",
         "",
         f"_Generated at `{generated_at}` | Total unique repositories: **{len(repos)}** "
-        f"(Public repositories: **{public_count}**, optional public-owner additions: **{owner_count}**)_",
+        (
+            f"(Public repositories: **{public_count}**, "
+            f"optional public-owner additions: **{owner_count}**)_"
+        ),
         "",
         "## Coverage & Provenance Note",
         "",
