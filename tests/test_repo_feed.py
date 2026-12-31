@@ -303,15 +303,19 @@ def test_save_load_and_cli_feed_offline_and_refresh(tmp_path, monkeypatch):
 
 def test_global_feed_queries_are_public_non_archived_and_broad():
     assert len(repo_feed.DEFAULT_PUBLIC_QUERIES) >= 12
-    assert all("is:public" in query and "archived:false" in query
-               for _category, query in repo_feed.DEFAULT_PUBLIC_QUERIES)
+    assert all(
+        "is:public" in query and "archived:false" in query
+        for _category, query in repo_feed.DEFAULT_PUBLIC_QUERIES
+    )
     assert repo_feed.collect_repo_feed.__kwdefaults__["owners"] == ()
 
 
 def test_global_feed_excludes_private_archived_and_sorts_alphabetically(monkeypatch):
     def fake_search(query, **_kwargs):
         return {
-            "returned_count": 3, "total_count_reported": 3, "pages_fetched": 1,
+            "returned_count": 3,
+            "total_count_reported": 3,
+            "pages_fetched": 1,
             "partial": False,
             "repositories": [
                 {"key": "z/zulu", "full_name": "z/zulu", "name": "zulu", "owner": "z",
