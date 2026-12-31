@@ -73,9 +73,19 @@ def create_server(repo_path: str | Path):
         raise RuntimeError("Install RepoForge's optional 'rag' extra for FastMCP support") from exc
 
     server = FastMCP("RepoForge Read-Only Knowledge Graph")
-    server.tool()(lambda: graph_summary(root))
-    server.tool()(lambda query, max_results=50: graph_search(root, query, max_results=max_results))
-    server.tool()(lambda changed_file: graph_impact(root, changed_file))
+
+    def summarize_repository() -> dict[str, Any]:
+        return graph_summary(root)
+
+    def search_symbols(query: str, max_results: int = 50) -> dict[str, Any]:
+        return graph_search(root, query, max_results=max_results)
+
+    def analyze_file_impact(changed_file: str) -> dict[str, Any]:
+        return graph_impact(root, changed_file)
+
+    server.tool()(summarize_repository)
+    server.tool()(search_symbols)
+    server.tool()(analyze_file_impact)
     return server
 
 
