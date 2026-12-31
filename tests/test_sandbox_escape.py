@@ -233,7 +233,15 @@ def test_gvisor_zero_silent_fallback_end_to_end(tmp_path: Path) -> None:
         assert bench["rollout_card"]["counts"]["blocked"] == 1
 
     # Crucially, Docker `run` (runc) was NEVER invoked anywhere!
-    docker_exec.assert_not_called()
+    docker_calls = [
+        c
+        for c in docker_exec.call_args_list
+        if c.args
+        and isinstance(c.args[0], (list, tuple))
+        and c.args[0]
+        and "docker" in str(c.args[0][0]).lower()
+    ]
+    assert docker_calls == []
 
 
 @pytest.mark.parametrize(

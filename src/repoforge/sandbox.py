@@ -110,9 +110,57 @@ def _check_requirement_spec(spec: str, source: str) -> str | None:
     return None
 
 
+def _extract_pyproject_deps_fallback(text: str) -> list[str]:
+    """Minimal Python 3.10 TOML dependency extractor when tomllib/tomli is unavailable."""
+    deps: list[str] = []
+    section = ""
+    in_array = False
+    for raw_line in text.splitlines():
+        line = re.sub(r"(?<!\\)#.*$", "", raw_line).strip()
+        if not line:
+            continue
+        if line.startswith("[") and line.endswith("]") and not in_array:
+            section = line.strip("[]").strip()
+            continue
+        if section in {"project", "build-system"}:
+            if not in_array and re.match(r"^(dependencies|requires)\s*=\s*\[", line):
+                in_array = True
+                bracket_part = line.split("[", 1)[1]
+                deps.extend(re.findall(r'["\']([^"\']+)["\']', bracket_part))
+                if "]" in bracket_part:
+                    in_array = False
+            elif in_array:
+                deps.extend(re.findall(r'["\']([^"\']+)["\']', line))
+                if "]" in line:
+                    in_array = False
+        elif section == "project.optional-dependencies":
+            if not in_array and "=" in line and "[" in line:
+                in_array = True
+                bracket_part = line.split("[", 1)[1]
+                deps.extend(re.findall(r'["\']([^"\']+)["\']', bracket_part))
+                if "]" in bracket_part:
+                    in_array = False
+            elif in_array:
+                deps.extend(re.findall(r'["\']([^"\']+)["\']', line))
+                if "]" in line:
+                    in_array = False
+    return deps
+
+
 def validate_python_dependency_manifests(manifests: list[tuple[str, bytes]]) -> list[str]:
     """Validate requirements*.txt and pyproject.toml against dangerous pip directives/URLs."""
-    import tomllib
+    toml_loader: Any = None
+    try:
+        import tomllib as _tomllib
+
+        toml_loader = _tomllib
+    except ModuleNotFoundError:
+        try:
+            import tomli as _tomli  # type: ignore[import-not-found]
+
+            toml_loader = _tomli
+        except ModuleNotFoundError:
+            toml_loader = None
 
     violations: list[str] = []
     for name, data in manifests:
@@ -141,26 +189,33 @@ def validate_python_dependency_manifests(manifests: list[tuple[str, bytes]]) -> 
                 if err:
                     violations.append(err)
         elif name == "pyproject.toml":
-            try:
-                parsed = tomllib.loads(text)
-            except Exception as exc:
-                violations.append(f"{name}: invalid TOML ({exc})")
-                continue
-            project = parsed.get("project") if isinstance(parsed, dict) else None
-            if isinstance(project, dict):
-                deps = list(project.get("dependencies") or [])
-                opt = project.get("optional-dependencies")
-                if isinstance(opt, dict):
-                    for group_deps in opt.values():
-                        if isinstance(group_deps, list):
-                            deps.extend(group_deps)
-                for dep in deps:
-                    if not isinstance(dep, str):
-                        violations.append(f"{name}: non-string dependency entry")
-                        continue
-                    err = _check_requirement_spec(dep, name)
-                    if err:
-                        violations.append(err)
+            deps: list[Any] = []
+            if toml_loader is not None:
+                try:
+                    parsed = toml_loader.loads(text)
+                except Exception as exc:
+                    violations.append(f"{name}: invalid TOML ({exc})")
+                    continue
+                project = parsed.get("project") if isinstance(parsed, dict) else None
+                if isinstance(project, dict):
+                    deps.extend(project.get("dependencies") or [])
+                    opt = project.get("optional-dependencies")
+                    if isinstance(opt, dict):
+                        for group_deps in opt.values():
+                            if isinstance(group_deps, list):
+                                deps.extend(group_deps)
+                build_sys = parsed.get("build-system") if isinstance(parsed, dict) else None
+                if isinstance(build_sys, dict):
+                    deps.extend(build_sys.get("requires") or [])
+            else:
+                deps = _extract_pyproject_deps_fallback(text)
+            for dep in deps:
+                if not isinstance(dep, str):
+                    violations.append(f"{name}: non-string dependency entry")
+                    continue
+                err = _check_requirement_spec(dep, name)
+                if err:
+                    violations.append(err)
     return violations
 
 
