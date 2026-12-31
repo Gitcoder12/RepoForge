@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from typer.testing import CliRunner
 
-from repoforge.cli import app
 from repoforge import research_feed
+from repoforge.cli import app
 
 
 def _payload():
