@@ -22,9 +22,16 @@ import subprocess
 import tempfile
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+try:
+    import fcntl as _fcntl
+except ImportError:  # pragma: no cover - non-POSIX fallback
+    _fcntl = None  # type: ignore[assignment]
 
 from repoforge.action_runner import ActionRunner
 from repoforge.blacksmith import SKIP_DIRS, Blacksmith
@@ -47,6 +54,12 @@ _PROJECT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _CHECKPOINT_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 _DIGEST_RE = re.compile(r"^[0-9a-f]{64}$")
 _IMPORT_SKIP_DIRS = SKIP_DIRS - {".git"}
+_SAFE_GIT_ARGS: tuple[str, ...] = (
+    "-c",
+    "core.fsmonitor=false",
+    "-c",
+    "core.hooksPath=/dev/null",
+)
 
 
 def default_box_root() -> Path:
@@ -90,6 +103,22 @@ def _registry_lock_for(root: Path) -> threading.RLock:
             lock = threading.RLock()
             _REGISTRY_LOCKS[resolved] = lock
         return lock
+
+
+@contextmanager
+def _cross_process_lock(lock_path: Path, thread_lock: threading.RLock) -> Iterator[None]:
+    """Serialize registry access across both threads and separate OS processes."""
+    with thread_lock:
+        if _fcntl is None:
+            yield
+            return
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        with lock_path.open("a+", encoding="utf-8") as lock_file:
+            _fcntl.flock(lock_file.fileno(), _fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                _fcntl.flock(lock_file.fileno(), _fcntl.LOCK_UN)
 
 
 def _atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
@@ -141,7 +170,7 @@ def _git_current_branch(repo_dir: Path) -> str | None:
     if not (repo_dir / ".git").exists():
         return None
     res = subprocess.run(
-        ["git", "branch", "--show-current"],
+        ["git", *_SAFE_GIT_ARGS, "branch", "--show-current"],
         cwd=repo_dir,
         capture_output=True,
         text=True,
@@ -170,7 +199,7 @@ def _git_head_sha(repo_dir: Path) -> str:
     if not (repo_dir / ".git").exists():
         return "no-git"
     res = subprocess.run(
-        ["git", "rev-parse", "HEAD"],
+        ["git", *_SAFE_GIT_ARGS, "rev-parse", "HEAD"],
         cwd=repo_dir,
         capture_output=True,
         text=True,
@@ -178,6 +207,22 @@ def _git_head_sha(repo_dir: Path) -> str:
         check=False,
     )
     return res.stdout.strip() if res.returncode == 0 and res.stdout.strip() else "no-git"
+
+
+def _quarantine_git_hooks(workspace: Path) -> int:
+    """Remove any copied .git/hooks/* files so untrusted repos cannot execute host hooks."""
+    hooks_dir = workspace / ".git" / "hooks"
+    if hooks_dir.is_symlink():
+        hooks_dir.unlink()
+        return 1
+    if not hooks_dir.is_dir():
+        return 0
+    removed = 0
+    for item in list(hooks_dir.rglob("*")):
+        if item.is_symlink() or item.is_file():
+            item.unlink(missing_ok=True)
+            removed += 1
+    return removed
 
 
 def _safe_copy_tree(source: Path, dest: Path, *, skip_dirs: set[str]) -> int:
@@ -220,21 +265,36 @@ class RepoBox:
         self.root = Path(root).expanduser().resolve() if root is not None else default_box_root()
         self.projects_dir = self.root / "projects"
         self.registry_path = self.root / "registry.json"
+        self._registry_lock_path = self.root / ".registry.lock"
         self._lock = _registry_lock_for(self.root)
 
+    def _load_registry_unlocked(self) -> dict[str, Any]:
+        if not self.registry_path.exists():
+            return {"schema_version": REPOBOX_SCHEMA_VERSION, "projects": {}}
+        payload = json.loads(self.registry_path.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict) or not isinstance(payload.get("projects"), dict):
+            raise ValueError(f"Corrupted RepoBox registry: {self.registry_path}")
+        return payload
+
+    def _save_registry_unlocked(self, registry: dict[str, Any]) -> None:
+        registry["schema_version"] = REPOBOX_SCHEMA_VERSION
+        _atomic_write_json(self.registry_path, registry)
+
+    @contextmanager
+    def _registry_transaction(self) -> Iterator[dict[str, Any]]:
+        """Atomically load, mutate, and persist registry.json under a cross-process lock."""
+        with _cross_process_lock(self._registry_lock_path, self._lock):
+            registry = self._load_registry_unlocked()
+            yield registry
+            self._save_registry_unlocked(registry)
+
     def _load_registry(self) -> dict[str, Any]:
-        with self._lock:
-            if not self.registry_path.exists():
-                return {"schema_version": REPOBOX_SCHEMA_VERSION, "projects": {}}
-            payload = json.loads(self.registry_path.read_text(encoding="utf-8"))
-            if not isinstance(payload, dict) or not isinstance(payload.get("projects"), dict):
-                raise ValueError(f"Corrupted RepoBox registry: {self.registry_path}")
-            return payload
+        with _cross_process_lock(self._registry_lock_path, self._lock):
+            return self._load_registry_unlocked()
 
     def _save_registry(self, registry: dict[str, Any]) -> None:
-        with self._lock:
-            registry["schema_version"] = REPOBOX_SCHEMA_VERSION
-            _atomic_write_json(self.registry_path, registry)
+        with _cross_process_lock(self._registry_lock_path, self._lock):
+            self._save_registry_unlocked(registry)
 
     def _project_dir(self, project_id: str) -> Path:
         pid = validate_project_id(project_id)
@@ -279,6 +339,7 @@ class RepoBox:
         ws = project_dir / "workspace"
         try:
             copied_files = _safe_copy_tree(src, ws, skip_dirs=_IMPORT_SKIP_DIRS)
+            quarantined_hooks = _quarantine_git_hooks(ws)
         except Exception:
             shutil.rmtree(project_dir, ignore_errors=True)
             raise
@@ -294,6 +355,7 @@ class RepoBox:
             "origin_source": str(src),
             "base_git_sha": base_sha,
             "files_imported": copied_files,
+            "quarantined_git_hooks": quarantined_hooks,
             "created_at_utc": now,
             "updated_at_utc": now,
             "checkpoints": [],
@@ -304,19 +366,18 @@ class RepoBox:
         }
         _atomic_write_json(project_dir / "metadata.json", metadata)
 
-        registry = self._load_registry()
-        registry["projects"][pid] = {
-            "project_id": pid,
-            "origin_type": "local_import",
-            "origin_source": str(src),
-            "base_git_sha": base_sha,
-            "files_imported": copied_files,
-            "created_at_utc": now,
-            "updated_at_utc": now,
-            "checkpoint_count": 0,
-            "last_inspection_passed": None,
-        }
-        self._save_registry(registry)
+        with self._registry_transaction() as registry:
+            registry["projects"][pid] = {
+                "project_id": pid,
+                "origin_type": "local_import",
+                "origin_source": str(src),
+                "base_git_sha": base_sha,
+                "files_imported": copied_files,
+                "created_at_utc": now,
+                "updated_at_utc": now,
+                "checkpoint_count": 0,
+                "last_inspection_passed": None,
+            }
         return metadata
 
     def create_project(
@@ -386,19 +447,18 @@ class RepoBox:
         }
         _atomic_write_json(project_dir / "metadata.json", metadata)
 
-        registry = self._load_registry()
-        registry["projects"][pid] = {
-            "project_id": pid,
-            "origin_type": "scaffold",
-            "template": template,
-            "base_git_sha": "created",
-            "files_imported": len(scaffold["created_files"]),
-            "created_at_utc": now,
-            "updated_at_utc": now,
-            "checkpoint_count": 1,
-            "last_inspection_passed": bool(validation.get("passed")),
-        }
-        self._save_registry(registry)
+        with self._registry_transaction() as registry:
+            registry["projects"][pid] = {
+                "project_id": pid,
+                "origin_type": "scaffold",
+                "template": template,
+                "base_git_sha": "created",
+                "files_imported": len(scaffold["created_files"]),
+                "created_at_utc": now,
+                "updated_at_utc": now,
+                "checkpoint_count": 1,
+                "last_inspection_passed": bool(validation.get("passed")),
+            }
         return metadata
 
     def list_projects(self) -> list[dict[str, Any]]:
@@ -430,20 +490,19 @@ class RepoBox:
         report_path = project_dir / "reports" / "latest_inspection.json"
         _atomic_write_json(report_path, report)
 
-        registry = self._load_registry()
-        if project_id in registry["projects"]:
-            registry["projects"][project_id]["updated_at_utc"] = report["inspected_at_utc"]
-            registry["projects"][project_id]["last_inspection_passed"] = bool(
-                validation.get("passed")
-            )
-            self._save_registry(registry)
+        with self._registry_transaction() as registry:
+            if project_id in registry["projects"]:
+                registry["projects"][project_id]["updated_at_utc"] = report["inspected_at_utc"]
+                registry["projects"][project_id]["last_inspection_passed"] = bool(
+                    validation.get("passed")
+                )
         return report
 
     def prepare_repair_branch(self, project_id: str, task: str) -> str:
         """Create and switch the isolated workspace onto a repoforge/repair/<task> branch."""
         ws = self.workspace_path(project_id)
         current = subprocess.run(
-            ["git", "branch", "--show-current"],
+            ["git", *_SAFE_GIT_ARGS, "branch", "--show-current"],
             cwd=ws,
             capture_output=True,
             text=True,
@@ -468,15 +527,10 @@ class RepoBox:
             raise ValueError("actions must contain at least one modification")
         ws = self.workspace_path(project_id)
         project_dir = self._project_dir(project_id)
-        if repair_task is not None:
-            self.prepare_repair_branch(project_id, repair_task)
+        ws_root = ws.resolve()
 
-        base_sha = _git_head_sha(ws)
-        branch = _git_current_branch(ws)
-        before_hashes: dict[str, str | None] = {}
-        diffs: dict[str, str] = {}
-        normalized_actions: list[dict[str, Any]] = []
-
+        # Validate ALL actions before mutating Git branch state via prepare_repair_branch().
+        validated_targets: list[tuple[dict[str, Any], str, Path]] = []
         for action in actions:
             if not isinstance(action, dict):
                 raise ValueError("each action must be a JSON object")
@@ -486,7 +540,7 @@ class RepoBox:
             lexical_target = ws / rel_norm
             target = lexical_target.resolve()
             try:
-                target.relative_to(ws.resolve())
+                target.relative_to(ws_root)
             except ValueError as exc:
                 raise ValueError(f"Action path escapes workspace: {rel_norm}") from exc
             if target != lexical_target:
@@ -494,8 +548,19 @@ class RepoBox:
 
             action_copy = dict(action)
             action_copy["file"] = rel_norm
-            normalized_actions.append(action_copy)
+            validated_targets.append((action_copy, rel_norm, target))
 
+        if repair_task is not None:
+            self.prepare_repair_branch(project_id, repair_task)
+
+        base_sha = _git_head_sha(ws)
+        branch = _git_current_branch(ws)
+        before_hashes: dict[str, str | None] = {}
+        diffs: dict[str, str] = {}
+        normalized_actions: list[dict[str, Any]] = []
+
+        for action_copy, rel_norm, target in validated_targets:
+            normalized_actions.append(action_copy)
             before_hashes[rel_norm] = compute_file_sha256(target)
             old_text = (
                 target.read_text(encoding="utf-8", errors="replace") if target.exists() else ""
@@ -719,14 +784,13 @@ class RepoBox:
         metadata["updated_at_utc"] = now
         _atomic_write_json(project_dir / "metadata.json", metadata)
 
-        registry = self._load_registry()
-        if project_id in registry["projects"]:
-            registry["projects"][project_id]["checkpoint_count"] = len(existing_chks)
-            registry["projects"][project_id]["updated_at_utc"] = now
-            registry["projects"][project_id]["last_inspection_passed"] = bool(
-                validation.get("passed")
-            )
-            self._save_registry(registry)
+        with self._registry_transaction() as registry:
+            if project_id in registry["projects"]:
+                registry["projects"][project_id]["checkpoint_count"] = len(existing_chks)
+                registry["projects"][project_id]["updated_at_utc"] = now
+                registry["projects"][project_id]["last_inspection_passed"] = bool(
+                    validation.get("passed")
+                )
 
         return {
             "status": "completed",
@@ -872,10 +936,9 @@ class RepoBox:
         metadata["updated_at_utc"] = now
         _atomic_write_json(project_dir / "metadata.json", metadata)
 
-        registry = self._load_registry()
-        if pid in registry["projects"]:
-            registry["projects"][pid]["updated_at_utc"] = now
-            self._save_registry(registry)
+        with self._registry_transaction() as registry:
+            if pid in registry["projects"]:
+                registry["projects"][pid]["updated_at_utc"] = now
 
         return {
             "status": "completed",
@@ -919,14 +982,14 @@ class RepoBox:
         sandbox_image: str = "python:3.12-slim",
         timeout: int = 120,
     ) -> dict[str, Any]:
-        """Run static validation and optional Docker tests, recording a verification digest."""
-        if sandbox not in {"none", "docker"}:
-            raise ValueError(f"sandbox must be 'none' or 'docker', got {sandbox!r}")
+        """Run static validation and optional Docker/gVisor tests, recording a digest."""
+        if sandbox not in {"none", "docker", "gvisor"}:
+            raise ValueError(f"sandbox must be 'none', 'docker', or 'gvisor', got {sandbox!r}")
         pid = validate_project_id(project_id)
         ws = self.workspace_path(pid)
         project_dir = self._project_dir(pid)
 
-        run_tests = sandbox == "docker"
+        run_tests = sandbox in {"docker", "gvisor"}
         validation = asyncio.run(
             Validator(str(ws)).validate(
                 run_tests=run_tests,
@@ -947,7 +1010,7 @@ class RepoBox:
             "project_id": pid,
             "verified_at_utc": now,
             "sandbox": sandbox,
-            "sandbox_image": sandbox_image if sandbox == "docker" else None,
+            "sandbox_image": sandbox_image if run_tests else None,
             "base_git_sha": _git_head_sha(ws),
             "static_validation": validation,
             "test_execution": test_report,
@@ -979,19 +1042,23 @@ class RepoBox:
             metadata["updated_at_utc"] = now
             _atomic_write_json(meta_path, metadata)
 
-        with self._lock:
-            registry = self._load_registry()
+        with self._registry_transaction() as registry:
             if pid in registry["projects"]:
                 registry["projects"][pid]["last_inspection_passed"] = payload["passed"]
                 registry["projects"][pid]["updated_at_utc"] = now
-                self._save_registry(registry)
 
         return payload
 
     def export_project(self, project_id: str, destination: str | Path) -> dict[str, Any]:
         """Export a clean standalone copy of a RepoBox workspace without overwriting data."""
         ws = self.workspace_path(project_id)
+        ws_root = ws.resolve()
+        box_root = self.root.resolve()
         dest = Path(destination).expanduser().resolve()
+        if dest == ws_root or dest.is_relative_to(ws_root):
+            raise ValueError(f"Export destination must not be inside workspace: {dest}")
+        if dest == box_root or dest.is_relative_to(box_root):
+            raise ValueError(f"Export destination must not be inside RepoBox root: {dest}")
         if dest.exists() and any(dest.iterdir()):
             raise FileExistsError(f"Export destination exists and is not empty: {dest}")
         copied = _safe_copy_tree(ws, dest, skip_dirs=SKIP_DIRS - {".git"})

@@ -224,7 +224,7 @@ def test_rf10_already_green_and_create_branch_export(
     )
     assert res["repaired"] is True
     assert res["export"]["applied"] is True
-    assert str(res["export"]["branch_created"]).startswith("repoband/fix-")
+    assert str(res["export"]["branch_created"]).startswith("repoforge/repair/fix-")
     assert "return a + b" in (git_repo / "src" / "mathops.py").read_text(encoding="utf-8")
 
 

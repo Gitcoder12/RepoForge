@@ -482,12 +482,12 @@ def box_verify(
     sandbox: str = typer.Option(
         "none",
         "--sandbox",
-        help="Isolation backend: 'none' (static + test discovery) or 'docker' (OS sandbox).",
+        help="Isolation backend: 'none' (static + discovery), 'docker', or 'gvisor' (runsc).",
     ),
     sandbox_image: str = typer.Option(
         "python:3.12-slim",
         "--sandbox-image",
-        help="Container image used when --sandbox docker is enabled.",
+        help="Container image used when --sandbox docker or gvisor is enabled.",
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
     box_dir: Path | None = typer.Option(None, "--box-dir", help="Optional RepoBox root directory."),
@@ -670,17 +670,19 @@ def validate(
     run_tests: bool = typer.Option(
         False,
         "--run-tests",
-        help="Request target pytest execution (requires --sandbox docker; host fails closed).",
+        help=(
+            "Request target pytest execution (requires --sandbox docker|gvisor; host fails closed)."
+        ),
     ),
     sandbox: str = typer.Option(
         "none",
         "--sandbox",
-        help="Isolation backend for --run-tests: 'none' (fail closed) or 'docker'.",
+        help="Isolation backend for --run-tests: 'none' (fail closed), 'docker', or 'gvisor'.",
     ),
     sandbox_image: str = typer.Option(
         "python:3.12-slim",
         "--sandbox-image",
-        help="Container image used when --sandbox docker is enabled.",
+        help="Container image used when --sandbox docker or gvisor is enabled.",
     ),
     test_timeout: int = typer.Option(
         120,
@@ -1079,12 +1081,12 @@ def repair_bench_command(
     sandbox: str = typer.Option(
         "docker",
         "--sandbox",
-        help="Isolation backend: 'docker' (real Fail->Pass) or 'none' (fail-closed check).",
+        help="Isolation backend: 'docker', 'gvisor' (runsc), or 'none' (fail-closed check).",
     ),
     sandbox_image: str = typer.Option(
         "python:3.12-slim",
         "--sandbox-image",
-        help="Container image used when --sandbox docker is enabled.",
+        help="Container image used when --sandbox docker or gvisor is enabled.",
     ),
     seed: int = typer.Option(42, "--seed", min=0, help="Deterministic seed for LLM & ledger."),
     max_attempts: int = typer.Option(
@@ -1163,12 +1165,12 @@ def repair_command(
     sandbox: str = typer.Option(
         "docker",
         "--sandbox",
-        help="Isolation backend: 'docker' (hardened Fail->Pass) or 'none'.",
+        help="Isolation backend: 'docker', 'gvisor' (runsc), or 'none'.",
     ),
     sandbox_image: str = typer.Option(
         "python:3.12-slim",
         "--sandbox-image",
-        help="Container image used when --sandbox docker is enabled.",
+        help="Container image used when --sandbox docker or gvisor is enabled.",
     ),
     auto_deps: bool = typer.Option(
         False,
@@ -1212,17 +1214,20 @@ def repair_command(
     apply_patch: bool = typer.Option(
         False,
         "--apply",
-        help="Write the Docker-verified patch back to the target working tree.",
+        help="Write the sandbox-verified patch back to the target working tree.",
     ),
     create_branch: bool = typer.Option(
         False,
         "--create-branch",
-        help="Commit the Docker-verified patch on a new `repoband/fix-*` git branch.",
+        help="Commit the sandbox-verified patch on a new `repoforge/repair/fix-*` git branch.",
     ),
     open_pr: bool = typer.Option(
         False,
         "--open-pr",
-        help="Push the `repoband/fix-*` branch and open a draft PR (requires --create-branch).",
+        help=(
+            "Push the `repoforge/repair/fix-*` branch and open a draft PR "
+            "(requires --create-branch)."
+        ),
     ),
     markdown: bool = typer.Option(
         False,
@@ -1378,17 +1383,17 @@ def test_command(
     execute: bool = typer.Option(
         False,
         "--execute",
-        help="Execute planned tests (requires --sandbox docker; host execution fails closed).",
+        help="Execute planned tests (requires --sandbox docker|gvisor; host fails closed).",
     ),
     sandbox: str = typer.Option(
         "none",
         "--sandbox",
-        help="Isolation backend for --execute: 'none' (fail closed) or 'docker'.",
+        help="Isolation backend for --execute: 'none' (fail closed), 'docker', or 'gvisor'.",
     ),
     sandbox_image: str = typer.Option(
         "python:3.12-slim",
         "--sandbox-image",
-        help="Container image used when --sandbox docker is enabled.",
+        help="Container image used when --sandbox docker or gvisor is enabled.",
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
     box_dir: Path | None = typer.Option(None, "--box-dir", help=_BOX_DIR_HELP),
@@ -1504,10 +1509,19 @@ def forge_command(
         False,
         "--run-tests",
         help=(
-            "Currently disabled in forge (fails closed without OS isolation); "
-            "use 'repoforge validate --run-tests --sandbox docker' or "
-            "'repoforge box verify --sandbox docker' instead."
+            "Run target tests after approved apply (host execution is disabled in forge; "
+            "requires --sandbox docker or --sandbox gvisor)."
         ),
+    ),
+    sandbox: str = typer.Option(
+        "none",
+        "--sandbox",
+        help="Isolation backend for --run-tests: 'none' (fail closed), 'docker', or 'gvisor'.",
+    ),
+    sandbox_image: str = typer.Option(
+        "python:3.12-slim",
+        "--sandbox-image",
+        help="Container image used when --run-tests with --sandbox docker|gvisor is enabled.",
     ),
     timeout: int = typer.Option(120, "--timeout", min=1, max=1800),
     output: Path | None = typer.Option(None, "--output", help="Optional JSON report path."),
@@ -1532,6 +1546,8 @@ def forge_command(
             apply=apply,
             approved_paths=set(approve),
             run_tests=run_tests,
+            sandbox=sandbox,
+            sandbox_image=sandbox_image,
             timeout=timeout,
             memory_context_name=memory_context_name,
         )
@@ -2417,3 +2433,102 @@ def dashboard_command(
         typer.echo(f"Dashboard error: {exc}", err=True)
         raise typer.Exit(code=2) from exc
     typer.echo(json.dumps(meta, indent=2, ensure_ascii=False))
+
+
+audit_app = typer.Typer(
+    name="audit",
+    help=(
+        "RF-07.3 / RF-08.x: Verify hash-chained audit ledgers, export canonical SHA-256 "
+        "evidence bundles, and run the fail-closed ARK intake gate."
+    ),
+    no_args_is_help=True,
+)
+app.add_typer(audit_app, name="audit")
+
+
+@audit_app.command("verify")
+def audit_verify(
+    ledger_path: Path = typer.Argument(
+        ...,
+        exists=True,
+        dir_okay=False,
+        readable=True,
+        help="Path to a hash-chained RF-07.2 audit ledger JSONL file.",
+    ),
+) -> None:
+    """Verify hash-chain integrity and strictly monotonic sequences of an audit ledger."""
+    from repoforge.audit_contract import verify_audit_ledger
+
+    result = verify_audit_ledger(ledger_path)
+    summary = {
+        "ledger_path": str(ledger_path.expanduser().resolve()),
+        "valid": result["valid"],
+        "record_count": len(result["records"]),
+        "errors": result["errors"],
+    }
+    typer.echo(json.dumps(summary, indent=2, ensure_ascii=False))
+    if not result["valid"]:
+        raise typer.Exit(code=2)
+
+
+@audit_app.command("export")
+def audit_export(
+    ledger_path: Path = typer.Argument(
+        ...,
+        exists=True,
+        dir_okay=False,
+        readable=True,
+        help="Path to a verified RF-07.2 audit ledger JSONL file.",
+    ),
+    source_repo: str = typer.Option(
+        "RepoForge",
+        "--source-repo",
+        help="Source repository label embedded in the evidence bundle.",
+    ),
+    output: Path | None = typer.Option(
+        None,
+        "--output",
+        "-o",
+        help="Optional destination JSON file path for the exported evidence bundle.",
+    ),
+) -> None:
+    """RF-07.3: Export a canonical, hash-sealed audit evidence bundle from an audit ledger."""
+    from repoforge.audit_contract import export_evidence_bundle
+
+    try:
+        bundle = export_evidence_bundle(ledger_path, source_repo=source_repo)
+    except (FileNotFoundError, ValueError, OSError) as exc:
+        typer.echo(f"Audit export failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    rendered = json.dumps(bundle, indent=2, sort_keys=True, ensure_ascii=False)
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(rendered + "\n", encoding="utf-8")
+        typer.echo(f"Evidence bundle written to {output}", err=True)
+    typer.echo(rendered)
+
+
+@audit_app.command("gate")
+def audit_gate(
+    bundle_path: Path = typer.Argument(
+        ...,
+        exists=True,
+        dir_okay=False,
+        readable=True,
+        help="Path to an RF-07.3 audit evidence bundle JSON file.",
+    ),
+) -> None:
+    """RF-08.x: Run the fail-closed ARK intake gate on an audit evidence bundle."""
+    from repoforge.ark_bridge import verify_evidence_bundle_gate
+
+    try:
+        bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        typer.echo(f"Audit gate failed to load bundle: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+
+    result = verify_evidence_bundle_gate(bundle)
+    typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
+    if not result["passed"]:
+        raise typer.Exit(code=2)

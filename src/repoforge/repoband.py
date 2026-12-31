@@ -185,10 +185,17 @@ def policy_for_repo_class(repo_class: str) -> RepoClassPolicy:
 
 
 def _is_protected(rel_path: str, patterns: tuple[str, ...]) -> bool:
-    normalized = rel_path.strip().replace("\\", "/").lstrip("./")
-    base = Path(normalized).name
+    normalized = rel_path.strip().replace("\\", "/")
+    while normalized.startswith("./"):
+        normalized = normalized[2:]
+    normalized = normalized.lstrip("/")
+    norm_folded = normalized.casefold()
+    base_folded = Path(normalized).name.casefold()
     for pat in patterns:
-        if fnmatch.fnmatch(normalized, pat) or fnmatch.fnmatch(base, pat):
+        pat_folded = pat.casefold()
+        if fnmatch.fnmatchcase(norm_folded, pat_folded) or fnmatch.fnmatchcase(
+            base_folded, pat_folded
+        ):
             return True
     return False
 
@@ -345,9 +352,26 @@ def render_change_table(changes: list[dict[str, Any]]) -> str:
 
 def collect_git_numstat(repo_path: str | Path, *, base_ref: str = "HEAD") -> list[dict[str, Any]]:
     """Read real per-file line additions/deletions from ``git diff --numstat``."""
+    clean_ref = str(base_ref or "").strip()
+    if (
+        not clean_ref
+        or clean_ref.startswith("-")
+        or any(ch.isspace() or ch == "\x00" for ch in clean_ref)
+    ):
+        raise ValueError(f"base_ref must be a valid git ref not starting with '-': {base_ref!r}")
     root = Path(repo_path).expanduser().resolve()
     res = subprocess.run(
-        ["git", "diff", "--numstat", base_ref],
+        [
+            "git",
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+            "diff",
+            "--numstat",
+            clean_ref,
+            "--",
+        ],
         cwd=root,
         capture_output=True,
         text=True,
@@ -355,7 +379,7 @@ def collect_git_numstat(repo_path: str | Path, *, base_ref: str = "HEAD") -> lis
         check=False,
     )
     if res.returncode != 0:
-        raise RuntimeError(res.stderr.strip() or f"git diff --numstat {base_ref} failed")
+        raise RuntimeError(res.stderr.strip() or f"git diff --numstat {clean_ref} failed")
     changes: list[dict[str, Any]] = []
     for raw in res.stdout.splitlines():
         parts = raw.split("\t")

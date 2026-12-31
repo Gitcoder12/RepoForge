@@ -45,7 +45,8 @@ class Crucible(BaseProvider):
 
     def generate(self, prompt: str, system_prompt: str = "", **kwargs: Any) -> str:
         safe_prompt = self._sanitize_outbound(prompt)
-        response = self.wrapped.generate(safe_prompt, system_prompt, **kwargs)
+        safe_system = self._sanitize_outbound(system_prompt)
+        response = self.wrapped.generate(safe_prompt, safe_system, **kwargs)
         if not self._inspect_inbound(response):
             return "ERROR: Response blocked by RepoForge Crucible due to malicious content."
         return response
@@ -54,8 +55,11 @@ class Crucible(BaseProvider):
         self, prompt: str, system_prompt: str = "", **kwargs: Any
     ) -> AsyncGenerator[str, None]:
         safe_prompt = self._sanitize_outbound(prompt)
-        async for chunk in self.wrapped.stream(safe_prompt, system_prompt, **kwargs):
-            if not self._inspect_inbound(chunk):
+        safe_system = self._sanitize_outbound(system_prompt)
+        rolling_tail = ""
+        async for chunk in self.wrapped.stream(safe_prompt, safe_system, **kwargs):
+            rolling_tail = (rolling_tail + chunk)[-512:]
+            if not self._inspect_inbound(chunk) or not self._inspect_inbound(rolling_tail):
                 yield "ERROR: Stream blocked by Crucible."
                 break
             yield chunk

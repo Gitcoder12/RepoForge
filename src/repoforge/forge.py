@@ -355,21 +355,32 @@ class ForgeWorkflow:
         apply: bool = False,
         approved_paths: set[str] | None = None,
         run_tests: bool = False,
+        sandbox: str = "none",
+        sandbox_image: str = "python:3.12-slim",
+        intended_tier: str = "splinter",
         timeout: int = 120,
         memory_context_name: str | None = None,
     ) -> dict[str, Any]:
+        import difflib
+
+        from repoforge.rea import reverse_engineer_repo
+        from repoforge.repoband import evaluate_bandaid
+
         root = Path(repo_path).expanduser().resolve()
         if not root.is_dir():
             raise ValueError(f"repository path is not a directory: {root}")
         if not isinstance(request, str) or not request.strip():
             raise ValueError("request must be non-empty")
+        if sandbox not in {"none", "docker", "gvisor"}:
+            raise ValueError(f"sandbox must be 'none', 'docker', or 'gvisor', got {sandbox!r}")
         if apply and not provider:
             raise ValueError("--apply requires an explicitly selected --provider")
         if run_tests and not apply:
             raise ValueError("--run-tests is only available after an approved apply run")
-        if run_tests:
+        if run_tests and sandbox == "none":
             raise ValueError(
-                "--run-tests is disabled until RepoForge has a verified OS isolation backend; "
+                "--run-tests requires a verified OS isolation backend "
+                "(pass sandbox='docker' or sandbox='gvisor'); "
                 "no files were changed and no target code was executed"
             )
 
@@ -408,6 +419,7 @@ class ForgeWorkflow:
                 else None
             ),
             "actions": [],
+            "repoband": None,
             "mutation": {"status": "not_requested"},
             "post_validation": None,
             "test_execution": {"status": "not_requested"},
@@ -415,7 +427,8 @@ class ForgeWorkflow:
                 "default_read_only": True,
                 "delete_actions_enabled": False,
                 "apply_requires_exact_path_approval": True,
-                "target_tests_are_sandboxed": False,
+                "target_tests_are_sandboxed": sandbox in {"docker", "gvisor"},
+                "sandbox": sandbox,
                 "batch_writes_are_transactional": False,
                 "automatic_rollback": False,
             },
@@ -452,6 +465,49 @@ class ForgeWorkflow:
             report["mutation"] = {"status": "no_actions"}
             return report
 
+        # Gate proposed edits through RepoBand proportional surgical budgets before apply.
+        rea_info = reverse_engineer_repo(root)
+        repo_class = str(rea_info.get("repo_class") or "general_repo")
+        band_changes: list[dict[str, Any]] = []
+        for action in actions:
+            rel_file = action["file"]
+            target_file = (root / rel_file).resolve()
+            old_text = ""
+            if target_file.is_file() and not target_file.is_symlink():
+                try:
+                    target_file.relative_to(root)
+                    old_text = target_file.read_text(encoding="utf-8", errors="replace")
+                except (OSError, ValueError):
+                    old_text = ""
+            added = 0
+            removed = 0
+            for diff_line in difflib.unified_diff(
+                old_text.splitlines(), action["content"].splitlines(), lineterm=""
+            ):
+                if diff_line.startswith("+++") or diff_line.startswith("---"):
+                    continue
+                if diff_line.startswith("+"):
+                    added += 1
+                elif diff_line.startswith("-"):
+                    removed += 1
+            band_changes.append({"path": rel_file, "lines_added": added, "lines_removed": removed})
+        band = evaluate_bandaid(
+            repo_class,
+            intended_tier,
+            band_changes,
+            task_slug="forge-apply",
+        )
+        report["repoband"] = band
+        if apply and band["verdict"] != "allowed":
+            report["mutation"] = {
+                "status": "blocked",
+                "reason": (
+                    f"RepoBand blocked ({band['verdict']}): {'; '.join(band.get('reasons') or [])}"
+                ),
+            }
+            report["status"] = "blocked"
+            return report
+
         runner = ActionRunner(root)
         if apply:
             report["mutation"] = runner.run(
@@ -477,8 +533,16 @@ class ForgeWorkflow:
             return report
 
         if run_tests:
-            report["test_execution"] = TestForge(root).run(execute=True, timeout=timeout)
+            report["test_execution"] = TestForge(root).run(
+                execute=True,
+                timeout=timeout,
+                sandbox=sandbox,
+                sandbox_image=sandbox_image,
+            )
             test_status = report["test_execution"].get("status")
+            if test_status == "blocked_unisolated":
+                report["status"] = "applied_tests_blocked"
+                return report
             if test_status in {"failed", "scan_incomplete"}:
                 report["status"] = "applied_tests_failed"
                 return report
@@ -490,7 +554,9 @@ class ForgeWorkflow:
 
         report["test_execution"] = {
             "status": "skipped",
-            "reason": "Pass --run-tests only for a repository whose code you trust.",
+            "reason": (
+                "Pass --run-tests with --sandbox docker or --sandbox gvisor to execute tests."
+            ),
         }
         report["status"] = "applied_and_validated"
         return report
