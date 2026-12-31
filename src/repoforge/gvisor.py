@@ -26,7 +26,10 @@ class GVisorSandbox(DockerSandbox):
         try:
             probe = subprocess.run(
                 [docker_bin, "info", "--format", "{{json .Runtimes}}"],
-                capture_output=True, text=True, timeout=timeout, check=False,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             return False, f"Docker runtime probe failed: {type(exc).__name__}"
