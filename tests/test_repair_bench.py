@@ -21,39 +21,23 @@ from repoforge.sandbox import DockerSandbox
 from repoforge.testing import TestForge
 
 
-def test_testforge_docker_falls_back_to_unittest_when_pytest_missing(tmp_path: Path) -> None:
+def test_testforge_docker_does_not_fall_back_when_pytest_missing(tmp_path: Path) -> None:
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_ok.py").write_text(
-        (
-            "import unittest\n"
-            "class T(unittest.TestCase):\n"
-            "    def test_ok(self):\n"
-            "        self.assertTrue(True)\n"
-        ),
-        encoding="utf-8",
+        "def test_ok():\\n    assert True\\n", encoding="utf-8"
     )
 
     calls: list[list[str]] = []
 
-    def _fake_run(_repo: Path, cmd: list[str], timeout: int | None = None) -> dict[str, object]:
+    def _fake_run(repo: Path, cmd: list[str], timeout: int | None = None) -> dict[str, object]:
         calls.append(cmd)
-        if "pytest" in cmd:
-            return {
-                "status": "failed",
-                "sandbox": "docker",
-                "sandbox_available": True,
-                "return_code": 1,
-                "duration_seconds": 0.2,
-                "output": "/usr/local/bin/python: No module named pytest\n",
-                "command": cmd,
-            }
         return {
-            "status": "passed",
+            "status": "failed",
             "sandbox": "docker",
             "sandbox_available": True,
-            "return_code": 0,
-            "duration_seconds": 0.3,
-            "output": "Ran 1 test in 0.001s\nOK\n",
+            "return_code": 1,
+            "duration_seconds": 0.01,
+            "output": "No module named pytest",
             "command": cmd,
         }
 
@@ -63,12 +47,12 @@ def test_testforge_docker_falls_back_to_unittest_when_pytest_missing(tmp_path: P
     ):
         report = TestForge(tmp_path).run(execute=True, sandbox="docker")
 
-    assert report["status"] == "passed"
-    assert report["warning"] is None
-    assert report["results"][0]["fallback_runner"] == "unittest"
-    assert len(calls) == 2
-    assert "unittest" in calls[1]
-
+    assert report["status"] == "failed"
+    assert len(report["results"]) == 1
+    assert report["results"][0]["command"] == calls[0]
+    assert calls[0][1:3] == ["-m", "pytest"]
+    assert "fallback_runner" not in report["results"][0]
+    assert len(calls) == 1
 
 def test_repair_benchmark_12_case_corpus_mock_mode() -> None:
     corpus = default_repair_corpus()
