@@ -1759,7 +1759,10 @@ def research_show(
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         typer.echo(f"Could not read research feed: {exc}", err=True)
         raise typer.Exit(code=2) from exc
-    record = next((item for item in payload.get("records", []) if item.get("id") == record_id), None)
+    record = next(
+        (item for item in payload.get("records", []) if item.get("id") == record_id),
+        None,
+    )
     if record is None:
         typer.echo(f"Research record not found: {record_id}", err=True)
         raise typer.Exit(code=2)
