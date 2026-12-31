@@ -17,14 +17,20 @@ from pathlib import Path
 from typing import Any
 
 PACKAGE_FEED_PATH = Path(__file__).with_name("research_feed.json")
-FEED_PATH = Path(os.environ.get("REPOFORGE_RESEARCH_FEED", "~/.repoforge/research_feed.json")).expanduser()
-FEED_MARKDOWN_PATH = Path(os.environ.get("REPOFORGE_RESEARCH_MARKDOWN", "~/.repoforge/research-feed.md")).expanduser()
+FEED_PATH = Path(
+    os.environ.get("REPOFORGE_RESEARCH_FEED", "~/.repoforge/research_feed.json")
+).expanduser()
+FEED_MARKDOWN_PATH = Path(
+    os.environ.get("REPOFORGE_RESEARCH_MARKDOWN", "~/.repoforge/research-feed.md")
+).expanduser()
 ATOM = "{http://www.w3.org/2005/Atom}"
 MAX_PER_CATEGORY = max(1, min(30, int(os.environ.get("REPOFORGE_RESEARCH_MAX_PER_CATEGORY", "10"))))
 USER_AGENT = "RepoForge-ResearchFeed/1.0 (https://github.com/Gitcoder12/RepoForge)"
 CATEGORIES: dict[str, tuple[str, ...]] = {
     "Repository-level software engineering agents": (
-        "software engineering agent", "repository-level coding agent", "agentic software engineering",
+        "software engineering agent",
+        "repository-level coding agent",
+        "agentic software engineering",
     ),
     "Automated program repair and code generation": (
         "automated program repair", "neural program repair", "code generation",
@@ -33,7 +39,9 @@ CATEGORIES: dict[str, tuple[str, ...]] = {
         "automated code review", "bug localization", "fault localization",
     ),
     "Software testing and test generation": (
-        "automated test generation", "unit test generation", "software testing large language models",
+        "automated test generation",
+        "unit test generation",
+        "software testing large language models",
     ),
     "Code intelligence and repository understanding": (
         "code search", "repository understanding", "program analysis",
@@ -147,14 +155,19 @@ def fetch_openalex(category: str, terms: tuple[str, ...]) -> list[dict[str, Any]
     params = urllib.parse.urlencode({
         "search": " ".join(terms), "per-page": str(MAX_PER_CATEGORY),
         "sort": "publication_date:desc",
-        "select": "id,doi,title,authorships,publication_date,primary_location,abstract_inverted_index,type",
+        "select": (
+            "id,doi,title,authorships,publication_date,primary_location,"
+            "abstract_inverted_index,type"
+        ),
     })
     payload = _json("https://api.openalex.org/works?" + params)
     records = []
     for item in payload.get("results", []):
         doi = normalize_doi(item.get("doi") or "")
         location = item.get("primary_location") or {}
-        url = location.get("landing_page_url") or (f"https://doi.org/{doi}" if doi else item.get("id", ""))
+        url = location.get("landing_page_url") or (
+            f"https://doi.org/{doi}" if doi else item.get("id", "")
+        )
         authors = [
             author.get("author", {}).get("display_name", "")
             for author in item.get("authorships", [])
@@ -265,14 +278,20 @@ def refresh_feed(*, feed_path: Path = FEED_PATH,
         if feed_path.is_file():
             previous = json.loads(feed_path.read_text(encoding="utf-8"))
             if previous.get("records"):
-                raise RuntimeError("All research providers failed or returned no records; previous feed preserved. "
-                                   + "; ".join(errors[:6]))
+                raise RuntimeError(
+                    "All research providers failed or returned no records; "
+                    "previous feed preserved. " + "; ".join(errors[:6])
+                )
         raise RuntimeError("No research records were discovered. " + "; ".join(errors[:6]))
     payload = {
         "schema_version": 1,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "sources": ["arXiv", "OpenAlex", "Crossref"],
-        "records": sorted(collected.values(), key=lambda item: (item["published"], item["title"]), reverse=True),
+        "records": sorted(
+            collected.values(),
+            key=lambda item: (item["published"], item["title"]),
+            reverse=True,
+        ),
         "provider_errors": errors,
     }
     feed_path.parent.mkdir(parents=True, exist_ok=True)
@@ -286,7 +305,13 @@ def refresh_feed(*, feed_path: Path = FEED_PATH,
 def load_feed(path: Path | None = None) -> dict[str, Any]:
     selected = path or (FEED_PATH if FEED_PATH.is_file() else PACKAGE_FEED_PATH)
     if not selected.is_file():
-        return {"schema_version": 1, "generated_at": "", "sources": [], "records": [], "provider_errors": []}
+        return {
+            "schema_version": 1,
+            "generated_at": "",
+            "sources": [],
+            "records": [],
+            "provider_errors": [],
+        }
     payload = json.loads(selected.read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or not isinstance(payload.get("records"), list):
         raise ValueError(f"Invalid RepoForge research feed: {selected}")
