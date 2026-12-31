@@ -30,12 +30,19 @@ REPO_FEED_SCHEMA_VERSION = 1
 
 CATEGORY_ORDER: tuple[str, ...] = (
     "AI, Agents & ML",
-    "Security & Defense",
+    "Databases & Data Engineering",
+    "Developer Tools & Infrastructure",
+    "Education & Learning",
+    "Games & Entertainment",
+    "Graphics, Design & Media",
+    "Mobile & Desktop Apps",
+    "Operating Systems & Networking",
+    "Programming Languages & Compilers",
+    "Robotics & Hardware",
+    "Science & Research",
+    "Security & Privacy",
+    "Web Development",
     "Emulators & Retro Systems",
-    "DevTools, CLI & Infrastructure",
-    "Systems, Hardware & Robotics",
-    "Web, Apps & Visualization",
-    "Learning, Notes & Reference",
     "General & Other",
 )
 
@@ -63,7 +70,7 @@ _CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
     (
-        "Security & Defense",
+        "Security & Privacy",
         (
             "security",
             "cyber",
@@ -85,7 +92,7 @@ _CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
     (
-        "Systems, Hardware & Robotics",
+        "Robotics & Hardware",
         (
             "robot",
             "pcb",
@@ -106,7 +113,7 @@ _CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
     (
-        "Learning, Notes & Reference",
+        "Education & Learning",
         (
             "-mastery",
             "mastery",
@@ -152,7 +159,7 @@ _CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
     (
-        "DevTools, CLI & Infrastructure",
+        "Developer Tools & Infrastructure",
         (
             "repoforge",
             "cli",
@@ -176,7 +183,7 @@ _CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
         ),
     ),
     (
-        "Web, Apps & Visualization",
+        "Web Development",
         (
             "web",
             "react",
@@ -207,12 +214,20 @@ _CATEGORY_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 # Bounded public GitHub search queries spanning small, medium, and large repos.
 DEFAULT_PUBLIC_QUERIES: tuple[tuple[str, str], ...] = (
-    ("AI, Agents & ML", "topic:ai-agents archived:false"),
-    ("Security & Defense", "topic:cybersecurity archived:false"),
-    ("Emulators & Retro Systems", "topic:emulator archived:false"),
-    ("DevTools, CLI & Infrastructure", "topic:developer-tools topic:cli archived:false"),
-    ("Systems, Hardware & Robotics", "topic:robotics archived:false"),
-    ("Web, Apps & Visualization", "topic:visualization stars:10..500 archived:false"),
+    ("AI, Agents & ML", "is:public archived:false topic:artificial-intelligence"),
+    ("Databases & Data Engineering", "is:public archived:false topic:database"),
+    ("Developer Tools & Infrastructure", "is:public archived:false topic:developer-tools"),
+    ("Education & Learning", "is:public archived:false topic:education"),
+    ("Games & Entertainment", "is:public archived:false topic:game"),
+    ("Graphics, Design & Media", "is:public archived:false topic:graphics"),
+    ("Mobile & Desktop Apps", "is:public archived:false topic:mobile"),
+    ("Operating Systems & Networking", "is:public archived:false topic:operating-system"),
+    ("Programming Languages & Compilers", "is:public archived:false topic:programming-language"),
+    ("Robotics & Hardware", "is:public archived:false topic:robotics"),
+    ("Science & Research", "is:public archived:false topic:science"),
+    ("Security & Privacy", "is:public archived:false topic:security"),
+    ("Web Development", "is:public archived:false topic:web"),
+    ("Emulators & Retro Systems", "is:public archived:false topic:emulator"),
 )
 
 
@@ -323,6 +338,10 @@ def collect_repo_feed(
             }
         )
         for row in result["repositories"]:
+            if row.get("private") is True or row.get("archived") is True:
+                continue
+            if str(row.get("visibility") or "public").casefold() != "public":
+                continue
             enriched = _enrich_feed_record(row, feed_scope="owner", category_hint=None)
             repos_by_key[enriched["key"]] = enriched
 
@@ -352,6 +371,10 @@ def collect_repo_feed(
             }
         )
         for row in result["repositories"]:
+            if row.get("private") is True or row.get("archived") is True:
+                continue
+            if str(row.get("visibility") or "public").casefold() != "public":
+                continue
             key = row["key"]
             if key in repos_by_key:
                 # Keep owner scope priority when a user's own repo also appears in search.
@@ -368,9 +391,7 @@ def collect_repo_feed(
             CATEGORY_ORDER.index(r["category"])
             if r["category"] in CATEGORY_ORDER
             else len(CATEGORY_ORDER),
-            0 if r["feed_scope"] == "owner" else 1,
-            -(r["stars"] or 0),
-            r["key"],
+            r["full_name"].casefold(),
         ),
     )
 
@@ -432,10 +453,11 @@ def render_repo_feed_markdown(payload: dict[str, Any]) -> str:
     size_counts = payload.get("size_tier_counts", {})
 
     lines: list[str] = [
-        "# RepoForge Live RepoFeed (Categorized Repository Catalogue)",
+        "# RepoForge Global GitHub RepoFeed",
         "",
         f"_Generated at `{generated_at}` | Total unique repositories: **{len(repos)}** "
-        f"(Owner repos: **{owner_count}**, Public discovery sample: **{public_count}**)_",
+        f"(Public repositories: **{public_count}**, "
+        f"optional public-owner additions: **{owner_count}**)_",
         "",
         "## Coverage & Provenance Note",
         "",
@@ -448,9 +470,10 @@ def render_repo_feed_markdown(payload: dict[str, Any]) -> str:
         )
     if public_count > 0 or partial:
         lines.append(
-            "- **Public GitHub discovery:** Bounded read-only GitHub Search API slices across "
-            "categories (`partial: true`). GitHub hosts hundreds of millions of repositories and "
-            'caps Search API results per query; use `repoforge repos "QUERY"` for custom searches.'
+            "- **Global public discovery:** Read-only GitHub Search API slices across technology "
+            "categories. Private and archived repositories are excluded. This is a broad discovery "
+            "sample, not a complete mirror of GitHub; Search API result and rate limits apply. "
+            'Use `repoforge repos "QUERY"` for focused searches.'
         )
     lines.extend(
         [
@@ -489,7 +512,10 @@ def render_repo_feed_markdown(payload: dict[str, Any]) -> str:
         lines.append(f"| [{cat}](#{anchor}) | {len(by_category[cat])} |")
 
     for cat in ordered_cats:
-        cat_repos = by_category[cat]
+        cat_repos = sorted(
+            by_category[cat],
+            key=lambda row: str(row.get("full_name") or row.get("key") or "").casefold(),
+        )
         lines.extend(
             [
                 "",
@@ -503,7 +529,7 @@ def render_repo_feed_markdown(payload: dict[str, Any]) -> str:
             full_name = _safe_md_cell(str(row.get("full_name") or row.get("key") or ""), limit=80)
             url = _normalize_https_url(row)
             repo_link = f"[{full_name}]({url})" if url else full_name
-            scope = "owner" if row.get("feed_scope") == "owner" else "public"
+            scope = "public"
             lang = _safe_md_cell(str(row.get("language") or "—"), limit=30)
             size_str = f"{_format_size(row.get('size_kb'))} ({row.get('size_tier', 'unknown')})"
             stars = row.get("stars")
