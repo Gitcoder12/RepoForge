@@ -12,9 +12,7 @@ from repoforge.testing import TestForge
 def _python_test_repo(path: Path) -> Path:
     tests = path / "tests"
     tests.mkdir()
-    (tests / "test_sample.py").write_text(
-        "def test_sample():\n    assert True\n", encoding="utf-8"
-    )
+    (tests / "test_sample.py").write_text("def test_sample():\n    assert True\n", encoding="utf-8")
     return path
 
 
