@@ -36,7 +36,11 @@ def graph_search(
     """Search indexed file paths and symbols without exposing source contents."""
     if not isinstance(query, str) or not query.strip():
         raise ValueError("query must be a non-empty string")
-    if isinstance(max_results, bool) or not isinstance(max_results, int) or not 1 <= max_results <= 200:
+    if (
+        isinstance(max_results, bool)
+        or not isinstance(max_results, int)
+        or not 1 <= max_results <= 200
+    ):
         raise ValueError("max_results must be an integer from 1 to 200")
     graph = RepoKnowledgeGraph(repo_path, max_files=max_files).build()
     needle = query.casefold()
