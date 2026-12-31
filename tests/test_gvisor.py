@@ -15,7 +15,9 @@ def test_gvisor_missing_runtime_fails_closed(monkeypatch):
     monkeypatch.setattr("repoforge.gvisor.shutil.which", lambda _: "/usr/bin/docker")
     monkeypatch.setattr(
         "repoforge.gvisor.subprocess.run",
-        lambda *args, **kwargs: subprocess.CompletedProcess(args[0], 0, stdout='{"runc":{}}', stderr=""),
+        lambda *args, **kwargs: subprocess.CompletedProcess(
+            args[0], 0, stdout='{"runc":{}}', stderr=""
+        ),
     )
     available, reason = GVisorSandbox.is_gvisor_available()
     assert available is False
