@@ -105,7 +105,7 @@ def test_classify_repository_maps_expected_categories():
     )
     assert (
         classify_repository({"name": "AttackWatch", "description": "Defensive log IDS"})
-        == "Security & Defense"
+        == "Security & Privacy"
     )
     assert (
         classify_repository({"name": "ARK", "description": "Alignment for Autonomous AI"})
@@ -113,11 +113,11 @@ def test_classify_repository_maps_expected_categories():
     )
     assert (
         classify_repository({"name": "RepoForge", "description": "Dev automation CLI"})
-        == "DevTools, CLI & Infrastructure"
+        == "Developer Tools & Infrastructure"
     )
     assert (
         classify_repository({"name": "Git-Mastery", "description": "Notes and practice"})
-        == "Learning, Notes & Reference"
+        == "Education & Learning"
     )
     assert (
         classify_repository({"name": "UnknownThing", "description": ""}, category_hint=None)
@@ -215,7 +215,7 @@ def test_collect_repo_feed_dedups_owner_over_public_and_handles_errors(monkeypat
         owners=["Gitcoder12"],
         public_queries=[
             ("Emulators & Retro Systems", "topic:emulator"),
-            ("Security & Defense", "broken"),
+            ("Security & Privacy", "broken"),
         ],
     )
     assert payload["total_repositories"] == 3
@@ -299,3 +299,80 @@ def test_save_load_and_cli_feed_offline_and_refresh(tmp_path, monkeypatch):
     )
     assert res_refresh.exit_code == 0, res_refresh.output
     assert '"total_in_feed": 1' in res_refresh.output
+
+
+def test_global_feed_queries_are_public_non_archived_and_broad():
+    assert len(repo_feed.DEFAULT_PUBLIC_QUERIES) >= 12
+    assert all(
+        "is:public" in query and "archived:false" in query
+        for _category, query in repo_feed.DEFAULT_PUBLIC_QUERIES
+    )
+    assert repo_feed.collect_repo_feed.__kwdefaults__["owners"] == ()
+
+
+def test_global_feed_excludes_private_archived_and_sorts_alphabetically(monkeypatch):
+    def fake_search(query, **_kwargs):
+        return {
+            "returned_count": 3,
+            "total_count_reported": 3,
+            "pages_fetched": 1,
+            "partial": False,
+            "repositories": [
+                {
+                    "key": "z/zulu",
+                    "full_name": "z/zulu",
+                    "name": "zulu",
+                    "owner": "z",
+                    "description": "",
+                    "html_url": "https://github.com/z/zulu",
+                    "visibility": "public",
+                    "private": False,
+                    "archived": False,
+                    "language": "Python",
+                    "size_kb": 1,
+                    "stars": 1,
+                    "topics": [],
+                    "source": "github-search-api",
+                },
+                {
+                    "key": "x/hidden",
+                    "full_name": "x/hidden",
+                    "name": "hidden",
+                    "owner": "x",
+                    "description": "",
+                    "html_url": "https://github.com/x/hidden",
+                    "visibility": "private",
+                    "private": True,
+                    "archived": False,
+                    "language": "Python",
+                    "size_kb": 1,
+                    "stars": 1,
+                    "topics": [],
+                    "source": "github-search-api",
+                },
+                {
+                    "key": "a/alpha",
+                    "full_name": "a/alpha",
+                    "name": "alpha",
+                    "owner": "a",
+                    "description": "",
+                    "html_url": "https://github.com/a/alpha",
+                    "visibility": "public",
+                    "private": False,
+                    "archived": True,
+                    "language": "Python",
+                    "size_kb": 1,
+                    "stars": 1,
+                    "topics": [],
+                    "source": "github-search-api",
+                },
+            ],
+        }
+
+    monkeypatch.setattr(repo_feed, "discover_github_repositories", fake_search)
+    payload = repo_feed.collect_repo_feed(
+        public_queries=[("General & Other", "is:public archived:false")]
+    )
+    assert [row["key"] for row in payload["repositories"]] == ["z/zulu"]
+    assert payload["owner_repositories"] == 0
+    assert payload["public_repositories"] == 1
