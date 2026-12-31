@@ -30,6 +30,7 @@ vault = ["keyring>=25.0"]
 repoforge = "repoforge.cli:app"
 repoforge-scan = "repoforge.scan_modes:main"
 repoforge-rag-mcp = "repoforge.rag.server:main"
+repoforge-graph-mcp = "repoforge.mcp_graph:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
