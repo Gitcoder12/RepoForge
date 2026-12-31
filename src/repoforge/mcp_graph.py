@@ -6,6 +6,7 @@ Install the optional MCP dependency group before starting this server:
 
 The server exposes bounded graph inspection only; it never edits repository files.
 """
+
 from __future__ import annotations
 
 import argparse
