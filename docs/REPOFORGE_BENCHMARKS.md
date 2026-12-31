@@ -41,7 +41,9 @@ repoforge repair-bench --model groq:openai/gpt-oss-120b --sandbox docker --seed 
 
 ---
 
-## 2. Live Docker TestForge Verification on Real `Gitcoder12` Repositories
+## 2. Historical Docker TestForge Runs on Real `Gitcoder12` Repositories
+
+The rows below record historical runs from the implementation that had an implicit `unittest` fallback. That fallback has since been removed; these rows are not evidence that the current runner supports fallback execution.
 
 Command:
 ```bash
@@ -50,7 +52,7 @@ repoforge test <repo_path> --execute --sandbox docker --sandbox-image python:3.1
 
 | Repository | Mode | Runner Used | Status | Duration | Notes |
 |---|---|---|---|---:|---|
-| `Asimov-Meter` | `execute_docker_sandbox` | `unittest` fallback | **passed** (`rc=0`) | `2.005s` | Zero host secrets, `--network=none` |
+| `Asimov-Meter` | `execute_docker_sandbox` | `unittest` (historical fallback; removed) | **passed** (`rc=0`) | `2.005s` | Zero host secrets, `--network=none` |
 | `AttackWatch` | `execute_docker_sandbox` | `unittest` fallback | **passed** (`rc=0`) | `1.255s` | Zero host secrets, `--network=none` |
 | `DeepMap` | `execute_docker_sandbox` | `unittest` fallback | **passed** (`rc=0`) | `0.916s` | Zero host secrets, `--network=none` |
 

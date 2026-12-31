@@ -643,18 +643,8 @@ class TestForge:
                     "cache_dir=/tmp/pytest_cache",
                 ]
             res = item_runner.run(self.repo_path, container_cmd, timeout=timeout)
-            if (
-                eco == "python"
-                and res.get("status") != "passed"
-                and "No module named pytest" in str(res.get("output") or "")
-            ):
-                unittest_cmd = (
-                    ["python", "-m", "unittest", "discover", "-s", "tests", "-v"]
-                    if (self.repo_path / "tests").is_dir()
-                    else ["python", "-m", "unittest", "discover", "-v"]
-                )
-                res = item_runner.run(self.repo_path, unittest_cmd, timeout=timeout)
-                res["fallback_runner"] = "unittest"
+            # Never switch test runners implicitly. A missing pytest dependency is a
+            # failed validation result, not permission to execute a different command.
             if (
                 eco == "make"
                 and any_suite_passed
