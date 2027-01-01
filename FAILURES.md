@@ -1,12 +1,12 @@
 # ARK + RepoForge — Central Failure & Gap Ledger
 
-**Last updated:** 2027-01-01 (`v3.0.0 Enlarged` — Gear 3)  
-**Release Train:** Gear 1 (`v1.0.0` Base) → Gear 2 (`v2.0.0` Hardened) → **Gear 3 (`v3.0.0` Enlarged)** → Gear 4 (`v4.0.0` Ability) → Gear 5 (`v5.0.0` Imagined)  
+**Last updated:** 2027-01-01 (`v3.0.0 Enlarged`)  
+**Release Train:** `v1.0.0` Base → `v2.0.0` Hardened → **`v3.0.0` Enlarged** → `v4.0.0` Ability → `v5.0.0` Imagined  
 **Rule:** Keep this ledger synchronized across `Gitcoder12/ARK` and `Gitcoder12/RepoForge`. Never hide a failure or mark a gap closed without a reproducible test, command, or external verification artifact.
 
 ---
 
-## 1. Active Gaps (Open — Gear 4 `v4.0.0 Ability` & Gear 5 `v5.0.0 Imagined`)
+## 1. Active Gaps (Open — `v4.0.0 Ability` & `v5.0.0 Imagined`)
 
 | ID | Repo | Area | Exact Failure / Gap | Current Evidence | Target |
 |---|---|---|---|---|---|
@@ -18,7 +18,7 @@
 
 ---
 
-## 2. Resolved Gaps in `v3.0.0 Enlarged` (Gear 3 — Verified by Tests & Live AI Runs)
+## 2. Resolved Gaps in `v3.0.0 Enlarged` (Verified by Tests & Live AI Runs)
 
 | ID | Repo | Area | Resolution & Verification |
 |---|---|---|---|
@@ -32,7 +32,7 @@
 
 ---
 
-## 3. Resolved Failures in `v2.0.0 Hardened` (Gear 2 — Retained History)
+## 3. Resolved Failures in `v2.0.0 Hardened` (Retained History)
 
 | ID | Repo | Stage | Failure Found | Fix & Verification |
 |---|---|---|---|---|

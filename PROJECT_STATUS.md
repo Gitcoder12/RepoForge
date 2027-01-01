@@ -2,7 +2,7 @@
 
 **Snapshot date:** 2027-01-01  
 **Package version:** `3.0.0`  
-**Release Train:** Gear 1 (`v1.0.0` Base) → Gear 2 (`v2.0.0` Hardened) → **Gear 3 (`v3.0.0` Enlarged)** → Gear 4 (`v4.0.0` Ability) → Gear 5 (`v5.0.0` Imagined)  
+**Release Train:** `v1.0.0` Base → `v2.0.0` Hardened → **`v3.0.0` Enlarged** → `v4.0.0` Ability → `v5.0.0` Imagined  
 **Active branch:** `feat/v3-enlarged-repoforge`
 
 ## Overview
@@ -32,7 +32,7 @@ RepoForge Omega `3.0.0 Enlarged` upgrades the Rust `forge-scanner` core to `v0.3
 | Clean Wheel Build (`pip wheel . --no-deps --no-build-isolation`) | **Passing (`repoforge-3.0.0-py3-none-any.whl`)** |
 | Cross-Platform ARK + RepoForge Smoke | **Passing (`ARK rank=95`, `RepoForge rank=92`, `fit_score=88`)** |
 
-## Honest Scope Boundaries & Open Gaps (Gear 4 `v4.0.0 Ability`)
+## Honest Scope Boundaries & Open Gaps (`v4.0.0 Ability`)
 
-- Live `gVisor` (`runsc`) execution verification on a real `runsc`-capable Linux host (`F-03` / ROADMAP #27) remains open for Gear 4 (`v4.0.0 Ability`).
+- Live `gVisor` (`runsc`) execution verification on a real `runsc`-capable Linux host (`F-03` / ROADMAP #27) remains open for `v4.0.0 Ability`.
 - The 24-task `V-06`/`V-08` solve suite proves bounded multi-class surgical repair on deterministic pre-registered tasks; real-world external large-repository benchmarks remain tracked in [FAILURES.md](FAILURES.md).
