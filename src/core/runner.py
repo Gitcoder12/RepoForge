@@ -3,71 +3,82 @@
 RepoForge CLI – Subcommands: improve, batch
 """
 
-import sys
-import json
 import argparse
 import datetime
+import json
 import logging
 from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import Any, Dict, Optional
 
 from dotenv import load_dotenv
-load_dotenv()
 
-# Setup structured logging (compliant with Agents.MD)
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
-logger = logging.getLogger("RepoForge")
-
-from .scanner import scan_repository
-from .reports.executive_summary import ExecutiveSummary
-from .reports.markdown_report import MarkdownReport
-from .reports.timeline import TimelineReport
+from .agents.architect_agent import ArchitectAgent
+from .agents.ci_cd_agent import CICDAgent
 
 # ---- Agents ----
 from .agents.coordinator import AgentCoordinator
-from .agents.architect_agent import ArchitectAgent
+from .agents.dependency_agent import DependencyAgent
+from .agents.documentation_agent import DocumentationAgent
+from .agents.linting_agent import LintingAgent
+from .agents.performance_agent import PerformanceAgent
+from .agents.review_agent import ReviewAgent
 from .agents.security_agent import SecurityAgent
 from .agents.testing_agent import TestingAgent
-from .agents.documentation_agent import DocumentationAgent
-from .agents.dependency_agent import DependencyAgent
-from .agents.performance_agent import PerformanceAgent
-from .agents.linting_agent import LintingAgent
-from .agents.ci_cd_agent import CICDAgent
-from .agents.review_agent import ReviewAgent
 
 # ---- Execution & Refinement ----
 from .execution.action_runner import ActionRunner
 from .refiner import Refiner
+from .reports.executive_summary import ExecutiveSummary
+from .reports.markdown_report import MarkdownReport
+from .reports.timeline import TimelineReport
+from .scanner import scan_repository
+
+load_dotenv()
+
+# Setup structured logging (compliant with Agents.MD)
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
+logger = logging.getLogger("RepoForge")
 
 # ---- Intelligence (fallbacks) ----
 try:
     from .intelligence.repository_health import analyze_repository_health
 except ImportError:
+
     def analyze_repository_health(scan_data):
         return {"health_score": 75, "issues": ["No tests found"]}
+
 
 try:
     from .intelligence.risk_assessor import assess_risk
 except ImportError:
+
     def assess_risk(scan_data, health):
         return {"risk": "medium", "factors": ["missing docs"]}
+
 
 try:
     from .intelligence.execution_plan import create_execution_plan
 except ImportError:
+
     def create_execution_plan(scan_data, health, risk):
         return {"actions": [], "estimated_time": "5 min"}
+
 
 try:
     from .plan_finalizer import PlanFinalizer
 except ImportError:
+
     class PlanFinalizer:
         def finalize(self, plan, *args, **kwargs):
             return plan
 
+
 try:
     from .validation.validator import Validator
 except ImportError:
+
     class Validator:
         def validate(self, repo_path, changes):
             return {"passed": True, "errors": []}
@@ -98,9 +109,15 @@ def call_flexible(obj, method_name, *args, **kwargs):
 
 
 class RepoForgeRunner:
-    def __init__(self, repo_path: str, output_dir: str = "reports",
-                 history_file: Optional[str] = None, dry_run: bool = True,
-                 provider: str = "openai", refine: bool = False):
+    def __init__(
+        self,
+        repo_path: str,
+        output_dir: str = "reports",
+        history_file: Optional[str] = None,
+        dry_run: bool = True,
+        provider: str = "openai",
+        refine: bool = False,
+    ):
         self.repo_path = repo_path
         self.output_dir = Path(output_dir)
         self.history_file = history_file
@@ -127,8 +144,15 @@ class RepoForgeRunner:
         logger.info("🤖 Running agent council...")
         coordinator = AgentCoordinator()
         agent_classes = [
-            ArchitectAgent, SecurityAgent, TestingAgent, DocumentationAgent,
-            DependencyAgent, PerformanceAgent, LintingAgent, CICDAgent, ReviewAgent
+            ArchitectAgent,
+            SecurityAgent,
+            TestingAgent,
+            DocumentationAgent,
+            DependencyAgent,
+            PerformanceAgent,
+            LintingAgent,
+            CICDAgent,
+            ReviewAgent,
         ]
         for agent_cls in agent_classes:
             try:
@@ -229,26 +253,29 @@ class RepoForgeRunner:
     def _generate_reports(self, report_data: Dict) -> None:
         self.output_dir.mkdir(parents=True, exist_ok=True)
         es = ExecutiveSummary(report_data)
-        (self.output_dir / "executive_summary.txt").write_text(es.generate_text(), encoding='utf-8')
+        (self.output_dir / "executive_summary.txt").write_text(es.generate_text(), encoding="utf-8")
         mr = MarkdownReport(report_data)
-        (self.output_dir / "report.md").write_text(mr.generate(), encoding='utf-8')
+        (self.output_dir / "report.md").write_text(mr.generate(), encoding="utf-8")
         if self.history_file:
             tr = TimelineReport(report_data, self.history_file)
-            (self.output_dir / "timeline.txt").write_text(tr.generate(), encoding='utf-8')
-            (self.output_dir / "history.json").write_text(json.dumps(report_data, indent=2, default=str), encoding='utf-8')
+            (self.output_dir / "timeline.txt").write_text(tr.generate(), encoding="utf-8")
+            (self.output_dir / "history.json").write_text(
+                json.dumps(report_data, indent=2, default=str), encoding="utf-8"
+            )
 
     def _save_raw_data(self) -> None:
         (self.output_dir / "scan_raw.json").write_text(
-            json.dumps(self.scan_data, indent=2, default=str), encoding='utf-8'
+            json.dumps(self.scan_data, indent=2, default=str), encoding="utf-8"
         )
         (self.output_dir / "pipeline_result.json").write_text(
-            json.dumps(self.final_report, indent=2, default=str), encoding='utf-8'
+            json.dumps(self.final_report, indent=2, default=str), encoding="utf-8"
         )
 
 
 # ---- BATCH RUNNER ----
 def run_batch(config_path: str, output_dir: str, dry_run: bool, provider: str, refine: bool):
     from .batch_runner import BatchRunner
+
     runner = BatchRunner(config_path, output_dir)
     runner.run()
     logger.info("✅ Batch complete.")
@@ -263,12 +290,16 @@ def main():
     improve_parser.add_argument("repo_path", help="Path to repository")
     improve_parser.add_argument("-o", "--output", default="reports", help="Output directory")
     improve_parser.add_argument("--history", help="History JSON file for timeline")
-    improve_parser.add_argument("--no-dry-run", action="store_true", help="Actually execute changes")
+    improve_parser.add_argument(
+        "--no-dry-run", action="store_true", help="Actually execute changes"
+    )
     improve_parser.add_argument("--refine", action="store_true", help="Run refinement pass")
     improve_parser.add_argument("--provider", default="openai", help="LLM provider")
 
     # batch command
-    batch_parser = subparsers.add_parser("batch", help="Improve multiple repositories from a JSON config")
+    batch_parser = subparsers.add_parser(
+        "batch", help="Improve multiple repositories from a JSON config"
+    )
     batch_parser.add_argument("config", help="JSON file with list of repo paths")
     batch_parser.add_argument("-o", "--output", default="batch_reports", help="Output directory")
     batch_parser.add_argument("--no-dry-run", action="store_true", help="Actually execute changes")
@@ -287,17 +318,22 @@ def main():
             refine=args.refine,
         )
         result = runner.run()
-        
+
         # Outputting final summary (allowed for CLI interfaces)
         print("\n📊 Final Summary:")
-        print(f"   Health: {result['healthy']} healthy, {result['stale']} stale, {result['critical']} critical")
+        print(
+            f"   Health: {result['healthy']} healthy, {result['stale']} stale, "
+            f"{result['critical']} critical"
+        )
         print(f"   Actions planned: {len(result.get('plan', {}).get('actions', []))}")
         print(f"   Actions executed: {len(result.get('execution_result', {}).get('executed', []))}")
-        if result.get('refinement_result'):
-            print(f"   Refinements executed: {len(result.get('refinement_result', {}).get('executed', []))}")
+        if result.get("refinement_result"):
+            refined = len(result.get("refinement_result", {}).get("executed", []))
+            print(f"   Refinements executed: {refined}")
 
     elif args.command == "batch":
         from .batch_runner import BatchRunner
+
         logger.info("Batch mode – make sure batch_runner is updated to accept flags.")
         runner = BatchRunner(args.config, args.output)
         runner.run()

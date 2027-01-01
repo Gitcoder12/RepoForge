@@ -23,11 +23,8 @@ class RetryEngine:
 
 
 if __name__ == "__main__":
-
     retry = RetryEngine()
 
-    print(retry.should_retry({
-        "success": False
-    }))
+    print(retry.should_retry({"success": False}))
 
     print(retry.retries())

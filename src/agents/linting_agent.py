@@ -1,5 +1,7 @@
-from typing import Dict, Any
+from typing import Any, Dict
+
 from .base_agent import BaseAgent
+
 
 class LintingAgent(BaseAgent):
     def __init__(self, provider: str = "openai", **kwargs):
@@ -11,6 +13,10 @@ class LintingAgent(BaseAgent):
             "Set up a linter (flake8, ESLint, golint, rustfmt)",
             "Apply consistent code formatting (Black, Prettier, gofmt)",
             "Add pre-commit hooks for linting",
-            "Use static type checkers (mypy, TypeScript)"
+            "Use static type checkers (mypy, TypeScript)",
         ]
-        return {"suggestions": suggestions, "confidence": 0.8, "summary": "Code quality improvements"}
+        return {
+            "suggestions": suggestions,
+            "confidence": 0.8,
+            "summary": "Code quality improvements",
+        }

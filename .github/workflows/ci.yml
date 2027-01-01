@@ -26,14 +26,18 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
-      - name: Lint canonical package and tests
-        run: ruff check src/repoforge tests
+      - name: Lint source and tests
+        run: ruff check src tests
       - name: Check formatting
         run: ruff format --check src/repoforge tests
       - name: Type-check integrity-critical modules (mypy)
         run: >-
           mypy --ignore-missing-imports
           src/repoforge/policy.py
+          src/repoforge/unified_policy.py
+          src/repoforge/bootstrap.py
+          src/repoforge/arsenal.py
+          src/repoforge/rust_bridge.py
           src/repoforge/plan_digest.py
           src/repoforge/audit_contract.py
           src/repoforge/ark_bridge.py
@@ -56,3 +60,15 @@ jobs:
           repoforge providers
           repoforge generate --help
           repoforge audit --help
+          repoforge bootstrap --help
+
+  rust:
+    name: rust (forge-scanner)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Rust workspace tests, build, and clippy
+        run: |
+          cargo test --workspace
+          cargo build --workspace
+          cargo clippy --workspace --all-targets -- -D warnings

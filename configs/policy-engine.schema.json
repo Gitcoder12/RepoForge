@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Gitcoder12/ARK/configs/policy-engine.schema.json",
+  "title": "ARK + RepoForge Unified Policy-as-Code Verdict Schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "checkpoint",
+    "decision",
+    "rule_id",
+    "reason",
+    "target",
+    "sequence",
+    "prev_hash",
+    "event_hash"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "checkpoint": {
+      "type": "string",
+      "enum": ["intent", "plan", "tool_call", "approval", "output"]
+    },
+    "decision": {
+      "type": "string",
+      "enum": ["ALLOW", "BLOCK", "REVIEW"]
+    },
+    "rule_id": { "type": "string", "minLength": 1 },
+    "reason": { "type": "string", "minLength": 1 },
+    "target": { "type": "string" },
+    "normalized_target": { "type": ["string", "null"] },
+    "sequence": { "type": "integer", "minimum": 1 },
+    "prev_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "event_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+  }
+}

@@ -2532,3 +2532,101 @@ def audit_gate(
     typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
     if not result["passed"]:
         raise typer.Exit(code=2)
+
+
+@app.command("bootstrap")
+def bootstrap_command(
+    repo_path: Path = typer.Argument(Path("."), help="Target repository directory to inspect."),
+    output: Path | None = typer.Option(
+        None, "--output", "-o", help="Optional path to write .bootstrap.json."
+    ),
+) -> None:
+    """V-07 / RF-05.x: Generate a read-only Rust-backed .bootstrap contract for a repository."""
+    from repoforge.bootstrap import generate_bootstrap_contract
+
+    try:
+        contract = generate_bootstrap_contract(repo_path, output_path=output)
+    except (FileNotFoundError, ValueError, OSError) as exc:
+        typer.echo(f"Bootstrap failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(contract, indent=2, sort_keys=True, ensure_ascii=False))
+
+
+@app.command("solve-bench")
+def solve_bench_command(
+    model: str = typer.Option(
+        "mock:reference",
+        "--model",
+        help=(
+            "Model spec ('deepseek:deepseek-chat', 'groq:openai/gpt-oss-120b', "
+            "or 'mock:reference')."
+        ),
+    ),
+    markdown: bool = typer.Option(
+        False, "--markdown", help="Print Markdown report instead of JSON."
+    ),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Optional output file path."),
+) -> None:
+    """V-06 / V-08: Run the 24-task multi-class solve benchmark and failure-taxonomy report."""
+    from repoforge.benchmarks.v3_solve_bench import (
+        render_solve_report_markdown,
+        run_v3_solve_benchmark,
+    )
+
+    report = run_v3_solve_benchmark(model_spec=model)
+    rendered = (
+        render_solve_report_markdown(report, command=f"repoforge solve-bench --model {model}")
+        if markdown
+        else json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+    )
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(rendered + "\n", encoding="utf-8")
+    typer.echo(rendered)
+
+
+@app.command("arsenal-promote")
+def arsenal_promote_command(
+    clearance_card: Path = typer.Argument(
+        ...,
+        exists=True,
+        dir_okay=False,
+        readable=True,
+        help="ARK SHA-256 Model Clearance Card JSON.",
+    ),
+    role: str = typer.Option("general", "--role", help="Arsenal role (planner, patcher, general)."),
+    allow_conditional: bool = typer.Option(
+        False, "--allow-conditional", help="Explicitly opt into promoting CONDITIONAL models."
+    ),
+    registry: Path = typer.Option(
+        Path("data/model_arsenal.json"), "--registry", help="Model Arsenal JSON file path."
+    ),
+) -> None:
+    """Verify an ARK Model Clearance Card and promote an approved model into RepoForge's Arsenal."""
+    from repoforge.arsenal import promote_model_from_clearance
+
+    try:
+        entry = promote_model_from_clearance(
+            clearance_card,
+            registry_path=registry,
+            role=role,
+            allow_conditional=allow_conditional,
+        )
+    except (ValueError, OSError, json.JSONDecodeError) as exc:
+        typer.echo(f"Arsenal promotion rejected: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(entry, indent=2, sort_keys=True, ensure_ascii=False))
+
+
+@app.command("arsenal-list")
+def arsenal_list_command(
+    registry: Path = typer.Option(
+        Path("data/model_arsenal.json"), "--registry", help="Model Arsenal JSON file path."
+    ),
+) -> None:
+    """List all active ARK-cleared AI models in RepoForge's Model Arsenal."""
+    from repoforge.arsenal import list_arsenal_models
+
+    typer.echo(
+        json.dumps(list_arsenal_models(registry), indent=2, sort_keys=True, ensure_ascii=False)
+    )

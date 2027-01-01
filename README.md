@@ -1,9 +1,16 @@
-# RepoForge Omega
+# RepoForge Omega (`v3.0.0 Enlarged`)
 
-**Repository engineering with evidence, bounded operations and explicit human control.**
-RepoForge inspects codebases, builds structural context, plans engineering work and supports narrowly approved actions. Its default stance is inspect first—not autonomous mutation by default.
+**Repository engineering with evidence, bounded operations, Rust speed, and explicit human control.**
+RepoForge inspects codebases, auto-generates read-only `.bootstrap` contracts in Rust, plans engineering work, enforces a unified 5-checkpoint Policy-as-Code boundary, and proves bounded fixes on real multi-class repositories with SHA-256 evidence bundles.
 
-> **Inspect → Index → Plan → Policy → Approval → Validate → Report**
+> **Inspect → Bootstrap (Rust) → Plan → Policy → Approval → Patch & Verify → Evidence Bundle**
+
+### `v3.0.0 Enlarged` Highlights (Verified Live Results)
+- **Live 24-Task Multi-Class AI Solve Benchmark (`V-06` / `V-08`):** `groq:qwen/qwen3.8-27b` solved **24/24 (100.0%)** across all four `V-01` classes (`python_only` 6/6, `multi_language` 6/6, `no_test_suite` 6/6, `monorepo` 6/6) with **100% Rust `.bootstrap` accuracy**, zero scope violations, and a verified `RF-07.3` SHA-256 bundle — see [v3_repoforge_solve_report.md](docs/reports/v3_repoforge_solve_report.md).
+- **Zero-`unsafe` Rust Core (`forge-scanner v0.3.0`):** Compiled binary powering fast scanning, `.bootstrap` contract generation, path-traversal policy checks, and SHA-256 tree hashing (13 Rust tests, 0 clippy pedantic warnings).
+- **Unified Policy-as-Code (`ROADMAP #25`):** Same 5-checkpoint fail-closed engine (`intent`, `plan`, `tool_call`, `approval`, `output`) and schema as `Gitcoder12/ARK`.
+- **Future-Model Arsenal Loop:** Any newly released AI model scanned by ARK emits a SHA-256 Clearance Card; `repoforge arsenal-promote` verifies it fail-closed before activating it in RepoForge (with DeepSeek, Groq, OpenAI, OpenRouter, local Ollama/vLLM, and optional Google Antigravity SDK / Gemini hooks).
+- **Verification:** `582` Python tests + `13` Rust tests, `0` ruff errors across the entire repo, `0` mypy errors on integrity-critical modules.
 
 ## Quickstart
 

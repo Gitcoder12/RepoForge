@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from typing import AsyncGenerator, Dict, Any, Optional
+from typing import Any, AsyncGenerator, Dict
 
 from .base import BaseProvider
 

@@ -27,23 +27,21 @@ Reporter
 """
 
 import os
-from typing import Dict, Any
+from typing import Any, Dict
 
-from repoforge.validator import RepoValidator
-from repoforge.git_manager import GitManager
-from repoforge.orchestrator import AIOrchestrator
-from repoforge.router import AIRouter
-from repoforge.action_runner import ActionRunner
 from repoforge.action_parser import ActionParser
+from repoforge.action_runner import ActionRunner
+from repoforge.git_manager import GitManager
+from repoforge.intelligence.intelligence_engine import IntelligenceEngine
+from repoforge.orchestrator import AIOrchestrator
+from repoforge.reporter import Reporter
+from repoforge.router import AIRouter
 from repoforge.scanner import RepoScanner
 from repoforge.strategist import AIStrategist
-from repoforge.reporter import Reporter
-
-from repoforge.intelligence.intelligence_engine import IntelligenceEngine
+from repoforge.validator import RepoValidator
 
 
 class WorkflowEngine:
-
     def __init__(
         self,
         repo_path: str,
@@ -51,40 +49,23 @@ class WorkflowEngine:
 
         self.repo_path = repo_path
 
-        self.scanner = RepoScanner(
-            repo_path
-        )
+        self.scanner = RepoScanner(repo_path)
 
-        self.intelligence = IntelligenceEngine(
-            repo_path
-        )
+        self.intelligence = IntelligenceEngine(repo_path)
 
         self.strategist = AIStrategist()
 
         self.ai = AIOrchestrator()
 
-        self.runner = ActionRunner(
-            repo_path
-        )
+        self.runner = ActionRunner(repo_path)
 
-        self.validator = RepoValidator(
-            repo_path
-        )
+        self.validator = RepoValidator(repo_path)
 
-        self.git = GitManager(
-            repo_path
-        )
+        self.git = GitManager(repo_path)
 
-        self.reporter = Reporter(
-            repo_path
-        )
+        self.reporter = Reporter(repo_path)
 
-
-
-    def normalize_scan(
-        self,
-        scan
-    ):
+    def normalize_scan(self, scan):
         # Accept ScanResult dataclass or dict
         if hasattr(scan, "to_dict"):
             scan = scan.to_dict()
@@ -106,112 +87,38 @@ class WorkflowEngine:
         scan["statistics"] = stats
         return scan
 
+    def normalize_intelligence(self, intelligence):
 
-
-    def normalize_intelligence(
-        self,
-        intelligence
-    ):
-
-        if not isinstance(
-            intelligence,
-            dict
-        ):
-
+        if not isinstance(intelligence, dict):
             intelligence = {}
 
         if "quality_score" not in intelligence:
+            quality = intelligence.get("quality", {})
 
-            quality = intelligence.get(
-                "quality",
-                {}
-            )
-
-            score = intelligence.get(
-                "score",
-                {}
-            )
+            score = intelligence.get("score", {})
 
             intelligence["quality_score"] = {
-
-                "score":
-
-                    score.get(
-                        "score",
-                        quality.get(
-                            "score",
-                            0
-                        )
-                    ),
-
-                "grade":
-
-                    score.get(
-                        "grade",
-                        quality.get(
-                            "grade",
-                            "N/A"
-                        )
-                    )
-
+                "score": score.get("score", quality.get("score", 0)),
+                "grade": score.get("grade", quality.get("grade", "N/A")),
             }
 
         return intelligence
 
+    def calculate_difficulty(self, scan):
 
+        stats = scan.get("statistics", {})
 
-    def calculate_difficulty(
-        self,
-        scan
-    ):
+        files = stats.get("files", 0)
 
-        stats = scan.get(
-            "statistics",
-            {}
-        )
-
-        files = stats.get(
-            "files",
-            0
-        )
-
-        lines = stats.get(
-            "lines",
-            0
-        )
+        lines = stats.get("lines", 0)
 
         if files > 2000 or lines > 300000:
-
-            return {
-
-                "level": "Extreme",
-
-                "reason":
-                    "Large enterprise repository"
-
-            }
+            return {"level": "Extreme", "reason": "Large enterprise repository"}
 
         if files > 500 or lines > 100000:
+            return {"level": "Hard", "reason": "Large repository"}
 
-            return {
-
-                "level": "Hard",
-
-                "reason":
-                    "Large repository"
-
-            }
-
-        return {
-
-            "level": "Normal",
-
-            "reason":
-                "Standard repository"
-
-        }
-
-
+        return {"level": "Normal", "reason": "Standard repository"}
 
     def execute(
         self,
@@ -220,30 +127,19 @@ class WorkflowEngine:
         fix_mode: bool = False,
     ) -> Dict[str, Any]:
 
-        result = {
-
-            "prompt": prompt,
-
-            "stages": {}
-
-        }
+        result = {"prompt": prompt, "stages": {}}
 
         # ============================================================
         # Scanner
         # ============================================================
 
-        scan = self.normalize_scan(
-
-            self.scanner.scan()
-
-        )
+        scan = self.normalize_scan(self.scanner.scan())
 
         result["stages"]["scan"] = scan
 
         # ============================================================
         # Smart Model Routing (best provider for this repo + task)
         # ============================================================
-        import os
         router = AIRouter()
         provider, reason = router.select(prompt=prompt, scan=scan)
         os.environ["REPOFORGE_PROVIDER"] = provider
@@ -257,13 +153,7 @@ class WorkflowEngine:
         # Intelligence
         # ============================================================
 
-        intelligence = self.normalize_intelligence(
-
-            self.intelligence.analyze(
-                scan
-            )
-
-        )
+        intelligence = self.normalize_intelligence(self.intelligence.analyze(scan))
 
         result["stages"]["intelligence"] = intelligence
 
@@ -271,9 +161,9 @@ class WorkflowEngine:
         # V4 DECISION LAYER
         # ============================================================
 
+        from repoforge.improvement_selector import ImprovementSelector
         from repoforge.issue_detector import IssueDetector
         from repoforge.priority_engine import PriorityEngine
-        from repoforge.improvement_selector import ImprovementSelector
 
         detector = IssueDetector()
         raw_issues = detector.detect(scan, intelligence)
@@ -285,11 +175,15 @@ class WorkflowEngine:
         selected_improvement = selector.select(ranked_issues)
 
         # Build multi-issue plan for engineering mode
-        plan_issues = selector.select_many(ranked_issues, limit=5) if hasattr(selector, "select_many") else (
-            [selected_improvement] if selected_improvement else []
+        plan_issues = (
+            selector.select_many(ranked_issues, limit=5)
+            if hasattr(selector, "select_many")
+            else ([selected_improvement] if selected_improvement else [])
         )
         if selected_improvement and selected_improvement not in plan_issues:
-            plan_issues = [selected_improvement] + [i for i in plan_issues if i is not selected_improvement]
+            plan_issues = [selected_improvement] + [
+                i for i in plan_issues if i is not selected_improvement
+            ]
 
         result["stages"]["v4_analysis"] = {
             "raw_issues": raw_issues,
@@ -304,7 +198,6 @@ class WorkflowEngine:
             for idx, iss in enumerate(plan_issues[:5], 1):
                 print(f"     {idx}. [{iss.get('type')}] {str(iss.get('description', ''))[:70]}")
 
-
         # ============================================================
         # V5 AGENT COORDINATOR + CONSENSUS + AUTO-SELECT
         # ============================================================
@@ -312,38 +205,41 @@ class WorkflowEngine:
         ENABLE_AGENTS = os.getenv("REPOFORGE_AGENTS", "false").lower() == "true"
 
         if ENABLE_AGENTS:
-
-            from repoforge.agents.coordinator import AgentCoordinator
-            from repoforge.agents.consensus import ConsensusEngine
             from repoforge.agents import (
                 ArchitectAgent,
-                SecurityAgent,
-                TestingAgent,
+                DependencyAgent,
+                DocumentationAgent,
                 PerformanceAgent,
                 ReviewAgent,
-                DocumentationAgent,
-                DependencyAgent
+                SecurityAgent,
+                TestingAgent,
             )
+            from repoforge.agents.consensus import ConsensusEngine
+            from repoforge.agents.coordinator import AgentCoordinator
 
             # Build agent context
             agent_context = {
                 "selected_improvement": selected_improvement,
                 "scan": scan,
                 "intelligence": intelligence,
-                "difficulty": self.calculate_difficulty(scan)  # computed below, but can be pre-calculated
+                "difficulty": self.calculate_difficulty(
+                    scan
+                ),  # computed below, but can be pre-calculated
             }
 
             # 1. Coordinator
             coordinator = AgentCoordinator()
-            coordinator.register_all([
-                ArchitectAgent(),
-                SecurityAgent(),
-                TestingAgent(),
-                PerformanceAgent(),
-                ReviewAgent(),
-                DocumentationAgent(),
-                DependencyAgent(),
-            ])
+            coordinator.register_all(
+                [
+                    ArchitectAgent(),
+                    SecurityAgent(),
+                    TestingAgent(),
+                    PerformanceAgent(),
+                    ReviewAgent(),
+                    DocumentationAgent(),
+                    DependencyAgent(),
+                ]
+            )
             coordinated = coordinator.run(agent_context)
 
             # 2. Consensus
@@ -361,13 +257,15 @@ class WorkflowEngine:
                     "agent": best_action["agent"],
                     "priority": best_action["priority"],
                     "score": best_action["score"],
-                    "rationale": f"Selected by consensus from agents: {', '.join(best_action['agent'])}",
+                    "rationale": (
+                        f"Selected by consensus from agents: {', '.join(best_action['agent'])}"
+                    ),
                 }
                 enhanced_plan = {
                     "original_improvement": None,  # V4 may have had one, but we override
                     "consensus_actions": selected_actions,
                     "all_suggestions": coordinated.get("findings", []),
-                    "summary": f"Consensus selected '{best_action['action']}' as top action."
+                    "summary": f"Consensus selected '{best_action['action']}' as top action.",
                 }
             else:
                 # No consensus actions – keep original (or None)
@@ -376,7 +274,7 @@ class WorkflowEngine:
                     "original_improvement": selected_improvement,
                     "consensus_actions": [],
                     "all_suggestions": coordinated.get("findings", []),
-                    "summary": "No consensus actions; using original improvement."
+                    "summary": "No consensus actions; using original improvement.",
                 }
 
             result["stages"]["v5_agents"] = {
@@ -388,34 +286,22 @@ class WorkflowEngine:
             }
 
         else:
-
             result["stages"]["v5_agents"] = {
                 "enabled": False,
-                "reason": "Agents disabled. Set REPOFORGE_AGENTS=true to enable."
+                "reason": "Agents disabled. Set REPOFORGE_AGENTS=true to enable.",
             }
 
         # ============================================================
         # FIX: expose quality score globally
         # ============================================================
 
-        result["quality_score"] = intelligence.get(
-
-            "quality_score",
-
-            {
-                "score": 0,
-                "grade": "N/A"
-            }
-
-        )
+        result["quality_score"] = intelligence.get("quality_score", {"score": 0, "grade": "N/A"})
 
         # ============================================================
         # Difficulty
         # ============================================================
 
-        difficulty = self.calculate_difficulty(
-            scan
-        )
+        difficulty = self.calculate_difficulty(scan)
 
         result["stages"]["difficulty"] = difficulty
 
@@ -424,46 +310,17 @@ class WorkflowEngine:
         # ============================================================
 
         plan = self.strategist.create_plan(
-
             prompt,
-
-            context={
-
-                "issues":
-                    scan.get(
-                        "issues",
-                        []
-                    ),
-
-                "security":
-                    scan.get(
-                        "security",
-                        []
-                    )
-
-            },
-
-            difficulty=difficulty
-
+            context={"issues": scan.get("issues", []), "security": scan.get("security", [])},
+            difficulty=difficulty,
         )
 
         result["stages"]["strategy"] = {
-
-            "mode":
-                plan.mode,
-
-            "roles":
-                plan.roles,
-
-            "discussion_rounds":
-                plan.discussion_rounds,
-
-            "review":
-                plan.review,
-
-            "parallel":
-                plan.parallel
-
+            "mode": plan.mode,
+            "roles": plan.roles,
+            "discussion_rounds": plan.discussion_rounds,
+            "review": plan.review,
+            "parallel": plan.parallel,
         }
 
         # ============================================================
@@ -480,7 +337,11 @@ class WorkflowEngine:
                     f"| Fix: {iss.get('recommendation')} "
                     f"| Location: {iss.get('location') or 'repo root'}"
                 )
-            issues_block = "\n".join(issue_lines) if issue_lines else "No ranked issues; improve based on user task only."
+            issues_block = (
+                "\n".join(issue_lines)
+                if issue_lines
+                else "No ranked issues; improve based on user task only."
+            )
             engineering_prompt = f"""{prompt}
 
 REPOFORGE AUDIT PLAN (fix these with small, safe file changes):
@@ -488,7 +349,8 @@ REPOFORGE AUDIT PLAN (fix these with small, safe file changes):
 
 Rules:
 - Prefer creating missing tests/, .github/workflows/ci.yml, LICENSE, or improving README sections.
-- Output ONLY a JSON array of actions: [{{"type":"create"|"modify","file":"relative/path","content":"...","reason":"..."}}]
+- Output ONLY a JSON array of actions:
+  [{{"type":"create"|"modify","file":"relative/path","content":"...","reason":"..."}}]
 - Keep changes minimal and high-value. Do not rewrite unrelated files.
 """
         else:
@@ -513,21 +375,11 @@ Rules:
         # Parse AI response
         # ============================================================
 
-        if isinstance(
-            ai_result,
-            dict
-        ):
-
-            response = ai_result.get(
-                "response",
-                ""
-            )
+        if isinstance(ai_result, dict):
+            response = ai_result.get("response", "")
 
         else:
-
-            response = str(
-                ai_result
-            )
+            response = str(ai_result)
 
         # ============================================================
         # Forge (Action Runner)
@@ -557,27 +409,10 @@ Rules:
 
         completed_actions = 0
 
-        if isinstance(
-            action_result,
-            dict
-        ):
+        if isinstance(action_result, dict):
+            completed_actions = action_result.get("completed", 0)
 
-            completed_actions = action_result.get(
-                "completed",
-                0
-            )
-
-        syntax_ok = (
-
-            validation.get(
-                "syntax",
-                {}
-            ).get(
-                "passed",
-                False
-            )
-
-        )
+        syntax_ok = validation.get("syntax", {}).get("passed", False)
 
         # Always create a Git checkpoint when we actually changed something.
         # Validation is advisory – strict failures no longer block the product promise.
@@ -607,8 +442,6 @@ Rules:
         # Reporter
         # ============================================================
 
-        result["stages"]["report"] = self.reporter.generate(
-            result
-        )
+        result["stages"]["report"] = self.reporter.generate(result)
 
         return result
