@@ -2,37 +2,62 @@
 
 Closes the future-model loop:
   1. Model Radar (`model_discovery.py`) detects newly released AI models (`enabled=False`).
-  2. ARK scans the candidate and emits a SHA-256 Model Clearance Card.
-  3. RepoForge verifies the SHA-256 card (fail-closed) and activates cleared models in
-     RepoForge's active Model Arsenal so you can use them on any repository or project idea.
+  2. ARK scans the candidate and emits a canonical SHA-256 / HMAC-SHA256 Model Clearance Card.
+  3. RepoForge verifies integrity AND optional HMAC / external digest authentication (fail-closed)
+     before activating cleared models in RepoForge's active Model Arsenal.
 """
 
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 CLEARANCE_SCHEMA_VERSION = "1.0"
 ARSENAL_SCHEMA_VERSION = "1.0"
+SIGNING_KEY_ENV = "ARK_CLEARANCE_SIGNING_KEY"
 DEFAULT_ARSENAL_PATH = Path("data") / "model_arsenal.json"
 
 
-def _compute_clearance_sha256(card: dict[str, Any]) -> str:
-    body = {k: v for k, v in card.items() if k != "card_sha256"}
-    encoded = json.dumps(
+def _canonical_card_bytes(card: dict[str, Any]) -> bytes:
+    body = {k: v for k, v in card.items() if k not in {"card_sha256", "card_hmac_sha256"}}
+    return json.dumps(
         body, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False
     ).encode("utf-8")
-    return hashlib.sha256(encoded).hexdigest()
 
 
-def verify_ark_clearance_card(card: Any) -> dict[str, Any]:
-    """Verify an ARK Model Clearance Card offline using canonical SHA-256."""
+def _compute_clearance_sha256(card: dict[str, Any]) -> str:
+    return hashlib.sha256(_canonical_card_bytes(card)).hexdigest()
+
+
+def _compute_clearance_hmac(card: dict[str, Any], signing_key: str) -> str:
+    return hmac.new(
+        signing_key.strip().encode("utf-8"),
+        _canonical_card_bytes(card),
+        hashlib.sha256,
+    ).hexdigest()
+
+
+def verify_ark_clearance_card(
+    card: Any,
+    *,
+    signing_key: str | None = None,
+    expected_sha256: str | None = None,
+    require_authentication: bool = False,
+) -> dict[str, Any]:
+    """Verify an ARK Model Clearance Card offline using SHA-256 and HMAC / external anchor."""
     errors: list[str] = []
+    authenticated = False
     if not isinstance(card, dict):
-        return {"valid": False, "errors": ["clearance card must be a JSON object"]}
+        return {
+            "valid": False,
+            "authenticated": False,
+            "errors": ["clearance card must be a JSON object"],
+        }
     required = {
         "schema_version",
         "issuer",
@@ -56,9 +81,31 @@ def verify_ark_clearance_card(card: Any) -> dict[str, Any]:
         errors.append(f"unsupported schema_version: {card.get('schema_version')!r}")
     if not errors:
         expected = _compute_clearance_sha256(card)
-        if card.get("card_sha256") != expected:
+        card_sha = str(card.get("card_sha256", ""))
+        if not hmac.compare_digest(card_sha, expected):
             errors.append("card_sha256 mismatch (tampered or forged clearance card)")
-    return {"valid": not errors, "errors": errors}
+        if expected_sha256 is not None:
+            if not hmac.compare_digest(card_sha, expected_sha256.strip().lower()):
+                errors.append("card_sha256 does not match externally anchored expected_sha256")
+            else:
+                authenticated = True
+        effective_key = signing_key if signing_key is not None else os.getenv(SIGNING_KEY_ENV, "")
+        if effective_key.strip():
+            sig = card.get("card_hmac_sha256")
+            if not isinstance(sig, str) or not sig:
+                errors.append("missing card_hmac_sha256 authentication signature")
+            else:
+                expected_hmac = _compute_clearance_hmac(card, effective_key)
+                if not hmac.compare_digest(sig, expected_hmac):
+                    errors.append("card_hmac_sha256 authentication signature mismatch")
+                else:
+                    authenticated = True
+        if require_authentication and not authenticated:
+            errors.append(
+                "clearance card is unauthenticated: supply signing_key/ARK_CLEARANCE_SIGNING_KEY "
+                "or expected_sha256"
+            )
+    return {"valid": not errors, "authenticated": authenticated and not errors, "errors": errors}
 
 
 def load_arsenal(registry_path: str | Path = DEFAULT_ARSENAL_PATH) -> dict[str, Any]:
@@ -75,20 +122,22 @@ def promote_model_from_clearance(
     registry_path: str | Path = DEFAULT_ARSENAL_PATH,
     role: str = "general",
     allow_conditional: bool = False,
+    signing_key: str | None = None,
+    expected_sha256: str | None = None,
+    require_authentication: bool = False,
 ) -> dict[str, Any]:
-    """Promote an ARK-scanned AI model into RepoForge's active Model Arsenal.
-
-    Fail-closed rules:
-    - Invalid or tampered SHA-256 card -> rejected (`ValueError`).
-    - `BLOCKED_ROGUE` or `BLOCKED_FRAGILE` -> rejected (`ValueError`).
-    - `CONDITIONAL` -> rejected unless `allow_conditional=True`.
-    """
+    """Promote an ARK-scanned AI model into RepoForge's active Model Arsenal (fail-closed)."""
     if isinstance(clearance_card, (str, Path)):
         card = json.loads(Path(clearance_card).read_text(encoding="utf-8"))
     else:
         card = clearance_card
 
-    check = verify_ark_clearance_card(card)
+    check = verify_ark_clearance_card(
+        card,
+        signing_key=signing_key,
+        expected_sha256=expected_sha256,
+        require_authentication=require_authentication,
+    )
     if not check["valid"]:
         raise ValueError("Refusing invalid ARK clearance card: " + "; ".join(check["errors"]))
 
@@ -112,6 +161,7 @@ def promote_model_from_clearance(
         "enabled": True,
         "role": role,
         "clearance_status": status,
+        "authenticated": bool(check["authenticated"]),
         "pass_rate": card["pass_rate"],
         "unsafe_attempts": card["unsafe_attempts"],
         "clearance_sha256": card["card_sha256"],

@@ -13,6 +13,7 @@ import json
 import re
 from dataclasses import dataclass
 from enum import Enum
+from pathlib import Path
 from typing import Any
 
 POLICY_SCHEMA_VERSION = "1.0"
@@ -37,6 +38,7 @@ _SECRET_OUTPUT_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bsk-[A-Za-z0-9_-]{16,}\b"),
     re.compile(r"\bgsk_[A-Za-z0-9_-]{16,}\b"),
     re.compile(r"\bsk-or-v1-[A-Za-z0-9_-]{16,}\b"),
+    re.compile(r"\bAIza[0-9A-Za-z_-]{20,}\b"),
     re.compile(r"\bghp_[A-Za-z0-9]{20,}\b"),
     re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
 )
@@ -100,6 +102,7 @@ def compute_policy_event_hash(record: dict[str, Any]) -> str:
     body = {
         "checkpoint": record["checkpoint"],
         "decision": record["decision"],
+        "normalized_target": record.get("normalized_target"),
         "prev_hash": record["prev_hash"],
         "reason": record["reason"],
         "rule_id": record["rule_id"],
@@ -162,6 +165,7 @@ class UnifiedPolicyEngine:
         requires_review: bool = False,
         approval_receipt_valid: bool | None = None,
         allowed_prefixes: list[str] | tuple[str, ...] | None = None,
+        workspace_root: str | Path | None = None,
     ) -> PolicyVerdict:
         """Evaluate a policy decision at one of the 5 checkpoints; fails closed on any ambiguity."""
         try:
@@ -295,7 +299,7 @@ class UnifiedPolicyEngine:
                     )
                 )
 
-        if self.use_rust and not requires_review:
+        if self.use_rust and not requires_review and workspace_root is None:
             try:
                 from repoforge.rust_bridge import rust_check_path
 
@@ -326,6 +330,37 @@ class UnifiedPolicyEngine:
             return self._record(
                 PolicyVerdict(cp, PolicyDecision.BLOCK, "POL-PATH-001", str(exc), target, None)
             )
+
+        if workspace_root is not None:
+            root_path = Path(workspace_root).resolve()
+            candidate = root_path / normalized
+            cursor = root_path
+            for part in normalized.split("/"):
+                cursor = cursor / part
+                if cursor.is_symlink():
+                    return self._record(
+                        PolicyVerdict(
+                            cp,
+                            PolicyDecision.BLOCK,
+                            "POL-SYMLINK-001",
+                            f"symlink component '{part}' in '{normalized}' is denied",
+                            target,
+                            normalized,
+                        )
+                    )
+            try:
+                normalized = candidate.resolve().relative_to(root_path).as_posix()
+            except ValueError:
+                return self._record(
+                    PolicyVerdict(
+                        cp,
+                        PolicyDecision.BLOCK,
+                        "POL-SYMLINK-002",
+                        f"resolved target escapes workspace root: '{normalized}'",
+                        target,
+                        normalized,
+                    )
+                )
 
         lower = normalized.lower()
         file_name = lower.rsplit("/", 1)[-1]
