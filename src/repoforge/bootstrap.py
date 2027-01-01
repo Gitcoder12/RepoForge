@@ -96,11 +96,34 @@ def _python_fallback_bootstrap(root: Path) -> dict[str, Any]:
         package_managers.add("pip")
         build_commands.append("python3 -m pip install -r requirements.txt")
 
-    has_pkg = (root / "package.json").is_file()
-    if has_pkg:
-        package_managers.add("npm")
-        build_commands.append("npm install")
-        test_commands.append("npm test")
+    pkg_path = root / "package.json"
+    if pkg_path.is_file():
+        has_pkg_test = False
+        try:
+            pkg_data = json.loads(pkg_path.read_text(encoding="utf-8"))
+            scripts = pkg_data.get("scripts") if isinstance(pkg_data, dict) else None
+            has_pkg_test = bool(
+                isinstance(scripts, dict)
+                and isinstance(scripts.get("test"), str)
+                and scripts["test"].strip()
+            )
+        except (OSError, json.JSONDecodeError):
+            has_pkg_test = False
+        if (root / "pnpm-lock.yaml").is_file():
+            package_managers.add("pnpm")
+            build_commands.append("pnpm install --frozen-lockfile")
+            if has_pkg_test:
+                test_commands.append("pnpm test")
+        elif (root / "yarn.lock").is_file():
+            package_managers.add("yarn")
+            build_commands.append("yarn install --frozen-lockfile")
+            if has_pkg_test:
+                test_commands.append("yarn test")
+        else:
+            package_managers.add("npm")
+            build_commands.append("npm install")
+            if has_pkg_test:
+                test_commands.append("npm test")
     if (root / "Cargo.toml").is_file():
         package_managers.add("cargo")
         build_commands.append("cargo build --workspace")
@@ -233,9 +256,10 @@ def generate_bootstrap_contract(
         contract = _python_fallback_bootstrap(root)
 
     validate_bootstrap_contract(contract)
+    result = {**contract, "engine": engine}
     if output_path is not None:
         out = Path(output_path)
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(contract, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
-    return {**contract, "engine": engine}
+    return result

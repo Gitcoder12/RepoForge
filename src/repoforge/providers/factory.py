@@ -278,3 +278,27 @@ class ProviderFactory:
             model=model or definition["model"],
             timeout=timeout,
         )
+
+    def get_from_arsenal(
+        self,
+        model_or_role: str | None = None,
+        *,
+        registry_path: str | Path | None = None,
+        timeout: float = 45.0,
+    ) -> OpenAICompatibleProvider:
+        """Instantiate an active ARK-cleared model from RepoForge's Model Arsenal."""
+        from repoforge.arsenal import DEFAULT_ARSENAL_PATH, resolve_arsenal_model
+
+        entry = resolve_arsenal_model(
+            model_or_role,
+            registry_path=registry_path if registry_path is not None else DEFAULT_ARSENAL_PATH,
+        )
+        if entry is None:
+            raise ProviderConfigurationError(
+                f"No active ARK-cleared arsenal model matched {model_or_role!r}."
+            )
+        return self.get(
+            str(entry["provider"]),
+            model=str(entry["model_id"]),
+            timeout=timeout,
+        )

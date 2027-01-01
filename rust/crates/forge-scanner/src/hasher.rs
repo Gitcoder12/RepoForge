@@ -1,7 +1,8 @@
 //! Deterministic SHA-256 hashing utilities for files, bytes, and repository trees.
 
 use sha2::{Digest, Sha256};
-use std::fs;
+use std::fs::{self, File};
+use std::io::{BufReader, Read};
 use std::path::Path;
 use walkdir::WalkDir;
 
@@ -22,22 +23,35 @@ pub fn sha256_str(data: &str) -> String {
     sha256_bytes(data.as_bytes())
 }
 
-/// Compute SHA-256 of a single file without following symlinks outside its bounds.
+/// Compute SHA-256 of a single file incrementally using bounded 8 KiB buffers.
 ///
 /// # Errors
-/// Returns `ScanError::Read` if the file cannot be read.
+/// Returns `ScanError::Read` if the file cannot be opened or read.
 pub fn sha256_file(path: impl AsRef<Path>) -> Result<String, ScanError> {
-    let bytes = fs::read(path.as_ref()).map_err(|e| ScanError::Read(e.to_string()))?;
-    Ok(sha256_bytes(&bytes))
+    let file = File::open(path.as_ref()).map_err(|e| ScanError::Read(e.to_string()))?;
+    let mut reader = BufReader::new(file);
+    let mut hasher = Sha256::new();
+    let mut buf = [0_u8; 8 * 1024];
+    loop {
+        let n = reader
+            .read(&mut buf)
+            .map_err(|e| ScanError::Read(e.to_string()))?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    Ok(bytes_to_hex(&hasher.finalize()))
 }
 
 /// Compute a deterministic SHA-256 digest over all non-ignored files in a repository tree.
 ///
-/// Returns `(tree_sha256, hashed_file_count)`.
+/// Streams every file incrementally (including files larger than `max_file_bytes`)
+/// so tree hashes are never silently partial. Returns `(tree_sha256, hashed_file_count)`.
 ///
 /// # Errors
 /// Returns `ScanError` if `root` is not a directory or traversal/read fails.
-pub fn sha256_tree(root: impl AsRef<Path>, max_file_bytes: u64) -> Result<(String, u64), ScanError> {
+pub fn sha256_tree(root: impl AsRef<Path>, _max_file_bytes: u64) -> Result<(String, u64), ScanError> {
     let root = root
         .as_ref()
         .canonicalize()
@@ -62,10 +76,7 @@ pub fn sha256_tree(root: impl AsRef<Path>, max_file_bytes: u64) -> Result<(Strin
         if !entry.file_type().is_file() || ignored_file(entry.path()) {
             continue;
         }
-        let metadata = fs::metadata(entry.path()).map_err(|e| ScanError::Metadata(e.to_string()))?;
-        if metadata.len() > max_file_bytes {
-            continue;
-        }
+        let _ = fs::metadata(entry.path()).map_err(|e| ScanError::Metadata(e.to_string()))?;
         let rel = entry
             .path()
             .strip_prefix(&root)

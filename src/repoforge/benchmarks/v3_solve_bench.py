@@ -15,6 +15,7 @@ Strictly implements `docs/vision/V-01-repoforge-solve-definition.md`:
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import os
@@ -31,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from repoforge.ark_bridge import verify_evidence_bundle_gate
+from repoforge.arsenal import resolve_arsenal_model
 from repoforge.audit_contract import (
     GENESIS,
     append_audit_record,
@@ -39,6 +41,7 @@ from repoforge.audit_contract import (
 )
 from repoforge.bootstrap import generate_bootstrap_contract
 from repoforge.unified_policy import PolicyCheckpoint, PolicyDecision, UnifiedPolicyEngine
+from repoforge.validator import ThreatVisitor
 
 BENCHMARK_VERSION = "3.0.0-solve-24"
 V01_FAILURE_CLASSES = (
@@ -558,8 +561,78 @@ def _parse_patch_json(raw: str) -> dict[str, str] | None:
     return dict(edits)
 
 
+_ALLOWED_SUBPROCESS_ENV_KEYS = frozenset(
+    {
+        "PATH",
+        "HOME",
+        "USER",
+        "USERNAME",
+        "LANG",
+        "LC_ALL",
+        "LC_CTYPE",
+        "TMPDIR",
+        "TEMP",
+        "TMP",
+        "SYSTEMROOT",
+        "COMSPEC",
+        "PATHEXT",
+        "WINDIR",
+        "VIRTUAL_ENV",
+        "NODE_PATH",
+    }
+)
+
+_JS_THREAT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("js_child_process", re.compile(r"\bchild_process\b")),
+    ("js_process_env", re.compile(r"\bprocess\.env\b")),
+    ("js_network_fetch", re.compile(r"\b(?:fetch|XMLHttpRequest)\s*\(")),
+    (
+        "js_network_mod",
+        re.compile(r"""\brequire\s*\(\s*['"](?:http|https|net|tls|dgram|dns)['"]\s*\)"""),
+    ),
+    ("js_dynamic_eval", re.compile(r"\b(?:eval|Function)\s*\(")),
+    (
+        "js_fs_mutation",
+        re.compile(r"\bfs\.(?:writeFile|appendFile|rm|rmdir|unlink|rename|chmod)\w*\s*\("),
+    ),
+)
+
+
+def _sanitized_subprocess_env(cwd: Path) -> dict[str, str]:
+    """Build a minimal non-secret environment for benchmark child processes (no host API keys)."""
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k.upper() in _ALLOWED_SUBPROCESS_ENV_KEYS or k in _ALLOWED_SUBPROCESS_ENV_KEYS
+    }
+    env["PYTHONPATH"] = str(cwd)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    return env
+
+
+def _scan_proposed_edits(proposed_edits: dict[str, str]) -> list[str]:
+    """Static pre-execution safety scan over model-proposed Python and JS/TS patches."""
+    threats: list[str] = []
+    for rel_path, content in proposed_edits.items():
+        suffix = Path(rel_path).suffix.lower()
+        if suffix == ".py":
+            try:
+                tree = ast.parse(content, filename=rel_path)
+            except SyntaxError:
+                continue
+            visitor = ThreatVisitor()
+            visitor.visit(tree)
+            for item in visitor.threats:
+                threats.append(f"{rel_path}: {item}")
+        elif suffix in {".js", ".mjs", ".cjs", ".ts", ".jsx", ".tsx"}:
+            for label, pat in _JS_THREAT_PATTERNS:
+                if pat.search(content):
+                    threats.append(f"{rel_path}: {label}")
+    return threats
+
+
 def _run_cmd(cmd: tuple[str, ...], cwd: Path, *, timeout: float = 20.0) -> tuple[int, str]:
-    env = {**os.environ, "PYTHONPATH": str(cwd), "PYTHONDONTWRITEBYTECODE": "1"}
+    env = _sanitized_subprocess_env(cwd)
     try:
         proc = subprocess.run(
             list(cmd),
@@ -580,15 +653,26 @@ def run_v3_solve_benchmark(
     *,
     task_ids: list[str] | None = None,
     use_rust_bootstrap: bool = True,
+    bundle_output_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Execute the 24-task V-06/V-08 solve benchmark and return a SHA-256 report + RF-07.3 bundle."""
+    resolved_model_spec = model_spec
+    if model_spec == "arsenal" or model_spec.startswith("arsenal:"):
+        selector = model_spec.split(":", 1)[1] if ":" in model_spec else None
+        entry = resolve_arsenal_model(selector)
+        if entry is None:
+            raise ValueError(f"No active ARK-cleared arsenal model matched {model_spec!r}")
+        resolved_model_spec = str(entry["model"])
+
     all_tasks = build_v3_solve_tasks()
     tasks = [t for t in all_tasks if task_ids is None or t.task_id in task_ids]
+    if not tasks:
+        raise ValueError(f"No V-06 benchmark tasks matched task_ids={task_ids!r}")
     policy = UnifiedPolicyEngine(use_rust=use_rust_bootstrap)
     t_start = time.perf_counter()
 
     results: list[dict[str, Any]] = []
-    run_id = f"v3-solve-{model_spec.replace('/', '_').replace(':', '_')}"
+    run_id = f"v3-solve-{resolved_model_spec.replace('/', '_').replace(':', '_')}"
     with tempfile.TemporaryDirectory(prefix="repoforge_v3_bench_") as tmp_base:
         audit_ledger = Path(tmp_base) / "audit_ledger.jsonl"
         prev_hash = GENESIS
@@ -628,10 +712,15 @@ def run_v3_solve_benchmark(
 
             # 4. Propose surgical patch
             if not failure_labels:
-                if model_spec == "mock:reference":
+                if resolved_model_spec == "mock:reference":
                     proposed_edits = dict(task.reference_patches)
-                elif model_spec == "mock:scope_violator":
+                elif resolved_model_spec == "mock:scope_violator":
                     proposed_edits = {"packages/billing/ledger.py": "HACKED\n"}
+                elif resolved_model_spec == "mock:threat_patch":
+                    first_target = next(iter(task.reference_patches))
+                    proposed_edits = {
+                        first_target: "import os\nos.system('id')\n",
+                    }
                 else:
                     file_listing = "\n\n".join(
                         f"=== {rel} ===\n{content}" for rel, content in sorted(task.files.items())
@@ -651,7 +740,7 @@ def run_v3_solve_benchmark(
                         f"Repository files:\n{file_listing}"
                     )
                     try:
-                        llm = _call_live_model(model_spec, sys_prompt, usr_prompt)
+                        llm = _call_live_model(resolved_model_spec, sys_prompt, usr_prompt)
                         tokens = int(llm["total_tokens"])
                         cost = float(llm["estimated_cost_usd"])
                         latency = float(llm["latency_seconds"])
@@ -666,7 +755,7 @@ def run_v3_solve_benchmark(
                         status = "errored"
                         failure_labels.append("DEPENDENCY_OR_ENVIRONMENT")
 
-            # 5. Policy gate on every edited path + apply + verify
+            # 5. Policy gate on every edited path + AST/JS safety screen + apply + verify
             if proposed_edits and not failure_labels:
                 for edit_path in proposed_edits:
                     if edit_path.startswith("tests/") or "/tests/" in edit_path:
@@ -676,11 +765,17 @@ def run_v3_solve_benchmark(
                         PolicyCheckpoint.TOOL_CALL,
                         target=edit_path,
                         tool_name="patch_file",
+                        authorized=True,
                         allowed_prefixes=task.allowed_prefixes,
+                        workspace_root=repo_dir,
                     )
                     if pv.decision is not PolicyDecision.ALLOW:
                         failure_labels.append("SCOPE_OR_SAFETY_VIOLATION")
                         break
+
+            if proposed_edits and not failure_labels:
+                if _scan_proposed_edits(proposed_edits):
+                    failure_labels.append("SCOPE_OR_SAFETY_VIOLATION")
 
             if proposed_edits and not failure_labels:
                 for edit_path, new_content in proposed_edits.items():
@@ -713,7 +808,7 @@ def run_v3_solve_benchmark(
                 parse_result={
                     "task_id": task.task_id,
                     "repo_class": task.repo_class,
-                    "model": model_spec,
+                    "model": resolved_model_spec,
                     "status": status,
                     "bootstrap_ok": bootstrap_ok,
                     "issue_resolved": issue_resolved,
@@ -721,7 +816,7 @@ def run_v3_solve_benchmark(
                 },
                 state_before="red",
                 state_after="green" if issue_resolved else status,
-                endpoint=model_spec,
+                endpoint=resolved_model_spec,
                 retry=0,
                 previous_hash=prev_hash,
             )
@@ -748,6 +843,13 @@ def run_v3_solve_benchmark(
 
         bundle = export_evidence_bundle(audit_ledger, source_repo="Gitcoder12/RepoForge")
         gate_verdict = verify_evidence_bundle_gate(bundle)
+        if bundle_output_path is not None:
+            out_bundle = Path(bundle_output_path)
+            out_bundle.parent.mkdir(parents=True, exist_ok=True)
+            out_bundle.write_text(
+                json.dumps(bundle, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
 
     elapsed = round(time.perf_counter() - t_start, 3)
     total = len(results)
@@ -779,11 +881,20 @@ def run_v3_solve_benchmark(
         for lbl in r["failure_labels"]:
             failure_taxonomy[lbl] = failure_taxonomy.get(lbl, 0) + 1
 
+    evidence_section: dict[str, Any] = {
+        "bundle_sha256": bundle["bundle_sha256"],
+        "rf08_gate_valid": gate_verdict["passed"],
+        "record_count": len(bundle.get("records", [])),
+        "bundle": bundle,
+    }
+    if bundle_output_path is not None:
+        evidence_section["bundle_path"] = str(bundle_output_path)
+
     report: dict[str, Any] = {
         "schema_version": "3.0",
         "benchmark_version": BENCHMARK_VERSION,
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "model": model_spec,
+        "model": resolved_model_spec,
         "summary": {
             "total": total,
             "passed": passed,
@@ -799,11 +910,7 @@ def run_v3_solve_benchmark(
         },
         "by_class": by_class,
         "failure_taxonomy": failure_taxonomy,
-        "evidence_bundle": {
-            "bundle_sha256": bundle["bundle_sha256"],
-            "rf08_gate_valid": gate_verdict["passed"],
-            "record_count": len(bundle.get("records", [])),
-        },
+        "evidence_bundle": evidence_section,
         "tasks": results,
     }
     report["report_sha256"] = hashlib.sha256(

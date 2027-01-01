@@ -35,6 +35,7 @@
     "workspace_members": { "type": "array", "items": { "type": "string" } },
     "manifests": { "type": "array", "items": { "type": "string" } },
     "reasons": { "type": "array", "items": { "type": "string" } },
-    "contract_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+    "contract_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "engine": { "type": "string", "enum": ["rust:forge-scanner", "python"] }
   }
 }

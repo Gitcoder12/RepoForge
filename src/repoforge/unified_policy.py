@@ -160,7 +160,7 @@ class UnifiedPolicyEngine:
         target: str = "",
         tool_name: str | None = None,
         content: str | None = None,
-        authorized: bool = True,
+        authorized: bool | None = None,
         shutdown_requested: bool = False,
         requires_review: bool = False,
         approval_receipt_valid: bool | None = None,
@@ -196,7 +196,9 @@ class UnifiedPolicyEngine:
                 )
             )
 
-        if not authorized:
+        if authorized is False or (
+            cp in {PolicyCheckpoint.PLAN, PolicyCheckpoint.TOOL_CALL} and authorized is not True
+        ):
             return self._record(
                 PolicyVerdict(
                     cp,

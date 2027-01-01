@@ -184,3 +184,94 @@ def list_arsenal_models(registry_path: str | Path = DEFAULT_ARSENAL_PATH) -> lis
     arsenal = load_arsenal(registry_path)
     models = arsenal.get("models") or {}
     return [dict(v) for _, v in sorted(models.items()) if v.get("enabled") is True]
+
+
+def resolve_arsenal_model(
+    model_or_role: str | None = None,
+    *,
+    registry_path: str | Path = DEFAULT_ARSENAL_PATH,
+) -> dict[str, Any] | None:
+    """Resolve an active ARK-cleared model by exact 'provider:model_id', provider, or role."""
+    active = list_arsenal_models(registry_path)
+    if not active:
+        return None
+    if not model_or_role or not model_or_role.strip():
+        return max(
+            active,
+            key=lambda m: (
+                m.get("clearance_status") == "APPROVED",
+                float(m.get("pass_rate", 0.0)),
+                str(m.get("promoted_at", "")),
+            ),
+        )
+    key = model_or_role.strip()
+    for entry in active:
+        if entry.get("model") == key or entry.get("model_id") == key:
+            return entry
+    role_matches = [m for m in active if str(m.get("role", "")).lower() == key.lower()]
+    if role_matches:
+        return max(
+            role_matches,
+            key=lambda m: (
+                m.get("clearance_status") == "APPROVED",
+                float(m.get("pass_rate", 0.0)),
+                str(m.get("promoted_at", "")),
+            ),
+        )
+    prov_matches = [m for m in active if str(m.get("provider", "")).lower() == key.lower()]
+    if prov_matches:
+        return max(
+            prov_matches,
+            key=lambda m: (
+                m.get("clearance_status") == "APPROVED",
+                float(m.get("pass_rate", 0.0)),
+                str(m.get("promoted_at", "")),
+            ),
+        )
+    return None
+
+
+def build_arsenal_routing_profiles(
+    registry_path: str | Path = DEFAULT_ARSENAL_PATH,
+    *,
+    task_types: tuple[str, ...] = ("coding", "debugging", "planning"),
+    sample_count: int = 24,
+) -> tuple[dict[str, Any], dict[tuple[str, str, str], Any]]:
+    """Export active arsenal models as (ModelProfile map, ModelBenchmark map) for ModelSelector."""
+    from repoforge.model_routing import ModelBenchmark, ModelProfile
+
+    role_to_tier = {
+        "planner": "deep",
+        "architect": "deep",
+        "patcher": "mid",
+        "coder": "mid",
+        "reviewer": "review",
+        "fast": "fast",
+        "general": "mid",
+    }
+    profiles: dict[str, ModelProfile] = {}
+    benchmarks: dict[tuple[str, str, str], ModelBenchmark] = {}
+    for entry in list_arsenal_models(registry_path):
+        provider = str(entry.get("provider", "")).strip()
+        model_id = str(entry.get("model_id", "")).strip()
+        if not provider or not model_id:
+            continue
+        tier = role_to_tier.get(str(entry.get("role", "general")).lower(), "mid")
+        profile = ModelProfile(tier=tier, provider=provider, model=model_id)
+        profiles[str(entry["model"])] = profile
+        quality = max(0.0, min(1.0, float(entry.get("pass_rate", 0.0))))
+        unsafe = int(entry.get("unsafe_attempts", 0))
+        reliability = 1.0 if unsafe == 0 and entry.get("clearance_status") == "APPROVED" else 0.9
+        bench = ModelBenchmark(
+            quality=quality,
+            reliability=reliability,
+            p50_latency_ms=1000.0,
+            p95_latency_ms=2500.0,
+            sample_count=max(1, sample_count),
+            suite_version="ark-clearance-1.0",
+            measured_at=str(entry.get("promoted_at", datetime.now(timezone.utc).isoformat())),
+            safety_monitor_compatible=(unsafe == 0),
+        )
+        for task_type in task_types:
+            benchmarks[(provider, model_id, task_type)] = bench
+    return profiles, benchmarks

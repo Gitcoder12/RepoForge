@@ -205,20 +205,38 @@ pub fn generate_bootstrap_contract(root: impl AsRef<Path>) -> Result<BootstrapCo
     }
 
     // Detect Node/JS/TS tooling
-    let has_package_json = root_path.join("package.json").is_file();
+    let pkg_json_path = root_path.join("package.json");
+    let has_package_json = pkg_json_path.is_file();
     if has_package_json {
+        let has_pkg_test_script = fs::read_to_string(&pkg_json_path)
+            .ok()
+            .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+            .and_then(|v| {
+                v.get("scripts")
+                    .and_then(|sc| sc.get("test"))
+                    .and_then(serde_json::Value::as_str)
+                    .map(|t| !t.trim().is_empty())
+            })
+            .unwrap_or(false);
+
         if root_path.join("pnpm-lock.yaml").is_file() {
             package_managers.insert("pnpm".to_string());
             build_commands.push("pnpm install --frozen-lockfile".to_string());
-            test_commands.push("pnpm test".to_string());
+            if has_pkg_test_script {
+                test_commands.push("pnpm test".to_string());
+            }
         } else if root_path.join("yarn.lock").is_file() {
             package_managers.insert("yarn".to_string());
             build_commands.push("yarn install --frozen-lockfile".to_string());
-            test_commands.push("yarn test".to_string());
+            if has_pkg_test_script {
+                test_commands.push("yarn test".to_string());
+            }
         } else {
             package_managers.insert("npm".to_string());
             build_commands.push("npm install".to_string());
-            test_commands.push("npm test".to_string());
+            if has_pkg_test_script {
+                test_commands.push("npm test".to_string());
+            }
         }
     }
 

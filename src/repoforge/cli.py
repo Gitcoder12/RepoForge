@@ -2223,6 +2223,7 @@ def models_command(
     timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
 ) -> None:
     """Search the local model catalogue; refresh from public sources only when requested."""
+    from repoforge.arsenal import list_arsenal_models
     from repoforge.model_discovery import discover_models, load_catalog, merge_catalog, save_catalog
 
     try:
@@ -2244,6 +2245,18 @@ def models_command(
                 ).casefold()
             )
         ]
+        arsenal_models = [
+            row
+            for row in list_arsenal_models()
+            if (not provider_value or str(row.get("provider", "")).casefold() == provider_value)
+            and (
+                not query_value
+                or query_value
+                in " ".join(
+                    str(row.get(field, "")) for field in ("provider", "model_id", "model", "role")
+                ).casefold()
+            )
+        ]
     except (OSError, ValueError, RuntimeError) as exc:
         typer.echo(f"Model catalogue operation failed safely: {exc}", err=True)
         raise typer.Exit(code=2) from exc
@@ -2251,8 +2264,10 @@ def models_command(
     report = {
         "catalog_total": len(records),
         "matching_count": len(matches),
+        "arsenal_total": len(arsenal_models),
         "refreshed": refresh,
         "models": matches,
+        "arsenal_models": arsenal_models,
     }
     typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
 
@@ -2558,14 +2573,19 @@ def solve_bench_command(
         "mock:reference",
         "--model",
         help=(
-            "Model spec ('deepseek:deepseek-chat', 'groq:openai/gpt-oss-120b', "
-            "or 'mock:reference')."
+            "Model spec ('deepseek:deepseek-chat', 'groq:qwen/qwen3.8-27b', "
+            "'arsenal[:role]', or 'mock:reference')."
         ),
     ),
     markdown: bool = typer.Option(
         False, "--markdown", help="Print Markdown report instead of JSON."
     ),
     output: Path | None = typer.Option(None, "--output", "-o", help="Optional output file path."),
+    bundle_out: Path | None = typer.Option(
+        None,
+        "--bundle-out",
+        help="Optional path to persist the verified RF-07.3 evidence bundle JSON.",
+    ),
 ) -> None:
     """V-06 / V-08: Run the 24-task multi-class solve benchmark and failure-taxonomy report."""
     from repoforge.benchmarks.v3_solve_bench import (
@@ -2573,7 +2593,7 @@ def solve_bench_command(
         run_v3_solve_benchmark,
     )
 
-    report = run_v3_solve_benchmark(model_spec=model)
+    report = run_v3_solve_benchmark(model_spec=model, bundle_output_path=bundle_out)
     rendered = (
         render_solve_report_markdown(report, command=f"repoforge solve-bench --model {model}")
         if markdown
@@ -2601,6 +2621,16 @@ def arsenal_promote_command(
     registry: Path = typer.Option(
         Path("data/model_arsenal.json"), "--registry", help="Model Arsenal JSON file path."
     ),
+    expected_sha256: str | None = typer.Option(
+        None,
+        "--expected-sha256",
+        help="Externally anchored SHA-256 digest of the clearance card for authentication.",
+    ),
+    require_auth: bool = typer.Option(
+        False,
+        "--require-auth",
+        help="Fail closed unless authenticated via ARK_CLEARANCE_SIGNING_KEY or --expected-sha256.",
+    ),
 ) -> None:
     """Verify an ARK Model Clearance Card and promote an approved model into RepoForge's Arsenal."""
     from repoforge.arsenal import promote_model_from_clearance
@@ -2611,6 +2641,8 @@ def arsenal_promote_command(
             registry_path=registry,
             role=role,
             allow_conditional=allow_conditional,
+            expected_sha256=expected_sha256,
+            require_authentication=require_auth,
         )
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         typer.echo(f"Arsenal promotion rejected: {exc}", err=True)
