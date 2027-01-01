@@ -2,10 +2,11 @@
 Agent Orchestrator – runs agents and collects results.
 """
 
-from typing import List, Dict, Any, Optional
 import logging
-from .blackboard import Blackboard
+from typing import Any, Dict, List, Optional
+
 from .agents.base_agent import BaseAgent
+from .blackboard import Blackboard
 
 logger = logging.getLogger(__name__)
 
@@ -62,5 +63,5 @@ class AgentOrchestrator:
             "agent_results": agent_results,
             "combined_suggestions": combined_suggestions,
             "average_confidence": avg_conf,
-            "blackboard": self.blackboard.all()
+            "blackboard": self.blackboard.all(),
         }

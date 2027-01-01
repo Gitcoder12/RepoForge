@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from typing import AsyncGenerator, Dict, Any, List, Optional
+from typing import Any, AsyncGenerator, Dict
 
 from .base import BaseProvider
 
@@ -14,6 +14,7 @@ class AnthropicProvider(BaseProvider):
     def _initialize(self):
         try:
             from anthropic import Anthropic
+
             key = self.api_key or os.getenv("ANTHROPIC_API_KEY")
             self.client = Anthropic(api_key=key or "sk-mock")
             self._models = self.config.get(

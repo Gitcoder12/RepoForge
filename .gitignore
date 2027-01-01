@@ -1,4 +1,4 @@
-﻿# Virtual environments
+# Virtual environments
 .venv/
 venv/
 env/
@@ -14,3 +14,12 @@ __pycache__/
 repoforge_reports/
 repoforge-report.json
 repoforge_report.json
+
+# Build and tool caches
+target/
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

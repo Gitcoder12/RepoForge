@@ -1,5 +1,7 @@
-from typing import Dict, Any
+from typing import Any, Dict
+
 from .base_agent import BaseAgent
+
 
 class ReviewAgent(BaseAgent):
     def __init__(self, provider: str = "openai", **kwargs):
@@ -12,6 +14,10 @@ class ReviewAgent(BaseAgent):
             "Create a PULL_REQUEST_TEMPLATE.md",
             "Add issue templates (bug report, feature request)",
             "Add CODE_OF_CONDUCT.md",
-            "Add a CHANGELOG.md"
+            "Add a CHANGELOG.md",
         ]
-        return {"suggestions": suggestions, "confidence": 0.7, "summary": "Community and review improvements"}
+        return {
+            "suggestions": suggestions,
+            "confidence": 0.7,
+            "summary": "Community and review improvements",
+        }

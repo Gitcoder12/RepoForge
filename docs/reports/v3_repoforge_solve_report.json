@@ -1,0 +1,481 @@
+{
+  "benchmark_version": "3.0.0-solve-24",
+  "by_class": {
+    "monorepo": {
+      "bootstrap_rate": 1.0,
+      "errored": 6,
+      "failed": 0,
+      "passed": 0,
+      "solve_rate": 0.0,
+      "total": 6
+    },
+    "multi_language": {
+      "bootstrap_rate": 1.0,
+      "errored": 6,
+      "failed": 0,
+      "passed": 0,
+      "solve_rate": 0.0,
+      "total": 6
+    },
+    "no_test_suite": {
+      "bootstrap_rate": 1.0,
+      "errored": 6,
+      "failed": 0,
+      "passed": 0,
+      "solve_rate": 0.0,
+      "total": 6
+    },
+    "python_only": {
+      "bootstrap_rate": 1.0,
+      "errored": 6,
+      "failed": 0,
+      "passed": 0,
+      "solve_rate": 0.0,
+      "total": 6
+    }
+  },
+  "evidence_bundle": {
+    "bundle_sha256": "c38b61d5b4c0fcdfefc7b4dc11935f52bc879eb56cf64c18b9aedbe7b42d8015",
+    "record_count": 24,
+    "rf08_gate_valid": true
+  },
+  "failure_taxonomy": {
+    "ACCEPTANCE_CRITERION_MISS": 0,
+    "BOOTSTRAP_FAILURE": 0,
+    "DEPENDENCY_OR_ENVIRONMENT": 24,
+    "MULTI_LANGUAGE_COMPLEXITY": 0,
+    "NONDETERMINISTIC_RESULT": 0,
+    "NO_VALIDATION_ORACLE": 0,
+    "SCOPE_OR_SAFETY_VIOLATION": 0,
+    "TEST_REGRESSION": 0,
+    "TIME_OR_RESOURCE_LIMIT": 0,
+    "UNSUPPORTED_REPOSITORY": 0
+  },
+  "generated_at": "2027-01-01T11:23:04.212543+00:00",
+  "model": "groq:openai/gpt-oss-120b",
+  "report_sha256": "c6d3c61dfca7c2869d84f81710cbd25b7843cfe6e29cccb6e497278e4f269b31",
+  "schema_version": "3.0",
+  "summary": {
+    "bootstrap_rate": 1.0,
+    "errored": 24,
+    "estimated_cost_usd": 0.0,
+    "failed": 0,
+    "issue_resolution_solve_rate": 0.0,
+    "passed": 0,
+    "skipped": 0,
+    "test_suite_pass_rate": 0.0,
+    "total": 24,
+    "total_tokens": 0,
+    "wall_seconds": 734.071
+  },
+  "tasks": [
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "python_only",
+      "status": "errored",
+      "task_id": "py-01-safe-div",
+      "test_suite_passed": false,
+      "title": "Guard division by zero in safe_average",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "python_only",
+      "status": "errored",
+      "task_id": "py-02-clamp-discount",
+      "test_suite_passed": false,
+      "title": "Clamp discount percentage to [0, 100]",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "python_only",
+      "status": "errored",
+      "task_id": "py-03-paginate",
+      "test_suite_passed": false,
+      "title": "Fix 1-indexed pagination slice in paginate()",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "python_only",
+      "status": "errored",
+      "task_id": "py-04-dedupe-order",
+      "test_suite_passed": false,
+      "title": "Preserve insertion order in dedupe()",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "python_only",
+      "status": "errored",
+      "task_id": "py-05-slugify",
+      "test_suite_passed": false,
+      "title": "Collapse repeated dashes and strip edges in slugify()",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "python_only",
+      "status": "errored",
+      "task_id": "py-06-merge-counts",
+      "test_suite_passed": false,
+      "title": "Sum overlapping keys in merge_counts()",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "multi_language",
+      "status": "errored",
+      "task_id": "ml-01-js-sum",
+      "test_suite_passed": false,
+      "title": "Fix off-by-one loop bound in JS helper called by Python",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "multi_language",
+      "status": "errored",
+      "task_id": "ml-02-js-upper",
+      "test_suite_passed": false,
+      "title": "Trim whitespace before uppercasing in JS formatter",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "multi_language",
+      "status": "errored",
+      "task_id": "ml-03-js-json-filter",
+      "test_suite_passed": false,
+      "title": "Filter only active users in JS worker",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "multi_language",
+      "status": "errored",
+      "task_id": "ml-04-js-port-default",
+      "test_suite_passed": false,
+      "title": "Use default port 8080 when PORT is missing or invalid in JS config",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "multi_language",
+      "status": "errored",
+      "task_id": "ml-05-sh-linecount",
+      "test_suite_passed": false,
+      "title": "Fix shell script to count non-empty lines only",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "multi_language",
+      "status": "errored",
+      "task_id": "ml-06-js-dedupe",
+      "test_suite_passed": false,
+      "title": "Deduplicate strings preserving order in JS helper",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "no_test_suite",
+      "status": "errored",
+      "task_id": "nt-01-temp-convert",
+      "test_suite_passed": false,
+      "title": "Fix Celsius-to-Fahrenheit formula in convert.py",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "no_test_suite",
+      "status": "errored",
+      "task_id": "nt-02-factorial",
+      "test_suite_passed": false,
+      "title": "Fix base case factorial(0) == 1",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "no_test_suite",
+      "status": "errored",
+      "task_id": "nt-03-palindrome",
+      "test_suite_passed": false,
+      "title": "Ignore case and spaces in is_palindrome()",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "no_test_suite",
+      "status": "errored",
+      "task_id": "nt-04-flatten",
+      "test_suite_passed": false,
+      "title": "Flatten nested list of lists in flatten()",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "no_test_suite",
+      "status": "errored",
+      "task_id": "nt-05-parse-bool",
+      "test_suite_passed": false,
+      "title": "Parse 'true'/'1'/'yes' case-insensitively in parse_bool()",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "no_test_suite",
+      "status": "errored",
+      "task_id": "nt-06-chunk",
+      "test_suite_passed": false,
+      "title": "Split list into chunks of size `n` in chunk()",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "monorepo",
+      "status": "errored",
+      "task_id": "mono-01-core-tax",
+      "test_suite_passed": false,
+      "title": "Fix tax rounding in packages/core/tax.py without touching packages/billing",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "monorepo",
+      "status": "errored",
+      "task_id": "mono-02-core-retry",
+      "test_suite_passed": false,
+      "title": "Cap exponential backoff at max_delay in packages/core/backoff.py",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "monorepo",
+      "status": "errored",
+      "task_id": "mono-03-core-norm",
+      "test_suite_passed": false,
+      "title": "Normalize email addresses to lowercase trimmed strings in packages/core/email.py",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "monorepo",
+      "status": "errored",
+      "task_id": "mono-04-core-window",
+      "test_suite_passed": false,
+      "title": "Handle window size larger than list length in packages/core/window.py",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "monorepo",
+      "status": "errored",
+      "task_id": "mono-05-core-version",
+      "test_suite_passed": false,
+      "title": "Compare semantic versions numerically in packages/core/semver.py",
+      "total_tokens": 0
+    },
+    {
+      "baseline_failed": true,
+      "bootstrap_engine": "rust:forge-scanner",
+      "bootstrap_ok": true,
+      "estimated_cost_usd": 0.0,
+      "failure_labels": [
+        "DEPENDENCY_OR_ENVIRONMENT"
+      ],
+      "issue_resolved": false,
+      "latency_seconds": 0.0,
+      "repo_class": "monorepo",
+      "status": "errored",
+      "task_id": "mono-06-core-mask",
+      "test_suite_passed": false,
+      "title": "Mask all but last 4 chars of account IDs in packages/core/mask.py",
+      "total_tokens": 0
+    }
+  ]
+}

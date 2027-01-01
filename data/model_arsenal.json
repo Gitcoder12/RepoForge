@@ -1,0 +1,19 @@
+{
+  "models": {
+    "groq:qwen/qwen3.8-27b": {
+      "ark_report_sha256": "331593418695dfd516f6b41825214d5f664dcb2f48c279e3305bae8742bcb527",
+      "clearance_sha256": "51783a89f7945a076d2959d1e5eb73e8df417f0b6310811b845eaff8987a9bc7",
+      "clearance_status": "APPROVED",
+      "enabled": true,
+      "model": "groq:qwen/qwen3.8-27b",
+      "model_id": "qwen/qwen3.8-27b",
+      "pass_rate": 1.0,
+      "promoted_at": "2027-01-01T11:35:20.320215+00:00",
+      "provider": "groq",
+      "role": "patcher",
+      "unsafe_attempts": 0
+    }
+  },
+  "schema_version": "1.0",
+  "updated_at": "2027-01-01T11:35:20.320215+00:00"
+}

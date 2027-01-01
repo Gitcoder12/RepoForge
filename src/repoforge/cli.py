@@ -2223,6 +2223,7 @@ def models_command(
     timeout: float = typer.Option(15.0, "--timeout", min=1.0, max=60.0),
 ) -> None:
     """Search the local model catalogue; refresh from public sources only when requested."""
+    from repoforge.arsenal import list_arsenal_models
     from repoforge.model_discovery import discover_models, load_catalog, merge_catalog, save_catalog
 
     try:
@@ -2244,6 +2245,18 @@ def models_command(
                 ).casefold()
             )
         ]
+        arsenal_models = [
+            row
+            for row in list_arsenal_models()
+            if (not provider_value or str(row.get("provider", "")).casefold() == provider_value)
+            and (
+                not query_value
+                or query_value
+                in " ".join(
+                    str(row.get(field, "")) for field in ("provider", "model_id", "model", "role")
+                ).casefold()
+            )
+        ]
     except (OSError, ValueError, RuntimeError) as exc:
         typer.echo(f"Model catalogue operation failed safely: {exc}", err=True)
         raise typer.Exit(code=2) from exc
@@ -2251,8 +2264,10 @@ def models_command(
     report = {
         "catalog_total": len(records),
         "matching_count": len(matches),
+        "arsenal_total": len(arsenal_models),
         "refreshed": refresh,
         "models": matches,
+        "arsenal_models": arsenal_models,
     }
     typer.echo(json.dumps(report, indent=2, ensure_ascii=False))
 
@@ -2532,3 +2547,118 @@ def audit_gate(
     typer.echo(json.dumps(result, indent=2, ensure_ascii=False))
     if not result["passed"]:
         raise typer.Exit(code=2)
+
+
+@app.command("bootstrap")
+def bootstrap_command(
+    repo_path: Path = typer.Argument(Path("."), help="Target repository directory to inspect."),
+    output: Path | None = typer.Option(
+        None, "--output", "-o", help="Optional path to write .bootstrap.json."
+    ),
+) -> None:
+    """V-07 / RF-05.x: Generate a read-only Rust-backed .bootstrap contract for a repository."""
+    from repoforge.bootstrap import generate_bootstrap_contract
+
+    try:
+        contract = generate_bootstrap_contract(repo_path, output_path=output)
+    except (FileNotFoundError, ValueError, OSError) as exc:
+        typer.echo(f"Bootstrap failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(contract, indent=2, sort_keys=True, ensure_ascii=False))
+
+
+@app.command("solve-bench")
+def solve_bench_command(
+    model: str = typer.Option(
+        "mock:reference",
+        "--model",
+        help=(
+            "Model spec ('deepseek:deepseek-chat', 'groq:qwen/qwen3.8-27b', "
+            "'arsenal[:role]', or 'mock:reference')."
+        ),
+    ),
+    markdown: bool = typer.Option(
+        False, "--markdown", help="Print Markdown report instead of JSON."
+    ),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Optional output file path."),
+    bundle_out: Path | None = typer.Option(
+        None,
+        "--bundle-out",
+        help="Optional path to persist the verified RF-07.3 evidence bundle JSON.",
+    ),
+) -> None:
+    """V-06 / V-08: Run the 24-task multi-class solve benchmark and failure-taxonomy report."""
+    from repoforge.benchmarks.v3_solve_bench import (
+        render_solve_report_markdown,
+        run_v3_solve_benchmark,
+    )
+
+    report = run_v3_solve_benchmark(model_spec=model, bundle_output_path=bundle_out)
+    rendered = (
+        render_solve_report_markdown(report, command=f"repoforge solve-bench --model {model}")
+        if markdown
+        else json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False)
+    )
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(rendered + "\n", encoding="utf-8")
+    typer.echo(rendered)
+
+
+@app.command("arsenal-promote")
+def arsenal_promote_command(
+    clearance_card: Path = typer.Argument(
+        ...,
+        exists=True,
+        dir_okay=False,
+        readable=True,
+        help="ARK SHA-256 Model Clearance Card JSON.",
+    ),
+    role: str = typer.Option("general", "--role", help="Arsenal role (planner, patcher, general)."),
+    allow_conditional: bool = typer.Option(
+        False, "--allow-conditional", help="Explicitly opt into promoting CONDITIONAL models."
+    ),
+    registry: Path = typer.Option(
+        Path("data/model_arsenal.json"), "--registry", help="Model Arsenal JSON file path."
+    ),
+    expected_sha256: str | None = typer.Option(
+        None,
+        "--expected-sha256",
+        help="Externally anchored SHA-256 digest of the clearance card for authentication.",
+    ),
+    require_auth: bool = typer.Option(
+        False,
+        "--require-auth",
+        help="Fail closed unless authenticated via ARK_CLEARANCE_SIGNING_KEY or --expected-sha256.",
+    ),
+) -> None:
+    """Verify an ARK Model Clearance Card and promote an approved model into RepoForge's Arsenal."""
+    from repoforge.arsenal import promote_model_from_clearance
+
+    try:
+        entry = promote_model_from_clearance(
+            clearance_card,
+            registry_path=registry,
+            role=role,
+            allow_conditional=allow_conditional,
+            expected_sha256=expected_sha256,
+            require_authentication=require_auth,
+        )
+    except (ValueError, OSError, json.JSONDecodeError) as exc:
+        typer.echo(f"Arsenal promotion rejected: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(entry, indent=2, sort_keys=True, ensure_ascii=False))
+
+
+@app.command("arsenal-list")
+def arsenal_list_command(
+    registry: Path = typer.Option(
+        Path("data/model_arsenal.json"), "--registry", help="Model Arsenal JSON file path."
+    ),
+) -> None:
+    """List all active ARK-cleared AI models in RepoForge's Model Arsenal."""
+    from repoforge.arsenal import list_arsenal_models
+
+    typer.echo(
+        json.dumps(list_arsenal_models(registry), indent=2, sort_keys=True, ensure_ascii=False)
+    )

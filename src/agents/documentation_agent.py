@@ -1,5 +1,7 @@
-from typing import Dict, Any
+from typing import Any, Dict
+
 from .base_agent import BaseAgent
+
 
 class DocumentationAgent(BaseAgent):
     def __init__(self, provider: str = "openai", **kwargs):
@@ -18,5 +20,13 @@ class DocumentationAgent(BaseAgent):
         if not metadata.get("has_ci_config"):
             suggestions.append("Add CI badge and documentation workflow")
         if not suggestions:
-            suggestions = ["Add API documentation", "Include code examples", "Add contribution guidelines"]
-        return {"suggestions": suggestions, "confidence": 0.9, "summary": "Documentation gaps identified"}
+            suggestions = [
+                "Add API documentation",
+                "Include code examples",
+                "Add contribution guidelines",
+            ]
+        return {
+            "suggestions": suggestions,
+            "confidence": 0.9,
+            "summary": "Documentation gaps identified",
+        }

@@ -1,5 +1,7 @@
-from typing import Dict, Any
+from typing import Any, Dict
+
 from .base_agent import BaseAgent
+
 
 class CICDAgent(BaseAgent):
     def __init__(self, provider: str = "openai", **kwargs):
@@ -7,7 +9,9 @@ class CICDAgent(BaseAgent):
         self.name = "CICDAgent"
 
     def run(self, context: Dict[str, Any]) -> Dict[str, Any]:
-        has_github_actions = context.get("scan", {}).get("metadata", {}).get("has_github_actions", False)
+        has_github_actions = (
+            context.get("scan", {}).get("metadata", {}).get("has_github_actions", False)
+        )
         suggestions = []
         if not has_github_actions:
             suggestions.append("Add GitHub Actions workflow for CI")

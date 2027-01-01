@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Gitcoder12/RepoForge/configs/bootstrap-contract.schema.json",
+  "title": "RepoForge V-07 .bootstrap Contract Schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "status",
+    "repo_class",
+    "primary_language",
+    "languages",
+    "package_managers",
+    "build_commands",
+    "test_commands",
+    "has_test_suite",
+    "workspace_members",
+    "manifests",
+    "reasons",
+    "contract_sha256"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "status": { "type": "string", "enum": ["ready", "ambiguous", "unsupported"] },
+    "repo_class": {
+      "type": "string",
+      "enum": ["python_only", "multi_language", "no_test_suite", "monorepo", "unsupported"]
+    },
+    "primary_language": { "type": ["string", "null"] },
+    "languages": { "type": "array", "items": { "type": "string" } },
+    "package_managers": { "type": "array", "items": { "type": "string" } },
+    "build_commands": { "type": "array", "items": { "type": "string" } },
+    "test_commands": { "type": "array", "items": { "type": "string" } },
+    "has_test_suite": { "type": "boolean" },
+    "workspace_members": { "type": "array", "items": { "type": "string" } },
+    "manifests": { "type": "array", "items": { "type": "string" } },
+    "reasons": { "type": "array", "items": { "type": "string" } },
+    "contract_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "engine": { "type": "string", "enum": ["rust:forge-scanner", "python"] }
+  }
+}

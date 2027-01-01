@@ -1,26 +1,31 @@
-//! Fast, read-only repository inventory scanning for RepoForge.
+//! Fast, read-only repository inventory scanning for `RepoForge`.
 //!
 //! The scanner never executes project code and never mutates the target repository.
 
+pub mod bootstrap;
+pub mod hasher;
+pub mod policy;
+
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
-const IGNORED_DIRS: &[&str] = &[
+pub(crate) const IGNORED_DIRS: &[&str] = &[
     ".git", ".hg", ".svn", "__pycache__", "node_modules", ".venv", "venv", "env",
     "target", "dist", "build", ".idea", ".vscode", ".pytest_cache", ".mypy_cache",
     ".tox", "coverage",
 ];
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LanguageStats {
     pub files: u64,
     pub bytes: u64,
     pub lines: u64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScanConfig {
     pub max_file_bytes: u64,
     pub follow_links: bool,
@@ -35,7 +40,7 @@ impl Default for ScanConfig {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScanReport {
     pub root: PathBuf,
     pub total_files: u64,
@@ -92,19 +97,36 @@ fn language_for(path: &Path) -> Option<&'static str> {
     }
 }
 
-fn ignored_file(path: &Path) -> bool {
-    let name = path.file_name().and_then(|v| v.to_str()).unwrap_or_default();
-    let lower = name.to_ascii_lowercase();
-    lower.ends_with(".pyc")
-        || lower.ends_with(".pyo")
-        || lower.ends_with(".so")
-        || lower.ends_with(".dll")
-        || lower.ends_with(".dylib")
-        || lower.ends_with(".exe")
-        || [".png", ".jpg", ".jpeg", ".gif", ".ico", ".mp4", ".mp3", ".wav", ".pdf", ".zip", ".tgz"]
-            .iter().any(|ext| lower.ends_with(ext))
+pub(crate) fn ignored_file(path: &Path) -> bool {
+    let Some(ext) = path.extension().and_then(|v| v.to_str()) else {
+        return false;
+    };
+    matches!(
+        ext.to_ascii_lowercase().as_str(),
+        "pyc"
+            | "pyo"
+            | "so"
+            | "dll"
+            | "dylib"
+            | "exe"
+            | "png"
+            | "jpg"
+            | "jpeg"
+            | "gif"
+            | "ico"
+            | "mp4"
+            | "mp3"
+            | "wav"
+            | "pdf"
+            | "zip"
+            | "tgz"
+    )
 }
 
+/// Scan a repository read-only and return file, byte, line, language, and manifest statistics.
+///
+/// # Errors
+/// Returns `ScanError` if `root` is not a directory or file traversal/read fails.
 pub fn scan_repository(root: impl AsRef<Path>, config: &ScanConfig) -> Result<ScanReport, ScanError> {
     let root = root.as_ref().canonicalize().map_err(|e| ScanError::Metadata(e.to_string()))?;
     if !root.is_dir() {
