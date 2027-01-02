@@ -42,6 +42,7 @@ jobs:
           src/repoforge/ability_modes.py
           src/repoforge/model_governor.py
           src/repoforge/external_workspace.py
+          src/repoforge/imagined_architect.py
           src/repoforge/plan_digest.py
           src/repoforge/audit_contract.py
           src/repoforge/ark_bridge.py
@@ -71,6 +72,7 @@ jobs:
           repoforge audit --help
           repoforge bootstrap --help
           repoforge external-plan --help
+          repoforge imagine --help
 
   rust:
     name: rust (forge-scanner)
