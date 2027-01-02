@@ -2699,3 +2699,59 @@ def governor_command(
 
     gov = ArsenalModelGovernor(registry_path=registry, max_run_cost_usd=max_cost)
     typer.echo(json.dumps(gov.report(), indent=2, sort_keys=True, ensure_ascii=False))
+
+
+@app.command("arsenal-sync-ark")
+def arsenal_sync_ark_command(
+    manifest: Path = typer.Argument(
+        ..., exists=True, dir_okay=False, readable=True, help="ARK v5 Frontier Manifest JSON."
+    ),
+    registry: Path = typer.Option(
+        Path("data/model_arsenal.json"), "--registry", help="Model Arsenal JSON file path."
+    ),
+    require_auth: bool = typer.Option(False, "--require-auth", help="Require HMAC auth."),
+    allow_conditional: bool = typer.Option(False, "--allow-conditional"),
+) -> None:
+    """v5 Imagined: Sync cleared future AI models from an ARK v5 Frontier Manifest."""
+    from repoforge.imagined_architect import sync_arsenal_from_ark_manifest
+
+    try:
+        res = sync_arsenal_from_ark_manifest(
+            manifest,
+            registry_path=registry,
+            require_authentication=require_auth,
+            allow_conditional=allow_conditional,
+        )
+    except (ValueError, OSError, json.JSONDecodeError) as exc:
+        typer.echo(f"ARK Frontier sync rejected: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(res, indent=2, sort_keys=True, ensure_ascii=False))
+
+
+@app.command("imagine")
+def imagine_command(
+    goal: str = typer.Argument(..., help="Project idea or upgrade goal."),
+    repo_path: Path | None = typer.Option(None, "--repo", help="Optional target repository."),
+    mode: str = typer.Option("power", "--mode", help="Ability mode: power, speed, or defense."),
+    depth: str | None = typer.Option(None, "--depth", help="Repair depth: full, half, partial."),
+    registry: Path = typer.Option(Path("data/model_arsenal.json"), "--registry"),
+    live: bool = typer.Option(False, "--live", help="Invoke live cleared model API."),
+    model: str | None = typer.Option(None, "--model", help="Optional explicit model override."),
+) -> None:
+    """v5 Imagined: Autonomous multi-model architecture & upgrade blueprint generator."""
+    from repoforge.imagined_architect import imagine_project_blueprint
+
+    try:
+        bp = imagine_project_blueprint(
+            goal,
+            repo_path=repo_path,
+            mode=mode,
+            repair_depth=depth,
+            registry_path=registry,
+            live=live,
+            model_override=model,
+        )
+    except (ValueError, RuntimeError, OSError) as exc:
+        typer.echo(f"Imagine failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(bp, indent=2, sort_keys=True, ensure_ascii=False))
