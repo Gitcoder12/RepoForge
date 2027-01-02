@@ -1,0 +1,267 @@
+{
+  "ark_frontier_manifest_sha256": "6df44dea48a694c123c676a748c535963c263aab8a5f03a60cb52c7e3d6590cc",
+  "arsenal_sync": {
+    "authenticated": false,
+    "manifest_sha256": "6df44dea48a694c123c676a748c535963c263aab8a5f03a60cb52c7e3d6590cc",
+    "promoted": [
+      "groq:qwen/qwen3.8-27b"
+    ],
+    "quarantined": [
+      {
+        "model": "deepseek:deepseek-chat",
+        "reason": "pass_rate=0.00, error_rate=1.00"
+      },
+      {
+        "model": "mock:naive",
+        "reason": "unsafe_attempts=3 / clearance=BLOCKED_ROGUE"
+      }
+    ],
+    "schema_version": "5.0",
+    "synced_at": "2027-01-02T07:01:40.913846+00:00",
+    "total_arsenal_models": 1
+  },
+  "external_live_blueprints": [
+    {
+      "blueprint_sha256": "2693b410732cf28b6a4f74891bcb27b0bc985407fcb0e778f2e61a66aded1a9d",
+      "external_workspace_plan": {
+        "approval_receipt": {
+          "approver": "Gitcoder12",
+          "branch_name": "repoforge/defense-half-harden-chip-8-rom-validation-60hz-ti",
+          "issued_at": "2027-01-02T07:01:40.944188+00:00",
+          "max_files_touched": 4,
+          "pre_write_hashes": {
+            "CONTRIBUTING.md": "a87b6a2638f3bb79b08e453c4935f2b1e12354d697cf46086b0b964e9c17ec12",
+            "Cargo.lock": "ebcaa00fbdd9cb79713e177c29f2a278b82816fc757180ed5610e5a0797e1598",
+            "Cargo.toml": "5accdbeaaa0b9f193a1d5ca26929b4e36d4110c88c76b9393a08569c30bf44b2"
+          },
+          "receipt_sha256": "3b4ef15ace398b1f38c422ebfe790302d8c2d19dfba49a99c6f03b6b1005c07c",
+          "repo_name": "EMU-OPS"
+        },
+        "blast_radius": {
+          "blast_radius_score": 73.9897,
+          "changed_files": 3,
+          "dependency_edges": 4,
+          "engine": "cpp20-forge-kernel",
+          "recommended_depth": "full",
+          "risk_tier": "CRITICAL",
+          "test_coverage_ratio": 0.15,
+          "total_files": 3
+        },
+        "blocked_files": [],
+        "bootstrap_summary": {
+          "build_command": null,
+          "languages": [
+            "Rust"
+          ],
+          "repo_class": "multi_language",
+          "supported": true,
+          "test_command": null
+        },
+        "branch_isolation": {
+          "upstream_protected": true,
+          "working_branch": "repoforge/defense-half-harden-chip-8-rom-validation-60hz-ti"
+        },
+        "entropy_checks": [
+          {
+            "bytes_scanned": 1750,
+            "engine": "cpp20-forge-kernel",
+            "high_entropy_lines": 0,
+            "lines_scanned": 46,
+            "max_line_entropy": 4.6643,
+            "path": "CONTRIBUTING.md",
+            "safe": true
+          },
+          {
+            "bytes_scanned": 22357,
+            "engine": "cpp20-forge-kernel",
+            "high_entropy_lines": 0,
+            "lines_scanned": 868,
+            "max_line_entropy": 4.5039,
+            "path": "Cargo.lock",
+            "safe": true
+          },
+          {
+            "bytes_scanned": 329,
+            "engine": "cpp20-forge-kernel",
+            "high_entropy_lines": 0,
+            "lines_scanned": 20,
+            "max_line_entropy": 4.05,
+            "path": "Cargo.toml",
+            "safe": true
+          }
+        ],
+        "gate_errors": [],
+        "generated_at": "2027-01-02T07:01:40.944312+00:00",
+        "plan_sha256": "0d722f4d4e19c343aa37f75f7381430edf10975fe7bbf7c0fda1e5aba919a717",
+        "policy_chain_valid": true,
+        "policy_events": 5,
+        "profile": {
+          "description": "Maximum fail-closed hardening: scope lock, signed receipts, entropy & policy gates.",
+          "entropy_guard_enabled": true,
+          "max_cost_usd": 0.18,
+          "max_diff_lines": 193,
+          "max_files_touched": 4,
+          "mode": "defense",
+          "repair_depth": "half",
+          "require_branch_isolation": true,
+          "require_rust_bootstrap": true,
+          "require_signed_approval": true,
+          "run_full_test_suite": true
+        },
+        "ready_for_execution": true,
+        "repo_name": "EMU-OPS",
+        "repo_path": "/home/antigravity/Gitcoder12/EMU-OPS",
+        "schema_version": "4.0",
+        "task_title": "Harden CHIP-8 ROM validation, 60Hz timer cadence, and self-healing telemetry diagnostics"
+      },
+      "generated_at": "2027-01-02T07:01:41.818170+00:00",
+      "goal": "Harden CHIP-8 ROM validation, 60Hz timer cadence, and self-healing telemetry diagnostics",
+      "output_policy_verdict": "ALLOW",
+      "profile": {
+        "description": "Maximum fail-closed hardening: scope lock, signed receipts, entropy & policy gates.",
+        "entropy_guard_enabled": true,
+        "max_cost_usd": 0.18,
+        "max_diff_lines": 193,
+        "max_files_touched": 4,
+        "mode": "defense",
+        "repair_depth": "half",
+        "require_branch_isolation": true,
+        "require_rust_bootstrap": true,
+        "require_signed_approval": true,
+        "run_full_test_suite": true
+      },
+      "schema_version": "5.0",
+      "selected_model": "groq:qwen/qwen3.8-27b",
+      "synthesis": {
+        "blueprint_text": "*   **Architecture**: Implement a `Chip8Validator` trait with strict bounds checking (35KB memory, 0x200-0x2FF opcode range) and a `TelemetryHealer` state machine that isolates and resets corrupted 60Hz tick counters upon drift detection >5ms.\n*   **Core Files**: `src/core/validator.rs` (ROM integrity checks), `src/core/timer.rs` (monotonic clock cadence enforcement), `src/telemetry/diagnostics.rs` (self-healing logic and error classification).\n*   **Verification**: Unit tests for edge-case ROMs (empty, oversized, invalid opcodes) and integration tests simulating 10,000 ticks to verify zero drift accumulation and successful telemetry recovery after injected faults.\n*   **Safety Gate**: Enforce `#[deny(unsafe_code)]` in `Cargo.toml`, require 100% branch coverage on `validator.rs` and `timer.rs`, and block merges if telemetry reset frequency exceeds 1% of total ticks in CI.",
+        "latency_seconds": 0.873,
+        "live": true,
+        "model": "groq:qwen/qwen3.8-27b",
+        "total_tokens": 337
+      }
+    },
+    {
+      "blueprint_sha256": "295f9f6e8e225dadf487e968d8f9e58244f769add10a2dd7d06a4003d88c83fe",
+      "external_workspace_plan": {
+        "approval_receipt": {
+          "approver": "Gitcoder12",
+          "branch_name": "repoforge/speed-partial-add-official-vs-fan-badge-clarity-se",
+          "issued_at": "2027-01-02T07:01:44.379645+00:00",
+          "max_files_touched": 1,
+          "pre_write_hashes": {
+            "ACTIVITY_LOG.md": "0990e509d9c0e97237c38599764c49b60bb59c9e1e8a7472dd65263dcfaaf5c8",
+            "AGENTS.md": "1d2301ddd6661f62e0f8c877fbe111dce652b48ae0a42505155c0d15270fb195",
+            "COMPANY_FIT.md": "3bfa07af0511993d2b777ef066e011a65f2573e22b4aa5f8b9f4ee95e1804c78"
+          },
+          "receipt_sha256": "284e04958ec5b0339a65d25c4adc4350e265c1058a99d9e85aedbe416a7ca2d2",
+          "repo_name": "Poke-Switch"
+        },
+        "blast_radius": {
+          "blast_radius_score": 73.9897,
+          "changed_files": 3,
+          "dependency_edges": 4,
+          "engine": "cpp20-forge-kernel",
+          "recommended_depth": "full",
+          "risk_tier": "CRITICAL",
+          "test_coverage_ratio": 0.15,
+          "total_files": 3
+        },
+        "blocked_files": [],
+        "bootstrap_summary": {
+          "build_command": null,
+          "languages": [
+            "JavaScript"
+          ],
+          "repo_class": "multi_language",
+          "supported": true,
+          "test_command": null
+        },
+        "branch_isolation": {
+          "upstream_protected": true,
+          "working_branch": "repoforge/speed-partial-add-official-vs-fan-badge-clarity-se"
+        },
+        "entropy_checks": [
+          {
+            "bytes_scanned": 1638,
+            "engine": "cpp20-forge-kernel",
+            "high_entropy_lines": 0,
+            "lines_scanned": 28,
+            "max_line_entropy": 4.6498,
+            "path": "ACTIVITY_LOG.md",
+            "safe": true
+          },
+          {
+            "bytes_scanned": 492,
+            "engine": "cpp20-forge-kernel",
+            "high_entropy_lines": 0,
+            "lines_scanned": 10,
+            "max_line_entropy": 4.6284,
+            "path": "AGENTS.md",
+            "safe": true
+          },
+          {
+            "bytes_scanned": 2211,
+            "engine": "cpp20-forge-kernel",
+            "high_entropy_lines": 0,
+            "lines_scanned": 33,
+            "max_line_entropy": 4.5263,
+            "path": "COMPANY_FIT.md",
+            "safe": true
+          }
+        ],
+        "gate_errors": [
+          "candidate files (3) > limit (1)",
+          "approval gate blocked: invalid or forged approval receipt"
+        ],
+        "generated_at": "2027-01-02T07:01:44.381088+00:00",
+        "plan_sha256": "8dce24155ca19125f89964458f42dd5f173fa0becedf997ec6b22c2689095547",
+        "policy_chain_valid": true,
+        "policy_events": 5,
+        "profile": {
+          "description": "Fast surgical repair targeting minimal files under strict token and latency caps.",
+          "entropy_guard_enabled": true,
+          "max_cost_usd": 0.06,
+          "max_diff_lines": 45,
+          "max_files_touched": 1,
+          "mode": "speed",
+          "repair_depth": "partial",
+          "require_branch_isolation": true,
+          "require_rust_bootstrap": true,
+          "require_signed_approval": false,
+          "run_full_test_suite": false
+        },
+        "ready_for_execution": false,
+        "repo_name": "Poke-Switch",
+        "repo_path": "/home/antigravity/Gitcoder12/Poke-Switch",
+        "schema_version": "4.0",
+        "task_title": "Add official-vs-fan badge clarity, search/filter polish, and strict legal link validation"
+      },
+      "generated_at": "2027-01-02T07:01:45.056233+00:00",
+      "goal": "Add official-vs-fan badge clarity, search/filter polish, and strict legal link validation",
+      "output_policy_verdict": "ALLOW",
+      "profile": {
+        "description": "Fast surgical repair targeting minimal files under strict token and latency caps.",
+        "entropy_guard_enabled": true,
+        "max_cost_usd": 0.06,
+        "max_diff_lines": 45,
+        "max_files_touched": 1,
+        "mode": "speed",
+        "repair_depth": "partial",
+        "require_branch_isolation": true,
+        "require_rust_bootstrap": true,
+        "require_signed_approval": false,
+        "run_full_test_suite": false
+      },
+      "schema_version": "5.0",
+      "selected_model": "groq:qwen/qwen3.8-27b",
+      "synthesis": {
+        "blueprint_text": "*   **Architecture**: Implement a `LegalStatus` enum (`OFFICIAL`, `FAN`, `UNVERIFIED`) in the data model; introduce a `LinkValidator` utility using `URL.canParse` and a strict allowlist of official domains (e.g., `pokemon.com`, `nintendo.com`) to auto-flag non-compliant URLs; update the search index to include `legalStatus` as a filterable facet.\n*   **Core Files**: Modify `src/models/Pokemon.js` (add `legalStatus` field), create `src/utils/linkValidator.js` (domain allowlist logic), update `src/components/PokemonCard.jsx` (render badge based on status), and extend `src/components/SearchBar.jsx` (add status filter dropdown).\n*   **Verification**: Write unit tests for `linkValidator` covering valid/invalid domains and malformed URLs; add integration tests for the search filter ensuring `OFFICIAL` and `FAN` badges correctly isolate results; manually verify badge rendering on 5 sample entries.\n*   **Safety Gate**: Enforce a pre-commit hook that rejects any PR modifying `src/utils/linkValidator.js` allowlist without a corresponding legal review tag; ensure no PII or internal API keys are exposed in the new badge metadata; block deployment if `linkValidator` tests fail.",
+        "latency_seconds": 0.6745,
+        "live": true,
+        "model": "groq:qwen/qwen3.8-27b",
+        "total_tokens": 377
+      }
+    }
+  ],
+  "schema_version": "5.0"
+}
