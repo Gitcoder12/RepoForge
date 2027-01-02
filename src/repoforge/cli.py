@@ -2662,3 +2662,40 @@ def arsenal_list_command(
     typer.echo(
         json.dumps(list_arsenal_models(registry), indent=2, sort_keys=True, ensure_ascii=False)
     )
+
+
+@app.command("external-plan")
+def external_plan_command(
+    repo_path: Path = typer.Argument(
+        ..., exists=True, file_okay=False, help="Target repo directory."
+    ),
+    task: str = typer.Option(..., "--task", "-t", help="Task or issue title."),
+    mode: str = typer.Option("defense", "--mode", help="Ability mode: power, speed, or defense."),
+    depth: str | None = typer.Option(None, "--depth", help="Repair depth: full, half, or partial."),
+    approver: str = typer.Option("Gitcoder12", "--approver", help="Approver identifier."),
+) -> None:
+    """v4 Ability: Build a branch-isolated, C++20-guarded plan for any external repository."""
+    from repoforge.external_workspace import build_external_repo_plan
+
+    try:
+        plan = build_external_repo_plan(
+            repo_path, task_title=task, mode=mode, repair_depth=depth, approver=approver
+        )
+    except (ValueError, OSError) as exc:
+        typer.echo(f"External plan failed: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
+    typer.echo(json.dumps(plan, indent=2, sort_keys=True, ensure_ascii=False))
+
+
+@app.command("governor")
+def governor_command(
+    registry: Path = typer.Option(
+        Path("data/model_arsenal.json"), "--registry", help="Model Arsenal JSON file path."
+    ),
+    max_cost: float = typer.Option(0.40, "--max-cost", help="Max USD budget per run."),
+) -> None:
+    """v4 Ability: Inspect RepoForge Arsenal health, active selections, and quarantines."""
+    from repoforge.model_governor import ArsenalModelGovernor
+
+    gov = ArsenalModelGovernor(registry_path=registry, max_run_cost_usd=max_cost)
+    typer.echo(json.dumps(gov.report(), indent=2, sort_keys=True, ensure_ascii=False))

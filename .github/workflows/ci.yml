@@ -38,10 +38,19 @@ jobs:
           src/repoforge/bootstrap.py
           src/repoforge/arsenal.py
           src/repoforge/rust_bridge.py
+          src/repoforge/native_kernel.py
+          src/repoforge/ability_modes.py
+          src/repoforge/model_governor.py
+          src/repoforge/external_workspace.py
           src/repoforge/plan_digest.py
           src/repoforge/audit_contract.py
           src/repoforge/ark_bridge.py
           src/repoforge/gvisor.py
+      - name: Compile and smoke-test native C++20 forge kernel
+        run: |
+          mkdir -p build/native
+          g++ -O3 -std=c++20 -Wall -Wextra -Werror native/forge_kernel.cpp -o build/native/forge_kernel
+          ./build/native/forge_kernel blast-radius 4 20 12 0.75
       - name: Run unit tests
         run: |
           set -o pipefail
@@ -61,6 +70,7 @@ jobs:
           repoforge generate --help
           repoforge audit --help
           repoforge bootstrap --help
+          repoforge external-plan --help
 
   rust:
     name: rust (forge-scanner)
