@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import shutil
 import subprocess
 from collections import Counter
@@ -12,7 +13,9 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CPP_SOURCE = REPO_ROOT / "native" / "forge_kernel.cpp"
-KERNEL_BIN = REPO_ROOT / "build" / "native" / "forge_kernel"
+KERNEL_BIN = (
+    REPO_ROOT / "build" / "native" / ("forge_kernel.exe" if os.name == "nt" else "forge_kernel")
+)
 
 
 def ensure_native_kernel(*, rebuild: bool = False) -> Path | None:
